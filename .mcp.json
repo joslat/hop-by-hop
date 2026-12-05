@@ -1,0 +1,9 @@
+{
+  "mcpServers": {
+    "flights": {
+      "type": "stdio",
+      "command": "node",
+      "args": ["tools/serve-mcp.mjs"]
+    }
+  }
+}

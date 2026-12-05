@@ -19,6 +19,14 @@ export function el(tag, props = {}, ...children) {
   return node;
 }
 
+/** Makes an element that is chosen with the mouse also choosable with the keyboard: Tab reaches it, Enter or Space chooses it. */
+function choosable(node, choose) {
+  node.tabIndex = 0;
+  node.addEventListener('click', choose);
+  node.addEventListener('keydown', (event) => { if (event.target === node && (event.key === 'Enter' || event.key === ' ')) { event.preventDefault(); choose(); } });
+  return node;
+}
+
 const facts = (pairs) => el('ul', { class: 'facts' }, pairs.map(([k, v]) => el('li', {}, el('span', { class: 'k', text: k }), ' ', el('span', { class: 'v', text: typeof v === 'number' ? (k.endsWith('_ms') ? ms(v) : number(v)) : typeof v === 'object' ? JSON.stringify(v) : String(v) }))));
 
 // ---- Timings ------------------------------------------------------------------------------------------------
@@ -76,7 +84,7 @@ function operatorCard(op, selected, onSelect, idPrefix) {
   if (op.fusedMetrics) how.push(['fused_metrics', op.fusedMetrics]);
   if (op.bodyOf !== null) how.push(['body_of', op.bodyOf]);
   if (op.identifiers.length) how.push(['identifiers', op.identifiers.join(', ')]);
-  return el('article', { class: `op${op.mostTime ? ' is-most' : ''}${op.fusedInto !== null ? ' is-fused' : ''}${selected ? ' is-selected' : ''}`, id: `${idPrefix}-${op.id}`, style: `--depth: ${op.depth}`, tabindex: '0', 'aria-label': `Operator ${op.id}, ${op.operator}`, onclick: () => onSelect?.(op.id) },
+  return choosable(el('article', { class: `op${op.mostTime ? ' is-most' : ''}${op.fusedInto !== null ? ' is-fused' : ''}${selected ? ' is-selected' : ''}`, id: `${idPrefix}-${op.id}`, style: `--depth: ${op.depth}`, 'aria-label': `Operator ${op.id}, ${op.operator}` },
     head,
     el('code', { class: 'details', text: op.details }),
     numbers,
@@ -84,7 +92,8 @@ function operatorCard(op, selected, onSelect, idPrefix) {
     how.length > 0 && facts(how),
     op.counters.length > 0 && facts(op.counters),
     op.warnings.length > 0 && el('ul', { class: 'on-op' }, op.warnings.map((w) => el('li', { text: `notice: ${w.title}` }))),
-    op.more.length > 0 && el('details', { class: 'more' }, el('summary', { text: `${op.more.length} more ${op.more.length === 1 ? 'field' : 'fields'}` }), facts(op.more)));
+    op.more.length > 0 && el('details', { class: 'more' }, el('summary', { text: `${op.more.length} more ${op.more.length === 1 ? 'field' : 'fields'}` }), facts(op.more))),
+  () => onSelect?.(op.id));
 }
 
 /** One card per operator, in Relate's order, indented by depth. `record.profile` if it ran, else `record.explain`. */
@@ -207,10 +216,10 @@ export function renderHops(box, record, { nodeWord = 'nodes', current = null, on
       parts.push(el('div', { class: 'tablewrap' }, el('table', { id: 'hop-table' },
         el('caption', { class: 'small muted', text: 'One row per hop. This table says in numbers what the map shows.' }),
         el('thead', {}, el('tr', {}, ['hop', 'relationships lit', `${nodeWord} reached`, 'reached for the first time', 'paths ending here'].map((h) => el('th', { scope: 'col', class: 'num', text: h })))),
-        el('tbody', {}, model.hops.map((h) => el('tr', { class: current === h.hop ? 'is-current' : '', 'data-hop': h.hop, onclick: () => onHop?.(h.hop) },
+        el('tbody', {}, model.hops.map((h) => choosable(el('tr', { class: current === h.hop ? 'is-current' : '', 'data-hop': h.hop, 'aria-label': `Hop ${h.hop}: show the map up to this hop` },
           [h.hop, h.relationships, h.reached, h.newlyReached, h.pathsEnding].map((v, i) => (i === 0
             ? el('th', { class: 'num', scope: 'row' }, colorOf && el('i', { class: 'swatch', style: `background: ${colorOf(h.hop)}`, 'aria-hidden': 'true' }), number(v))
-            : el('td', { class: 'num', text: number(v) })))))))));
+            : el('td', { class: 'num', text: number(v) })))), () => onHop?.(h.hop)))))));
     } else if (model) parts.push(el('p', { class: 'small', text: `${number(model.zeroLength)} ${model.zeroLength === 1 ? 'path has' : 'paths have'} no relationship: only the start ${model.zeroLength === 1 ? 'node is' : 'nodes are'} lit.` }));
   }
   if (lens.statement) {

@@ -15,6 +15,7 @@
     "serve": "node tools/serve.mjs",
     "queries": "node tools/write-queries.mjs",
     "check:numbers": "node tools/check-numbers.mjs",
+    "check:mcp": "node tools/check-mcp.mjs",
     "check:browser": "node test/check-browser.mjs",
     "test": "node --test \"test/**/*.test.mjs\""
   },

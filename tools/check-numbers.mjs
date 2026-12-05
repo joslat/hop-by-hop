@@ -5,7 +5,7 @@
 //
 // A number in the README stands between <!-- fact:name --> and <!-- /fact -->; tools/facts.json gives the query
 // for each name. The store is always opened read-only.
-import { readFileSync } from 'node:fs';
+import { readFileSync, statSync } from 'node:fs';
 import path from 'node:path';
 import { findRelate, jsonLines, relate, root } from './relate.mjs';
 
@@ -32,10 +32,19 @@ function rows(statement) {
 const statementOf = (file) => readFileSync(path.join(root, file), 'utf8').split('\n').filter((line) => !line.startsWith('//')).join('\n').trim();
 
 function valueOf(fact) {
+  // A file's size in megabytes, to one decimal place: a number of the repository, not of the data.
+  if (fact.megabytesOf) return Math.round(statSync(path.join(root, fact.megabytesOf)).size / 1e5) / 10;
+  // A constant of the page's code, read from the source file that defines it.
+  if (fact.constantIn) {
+    const found = new RegExp(fact.pattern).exec(readFileSync(path.join(root, fact.constantIn), 'utf8'));
+    if (!found) throw new Error(`${fact.name}: ${fact.pattern} was not found in ${fact.constantIn}`);
+    return Number(found[1]);
+  }
   const data = rows(fact.statement ?? statementOf(fact.file));
   if (fact.statement) return data[0].value;
+  if (fact.rows) return data.length;
   if (fact.sum) return data.reduce((total, row) => total + row[fact.sum], 0);
-  const row = data.find((r) => Object.entries(fact.where).every(([k, v]) => r[k] === v));
+  const row = fact.where ? data.find((r) => Object.entries(fact.where).every(([k, v]) => r[k] === v)) : data[0];
   if (!row) throw new Error(`${fact.name}: no row where ${JSON.stringify(fact.where)}`);
   return row[fact.column];
 }
@@ -52,6 +61,11 @@ for (const [, name, written] of marks) {
 }
 const used = new Set(marks.map((m) => m[1]));
 for (const fact of facts) if (!used.has(fact.name)) check(`tools/facts.json ${fact.name}`, false, 'listed, and not used in the README');
+// A number of four digits or more that stands outside a mark was typed by hand. Addresses, hashes, code and
+// quoted output are left out of this search; years and versions are not counts.
+const prose = readme.replace(/<!-- fact:[\w.]+ -->[^<]*<!-- \/fact -->/g, '').replace(/```[\s\S]*?```/g, '').replace(/`[^`]*`/g, '').replace(/\]\([^)]*\)/g, ']').replace(/https?:\/\/\S+/g, '');
+const loose = [...prose.matchAll(/(?<![\w.,-])\d{1,3}(?:,\d{3})+(?![\w-])/g)].map((m) => m[0]);
+check('no large number in the README stands outside a mark', loose.length === 0, loose.slice(0, 8).join(' '));
 
 // ---- The example queries' answers --------------------------------------------------------------------------
 const expected = JSON.parse(readFileSync(path.join(root, 'demo/queries/expected.json'), 'utf8'));

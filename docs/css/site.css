@@ -151,6 +151,7 @@ caption { caption-side: bottom; text-align: left; padding: .4rem .6rem; }
 #hop-table th { white-space: normal; vertical-align: bottom; }
 #hop-table tbody th { white-space: nowrap; }
 #hop-table tbody tr { cursor: pointer; }
+#hop-table tbody tr:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
 #hop-table tr.is-current > * { background: color-mix(in srgb, var(--accent) 16%, transparent); }
 #changed button { margin-left: .4rem; padding: .15rem .6rem; }
 

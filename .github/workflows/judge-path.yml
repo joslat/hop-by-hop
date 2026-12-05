@@ -1,0 +1,59 @@
+name: Judge path
+
+# What a judge can repeat with nothing but this repository:
+#   1. the example queries on the committed store, with the pinned Relate binary, on three operating systems;
+#   2. every number in the README against that store;
+#   3. the agent's way in: Relate's MCP server on the store;
+#   4. the page itself, in a headless browser.
+# No key, no model and no paid service is used.
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  store:
+    name: Store, numbers and tests (${{ matrix.os }})
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [windows-latest, ubuntu-24.04, macos-latest]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 22
+      - name: Get the pinned Relate binary and check its SHA-256
+        run: node tools/get-relate.mjs --github
+      - name: Unit tests
+        run: npm test
+      - name: Every number in the README and every example's answer, against the store
+        run: node tools/check-numbers.mjs
+      - name: The agent's way in, Relate's MCP server on the store
+        run: node tools/check-mcp.mjs
+
+  page:
+    name: The page in a headless browser
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 22
+      - name: Install the one development dependency
+        run: npm ci
+      - name: Get the pinned Relate binary and check its SHA-256
+        run: node tools/get-relate.mjs --github
+      - name: Open the page and check what a visitor sees
+        run: node test/check-browser.mjs
+        env:
+          # A hosted runner does not let Chrome use its sandbox.
+          HOPBYHOP_CHROME_ARGS: --no-sandbox

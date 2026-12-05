@@ -1,10 +1,12 @@
 {
-  "about": "Every number in the README stands between <!-- fact:name --> and <!-- /fact -->. Each name is listed here with the query that gives it on demo/flights.rl. tools/check-numbers.mjs runs the queries and compares.",
+  "about": "Every number in the README that comes from the data stands between <!-- fact:name --> and <!-- /fact -->. Each name is listed here with the query that gives it on demo/flights.rl. tools/check-numbers.mjs runs the queries and compares. A fact is one of: a statement that returns one row with a column named value; a query file with a column (of its first row, or of the row that matches where); a query file with sum (a column added up) or rows (how many rows it returns); megabytesOf (a file's size).",
   "store": "demo/flights.rl",
   "facts": [
     { "name": "airports", "statement": "MATCH (a:Airport) RETURN count(a) AS value" },
     { "name": "routes", "statement": "MATCH (:Airport)-[r:ROUTE]->(:Airport) RETURN count(r) AS value" },
     { "name": "airports.withRoute", "statement": "MATCH (a:Airport) WHERE (a)-[:ROUTE]-() RETURN count(a) AS value" },
+    { "name": "store.megabytes", "megabytesOf": "demo/flights.rl" },
+    { "name": "cap", "constantIn": "docs/js/lens.js", "pattern": "export const CAP = (\\d+);" },
     { "name": "zrh.reachable", "file": "demo/queries/01-flights-from-zurich.cypher", "sum": "airports" },
     { "name": "zrh.flights1", "file": "demo/queries/01-flights-from-zurich.cypher", "where": { "flights": 1 }, "column": "airports" },
     { "name": "zrh.flights2", "file": "demo/queries/01-flights-from-zurich.cypher", "where": { "flights": 2 }, "column": "airports" },
@@ -12,6 +14,14 @@
     { "name": "zrh.flights4", "file": "demo/queries/01-flights-from-zurich.cypher", "where": { "flights": 4 }, "column": "airports" },
     { "name": "zrh.flights5", "file": "demo/queries/01-flights-from-zurich.cypher", "where": { "flights": 5 }, "column": "airports" },
     { "name": "zrh.flights6", "file": "demo/queries/01-flights-from-zurich.cypher", "where": { "flights": 6 }, "column": "airports" },
-    { "name": "zrh.flights7", "file": "demo/queries/01-flights-from-zurich.cypher", "where": { "flights": 7 }, "column": "airports" }
+    { "name": "zrh.flights7", "file": "demo/queries/01-flights-from-zurich.cypher", "where": { "flights": 7 }, "column": "airports" },
+    { "name": "zrh.within2", "file": "demo/queries/02-within-two-flights.cypher", "column": "airports" },
+    { "name": "zrh.paths2", "file": "demo/queries/03-counting-the-paths.cypher", "column": "paths" },
+    { "name": "zrh.within3", "file": "demo/queries/05-a-third-flight.cypher", "column": "airports" },
+    { "name": "zrh.paths3", "statement": "MATCH (:Airport {iata: 'ZRH'})-[:ROUTE]->{1,3}(x:Airport) RETURN count(*) AS value" },
+    { "name": "zrh.sydney", "file": "demo/queries/06-every-way-to-sydney.cypher", "rows": true },
+    { "name": "gka.hops", "file": "demo/queries/07-from-a-small-airport.cypher", "rows": true },
+    { "name": "zrh.shortLegs", "file": "demo/queries/08-short-legs-only.cypher", "column": "airports" },
+    { "name": "zrh.roundTrips", "file": "demo/queries/09-round-trips-of-three.cypher", "column": "roundTrips" }
   ]
 }

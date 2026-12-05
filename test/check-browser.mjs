@@ -30,7 +30,8 @@ const check = (name, ok, detail = '') => { if (ok) passed++; else failed++; cons
 const server = args.url ? null : await serve();
 const url = args.url || server.url;
 const profile = mkdtempSync(path.join(os.tmpdir(), 'hop-by-hop-chrome-'));
-const browser = await puppeteer.launch({ executablePath, headless: true, userDataDir: profile, args: ['--no-first-run', '--no-default-browser-check'] });
+const extraArgs = (process.env.HOPBYHOP_CHROME_ARGS ?? '').split(/\s+/).filter(Boolean);
+const browser = await puppeteer.launch({ executablePath, headless: true, userDataDir: profile, args: ['--no-first-run', '--no-default-browser-check', ...extraArgs] });
 const problems = [];
 try {
   const page = await browser.newPage();
@@ -113,6 +114,16 @@ try {
   check('choosing a hop in the table shows the map up to that hop', (await page.evaluate(() => window.hopByHop.map.stats().shown)) === 3 && /hops 1 to 3 of 7/.test(await text('#hopstate')) && await count('#hop-table tr.is-current[data-hop="3"]') === 1, await text('#hopstate'));
   await page.click('#next');
   check('Hop ▶ lights the next hop', (await page.evaluate(() => window.hopByHop.map.stats().shown)) === 4);
+  // Without a mouse: Tab reaches a hop row and an operator card, Enter chooses them, Ctrl+Enter runs.
+  await page.focus('#hop-table tbody tr[data-hop="2"]');
+  await page.keyboard.press('Enter');
+  await page.focus('#op-0');
+  await page.keyboard.press('Enter');
+  check('a hop and an operator can be chosen with the keyboard', (await page.evaluate(() => window.hopByHop.map.stats().shown)) === 2 && await count('#op-0.is-selected') === 1);
+  await page.focus('#statement');
+  const byKeys = await runBy(async () => { await page.keyboard.down('Control'); await page.keyboard.press('Enter'); await page.keyboard.up('Control'); });
+  check('Ctrl+Enter in the statement box runs it', byKeys.status === 'ok' && byKeys.statement === first.statement);
+  await played();
   // Pointing at Zurich: its name, and that the lit paths start there.
   const zurich = await page.evaluate(async () => { const r = await window.hopByHop.engine.run("MATCH (a:Airport {iata: 'ZRH'}) RETURN id(a) AS id"); const box = document.getElementById('map').getBoundingClientRect(); const [x, y] = window.hopByHop.map.screenOf(r.envelope.rows[0].id); return [box.left + x, box.top + y]; });
   await page.mouse.move(zurich[0] + 1, zurich[1] + 1);
