@@ -1,0 +1,65 @@
+// Compares every number in the README, and every answer in demo/queries/expected.json, with what the queries
+// return on the committed store. Exits 1 if anything differs.
+//
+//   node tools/check-numbers.mjs [--relate <path>] [--readme README.md]
+//
+// A number in the README stands between <!-- fact:name --> and <!-- /fact -->; tools/facts.json gives the query
+// for each name. The store is always opened read-only.
+import { readFileSync } from 'node:fs';
+import path from 'node:path';
+import { findRelate, jsonLines, relate, root } from './relate.mjs';
+
+const args = Object.fromEntries(process.argv.slice(2).reduce((acc, a, i, all) => (a.startsWith('--') ? [...acc, [a.slice(2), all[i + 1]]] : acc), []));
+const binary = findRelate(args.relate);
+const { facts, store } = JSON.parse(readFileSync(path.join(root, 'tools/facts.json'), 'utf8'));
+const readme = readFileSync(path.resolve(root, args.readme || 'README.md'), 'utf8');
+const number = new Intl.NumberFormat('en-GB');
+
+let passed = 0, failed = 0;
+const check = (name, ok, detail = '') => { if (ok) passed++; else failed++; console.log(`${ok ? 'ok  ' : 'FAIL'}  ${name}${detail ? `: ${detail}` : ''}`); };
+
+const cache = new Map();
+/** The rows a statement returns on the store, read-only. Comment lines of a query file are left to Relate. */
+function rows(statement) {
+  if (!cache.has(statement)) {
+    const r = relate(binary, ['query', '-d', path.join(root, store), '--read-only', '--json', '--max-rows', '0', statement], { timeoutMs: 120000 });
+    const answer = jsonLines(r.stdout)[0];
+    if (r.status !== 0 || !answer || answer.error) throw new Error(`The store did not answer: ${statement.slice(0, 80)}: ${r.stderr.trim() || r.stdout.trim().slice(0, 300)}`);
+    cache.set(statement, answer.data);
+  }
+  return cache.get(statement);
+}
+const statementOf = (file) => readFileSync(path.join(root, file), 'utf8').split('\n').filter((line) => !line.startsWith('//')).join('\n').trim();
+
+function valueOf(fact) {
+  const data = rows(fact.statement ?? statementOf(fact.file));
+  if (fact.statement) return data[0].value;
+  if (fact.sum) return data.reduce((total, row) => total + row[fact.sum], 0);
+  const row = data.find((r) => Object.entries(fact.where).every(([k, v]) => r[k] === v));
+  if (!row) throw new Error(`${fact.name}: no row where ${JSON.stringify(fact.where)}`);
+  return row[fact.column];
+}
+
+// ---- The README's numbers ---------------------------------------------------------------------------------
+const byName = new Map(facts.map((f) => [f.name, f]));
+const marks = [...readme.matchAll(/<!-- fact:([\w.]+) -->([^<]*)<!-- \/fact -->/g)];
+check('the README has marked numbers', marks.length > 0, `${marks.length} marks`);
+for (const [, name, written] of marks) {
+  const fact = byName.get(name);
+  if (!fact) { check(`README ${name}`, false, 'no query in tools/facts.json'); continue; }
+  const value = valueOf(fact);
+  check(`README ${name}`, written.trim() === number.format(value), `written ${written.trim()}, the store says ${number.format(value)}`);
+}
+const used = new Set(marks.map((m) => m[1]));
+for (const fact of facts) if (!used.has(fact.name)) check(`tools/facts.json ${fact.name}`, false, 'listed, and not used in the README');
+
+// ---- The example queries' answers --------------------------------------------------------------------------
+const expected = JSON.parse(readFileSync(path.join(root, 'demo/queries/expected.json'), 'utf8'));
+for (const answer of expected.answers) {
+  const data = rows(statementOf(`demo/queries/${answer.file}`));
+  const same = data.length === answer.rowCount && (!answer.rows || JSON.stringify(data) === JSON.stringify(answer.rows));
+  check(`demo/queries/${answer.file}`, same, `${data.length} ${data.length === 1 ? 'row' : 'rows'}${answer.rows && answer.rows.length === 1 ? `: ${JSON.stringify(data[0])}` : ''}`);
+}
+
+console.log(`\n${passed} passed, ${failed} failed`);
+process.exit(failed ? 1 : 0);

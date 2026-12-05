@@ -213,6 +213,25 @@ try {
   await ready();
   check('filling again puts the data set back', (await page.evaluate(() => window.hopByHop.engine.run("MATCH (a:Airport {iata: 'ZRH'}) RETURN a.checked AS checked"))).envelope.rows[0].checked === null && await page.$eval('#changed', (e) => e.hidden));
 
+  // ---- The address carries the question -----------------------------------------------------------------
+  await runBy(() => page.click('#examples button[data-example="3"]'));
+  check('after an example, the address names it', (await page.evaluate(() => location.hash)) === '#d=flights&e=3', await page.evaluate(() => location.hash));
+  await type("MATCH (a:Airport {country: 'Iceland'})-[:ROUTE]->(b:Airport)\nRETURN a.name AS airport, count(b) AS routes ORDER BY routes DESC, airport LIMIT 3");
+  const iceland = await runBy(() => page.click('#run'));
+  const address = await page.evaluate(() => location.href);
+  check('after any other statement, the address carries its text', /#d=flights&q=[A-Za-z0-9_-]+$/.test(address) && (await text('#example-note')) === '', address.slice(address.indexOf('#'), address.indexOf('#') + 40) + '…');
+  const tab = await browser.newPage();
+  tab.on('pageerror', (e) => problems.push(`page error (second tab): ${e.message}`));
+  await tab.goto(address, { waitUntil: 'load' });
+  await tab.waitForFunction(() => window.hopByHop?.state.runs.length === 1 && !window.hopByHop.state.busy, { timeout: 120000 });
+  const shared = await tab.evaluate(() => ({ statement: window.hopByHop.state.current.statement, rows: window.hopByHop.state.current.profile?.rows, box: document.getElementById('statement').value }));
+  check('opening that address in a new tab runs the same statement and gets the same rows', shared.statement === iceland.statement && shared.box === iceland.statement && JSON.stringify(shared.rows) === JSON.stringify(iceland.profile.rows), JSON.stringify(shared.rows));
+  await tab.close();
+  await page.bringToFront();
+  await page.click('#share');
+  await page.waitForFunction(() => document.getElementById('share-note').textContent !== '', { timeout: 5000 }).catch(() => {});
+  check('Copy link says what it did', /copied|Copy this link: http/.test(await text('#share-note')), (await text('#share-note')).slice(0, 60));
+
   // ---- Explain only ------------------------------------------------------------------------------------
   await type("MATCH p = (:Airport {iata: 'ZRH'})-[:ROUTE]->{1,3}(x:Airport) RETURN count(p) AS paths");
   const explained = await runBy(() => page.click('#explain'));

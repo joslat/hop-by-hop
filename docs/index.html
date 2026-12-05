@@ -32,7 +32,9 @@
         <button id="explain" type="button" disabled>Explain only</button>
         <button id="repeat" type="button" disabled title="Runs the statement five times and shows each execute time">Run 5 times</button>
         <button id="stop" type="button" disabled>Stop</button>
+        <button id="share" type="button" disabled title="The address of this page carries the last question that was run">Copy link</button>
       </div>
+      <p id="share-note" class="small muted" role="status" aria-live="polite"></p>
       <label class="limit" for="limit">Stop a run after <input id="limit" type="number" min="1" max="120" value="20"> seconds</label>
       <p id="runstate" class="small" role="status" aria-live="polite"></p>
       <p id="indexes" class="small muted"></p>

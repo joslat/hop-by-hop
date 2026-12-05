@@ -1,6 +1,7 @@
 // Wires the page: starts Relate on a worker, fills the store, draws the graph as read back from the store, runs
 // a statement (EXPLAIN, PROFILE, then the lens) and hands the run record to the map and the panels. Every run is
 // kept, so that two can be put side by side; a notice's remedy is applied with a before and an after.
+import { decode, encode } from './address.js';
 import { Engine } from './engine.js';
 import { number } from './format.js';
 import { hopModel } from './hops.js';
@@ -160,7 +161,8 @@ function showRun(id) {
   const record = runById(id);
   if (!record || state.busy) return;
   state.current = record; state.selected = null;
-  $('statement').value = record.statement;
+  setStatement(record.statement);
+  setAddress(record.statement);
   draw();
   light(record);
   say(`Showing run ${record.id} again. Nothing was run.`);
@@ -176,6 +178,24 @@ function pin(slot, id) {
 
 function say(text) { $('runstate').textContent = text; }
 
+/** The example a statement is, if it is one of them as written; null otherwise. */
+const exampleOf = (statement) => state.examples.find((x) => x.statement.trim() === statement.trim()) ?? null;
+
+/** Puts a statement in the box, with the example's note if it is an example. */
+function setStatement(statement) {
+  $('statement').value = statement;
+  $('example-note').textContent = exampleOf(statement)?.shows ?? '';
+}
+
+/** Makes the address carry the question on screen, so that copying it shares the question. */
+function setAddress(statement) {
+  const example = exampleOf(statement);
+  const fragment = encode({ dataset: state.dataset.name, ...(example ? { example: example.n } : { statement }) });
+  history.replaceState(null, '', fragment ?? location.pathname + location.search);
+  $('share').disabled = fragment === null;
+  $('share-note').textContent = fragment === null ? 'This statement is too long for a link.' : '';
+}
+
 // ---- Running ------------------------------------------------------------------------------------------------
 
 /** Runs the statement in the box and shows the run. Returns its record. `held`: the caller keeps the page busy. */
@@ -185,6 +205,7 @@ async function run({ explainOnly = false, repeat = 1, label = null, held = false
   const limitMs = Math.min(120, Math.max(1, Number($('limit').value) || 20)) * 1000;
   state.busy = true; state.selected = null; setControls();
   map.clearLit();
+  $('example-note').textContent = exampleOf(text)?.shows ?? '';
   const started = performance.now();
   let stage = '';
   const ticker = setInterval(() => say(`Running${stage}… ${((performance.now() - started) / 1000).toFixed(1)} s. Stop ends it.`), 100);
@@ -206,6 +227,7 @@ async function run({ explainOnly = false, repeat = 1, label = null, held = false
   }
   state.current = record;
   state.runs.push(record);
+  setAddress(record.statement);
   draw();
   light(record);
   say(record.status === 'ok' ? `Run ${record.id} finished: ${number(record.rowsTotal)} ${record.rowsTotal === 1 ? 'row' : 'rows'}${record.repeats?.length > 1 ? `, run ${record.repeats.length} times` : ''}.`
@@ -223,7 +245,7 @@ async function run({ explainOnly = false, repeat = 1, label = null, held = false
  */
 async function applyRemedy(remedy) {
   if (!state.ready || state.busy || !state.current) return;
-  $('statement').value = state.current.statement;
+  setStatement(state.current.statement);
   state.busy = true; setControls();
   try {
     const before = await run({ repeat: REPEATS, label: 'before the remedy', held: true });
@@ -266,6 +288,11 @@ $('repeat').addEventListener('click', () => run({ repeat: REPEATS }));
 $('stop').addEventListener('click', () => engine.stop());
 $('refill').addEventListener('click', () => { if (!state.busy) { map.clearLit(); engine.refill(); } });
 $('statement').addEventListener('keydown', (event) => { if (event.key === 'Enter' && (event.ctrlKey || event.metaKey)) { event.preventDefault(); run(); } });
+$('share').addEventListener('click', async () => {
+  // The address already carries the last run's question. Copy it, or show it to be copied by hand.
+  try { await navigator.clipboard.writeText(location.href); $('share-note').textContent = 'The link to this question was copied.'; }
+  catch { $('share-note').textContent = `Copy this link: ${location.href}`; }
+});
 
 // The hop colours differ between the light and the dark scheme: the table's swatches follow the map.
 matchMedia('(prefers-color-scheme: dark)').addEventListener('change', () => drawHops());
@@ -284,25 +311,28 @@ $('zoomout').addEventListener('click', () => map.zoom(1 / 1.5));
 
 function drawExamples() {
   $('examples').replaceChildren(...state.examples.map((x) => el('li', {},
-    el('button', { type: 'button', 'data-example': x.n, disabled: true, onclick: () => { $('statement').value = x.statement; $('example-note').textContent = x.shows; run(); } },
+    el('button', { type: 'button', 'data-example': x.n, disabled: true, onclick: () => { setStatement(x.statement); run(); } },
       el('span', { class: 'n', text: x.n }), el('span', { text: x.title })))));
 }
 
-async function open(name) {
+/** Opens a data set and fills the store. If the address carries a question, it is put in the box and run. */
+async function open(name, asked = {}) {
   const json = (path) => fetch(path).then((r) => { if (!r.ok) throw new Error(`${path}: HTTP ${r.status}`); return r.json(); });
   const list = await json('data/datasets.json');
-  const entry = list.datasets.find((d) => d.name === name);
-  if (!entry) throw new Error(`There is no data set named ${name}.`);
+  const entry = list.datasets.find((d) => d.name === name) ?? list.datasets[0];
   state.dataset = entry;
   $('credit').replaceChildren(entry.credit, ' ', el('a', { href: entry.creditUrl, rel: 'noopener', text: 'Source' }));
   const [data, load, examples] = await Promise.all([json(entry.data), json(entry.load), json(entry.examples)]);
   state.examples = examples.examples;
   state.tables = data;
   drawExamples();
-  if (!$('statement').value.trim()) { $('statement').value = state.examples[0].statement; $('example-note').textContent = state.examples[0].shows; }
+  const fromAddress = asked.example !== null && asked.example !== undefined ? state.examples.find((x) => x.n === asked.example)?.statement ?? null : asked.statement ?? null;
+  setStatement(fromAddress ?? state.examples[0].statement);
   await engine.start({ steps: load.steps, tables: data });
+  if (fromAddress) { say('This address carries a question: running it.'); await run(); }
 }
 
 draw();
 drawLighting();
-try { await open('flights'); } catch (error) { $('status').textContent = `The data could not be loaded: ${error.message}`; }
+const asked = decode(location.hash);
+try { await open(asked.dataset ?? 'flights', asked); } catch (error) { $('status').textContent = `The data could not be loaded: ${error.message}`; }

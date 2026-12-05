@@ -1,0 +1,150 @@
+{
+ "store": "demo/flights.rl",
+ "relate": "1.5.0",
+ "answers": [
+  {
+   "n": 1,
+   "file": "01-flights-from-zurich.cypher",
+   "rowCount": 7,
+   "rows": [
+    {
+     "flights": 1,
+     "airports": 137
+    },
+    {
+     "flights": 2,
+     "airports": 1418
+    },
+    {
+     "flights": 3,
+     "airports": 1237
+    },
+    {
+     "flights": 4,
+     "airports": 300
+    },
+    {
+     "flights": 5,
+     "airports": 56
+    },
+    {
+     "flights": 6,
+     "airports": 16
+    },
+    {
+     "flights": 7,
+     "airports": 2
+    }
+   ]
+  },
+  {
+   "n": 2,
+   "file": "02-within-two-flights.cypher",
+   "rowCount": 1,
+   "rows": [
+    {
+     "airports": 1555
+    }
+   ]
+  },
+  {
+   "n": 3,
+   "file": "03-counting-the-paths.cypher",
+   "rowCount": 1,
+   "rows": [
+    {
+     "paths": 11880
+    }
+   ]
+  },
+  {
+   "n": 4,
+   "file": "04-with-a-path-variable.cypher",
+   "rowCount": 1,
+   "rows": [
+    {
+     "paths": 11880
+    }
+   ]
+  },
+  {
+   "n": 5,
+   "file": "05-a-third-flight.cypher",
+   "rowCount": 1,
+   "rows": [
+    {
+     "airports": 2792
+    }
+   ]
+  },
+  {
+   "n": 6,
+   "file": "06-every-way-to-sydney.cypher",
+   "rowCount": 12,
+   "note": "the rows hold graph values: only their number is kept"
+  },
+  {
+   "n": 7,
+   "file": "07-from-a-small-airport.cypher",
+   "rowCount": 9,
+   "rows": [
+    {
+     "flights": 1,
+     "airports": 4
+    },
+    {
+     "flights": 2,
+     "airports": 29
+    },
+    {
+     "flights": 3,
+     "airports": 335
+    },
+    {
+     "flights": 4,
+     "airports": 1614
+    },
+    {
+     "flights": 5,
+     "airports": 861
+    },
+    {
+     "flights": 6,
+     "airports": 250
+    },
+    {
+     "flights": 7,
+     "airports": 60
+    },
+    {
+     "flights": 8,
+     "airports": 10
+    },
+    {
+     "flights": 9,
+     "airports": 3
+    }
+   ]
+  },
+  {
+   "n": 8,
+   "file": "08-short-legs-only.cypher",
+   "rowCount": 1,
+   "rows": [
+    {
+     "airports": 337
+    }
+   ]
+  },
+  {
+   "n": 9,
+   "file": "09-round-trips-of-three.cypher",
+   "rowCount": 1,
+   "rows": [
+    {
+     "roundTrips": 5234
+    }
+   ]
+  }
+ ]
+}

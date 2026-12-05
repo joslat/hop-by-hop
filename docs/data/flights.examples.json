@@ -1,57 +1,66 @@
 {
   "dataset": "flights",
-  "about": "The examples the page offers for the flights data. Each is also a file in demo/queries/ that runs unchanged on demo/flights.rl.",
+  "about": "The examples the page offers for the flights data. tools/write-queries.mjs writes each as a file in demo/queries/, where it runs unchanged on demo/flights.rl.",
   "examples": [
     {
       "n": 1,
+      "file": "01-flights-from-zurich.cypher",
       "title": "How many flights from Zurich to everywhere?",
       "statement": "MATCH p = ANY SHORTEST (:Airport {iata: 'ZRH'})-[:ROUTE]->+(x:Airport)\nRETURN length(p) AS flights, count(*) AS airports\nORDER BY flights",
       "shows": "One shortest path to every airport Zurich can reach. Two notices: one is advice, one is a statement."
     },
     {
       "n": 2,
+      "file": "02-within-two-flights.cypher",
       "title": "Where can I be within two flights?",
       "statement": "MATCH (:Airport {iata: 'ZRH'})-[:ROUTE]->{1,2}(x:Airport)\nRETURN count(DISTINCT x) AS airports",
       "shows": "A quantified path. The answer needs the airports, not the paths."
     },
     {
       "n": 3,
+      "file": "03-counting-the-paths.cypher",
       "title": "The same walk, counting the paths",
       "statement": "MATCH (:Airport {iata: 'ZRH'})-[:ROUTE]->{1,2}(x:Airport)\nRETURN count(*) AS paths",
       "shows": "Compare with 2: the same pattern, a different frontier_decline."
     },
     {
       "n": 4,
+      "file": "04-with-a-path-variable.cypher",
       "title": "The same, with a path variable",
       "statement": "MATCH p = (:Airport {iata: 'ZRH'})-[:ROUTE]->{1,2}(x:Airport)\nRETURN count(p) AS paths",
       "shows": "Compare with 3: the same rows. Look at the time."
     },
     {
       "n": 5,
+      "file": "05-a-third-flight.cypher",
       "title": "Add a third flight",
       "statement": "MATCH (:Airport {iata: 'ZRH'})-[:ROUTE]->{1,3}(x:Airport)\nRETURN count(DISTINCT x) AS airports",
       "shows": "Look at kernel.rung and the frontier counters on the Expand operator."
     },
     {
       "n": 6,
+      "file": "06-every-way-to-sydney.cypher",
       "title": "Every way to Sydney with the fewest flights",
       "statement": "MATCH p = ALL SHORTEST (:Airport {iata: 'ZRH'})-[:ROUTE]->+(:Airport {iata: 'SYD'})\nRETURN p",
       "shows": "The result holds the paths themselves."
     },
     {
       "n": 7,
+      "file": "07-from-a-small-airport.cypher",
       "title": "From a small airport",
       "statement": "MATCH p = ANY SHORTEST (:Airport {iata: 'GKA'})-[:ROUTE]->+(x:Airport)\nRETURN length(p) AS flights, count(*) AS airports\nORDER BY flights",
       "shows": "The first example from Goroka, Papua New Guinea, which has four routes out."
     },
     {
       "n": 8,
+      "file": "08-short-legs-only.cypher",
       "title": "Short legs only",
       "statement": "MATCH (:Airport {iata: 'ZRH'})-[r:ROUTE WHERE r.km < 800]->{1,3}(x:Airport)\nRETURN count(DISTINCT x) AS airports",
       "shows": "A predicate inside the quantified pattern."
     },
     {
       "n": 9,
+      "file": "09-round-trips-of-three.cypher",
       "title": "Round trips of three flights",
       "statement": "MATCH p = (z:Airport {iata: 'ZRH'})-[:ROUTE]->{3}(z)\nRETURN count(p) AS roundTrips",
       "shows": "Compare hops with actual rows on the Expand operator."

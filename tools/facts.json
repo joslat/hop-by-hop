@@ -1,0 +1,17 @@
+{
+  "about": "Every number in the README stands between <!-- fact:name --> and <!-- /fact -->. Each name is listed here with the query that gives it on demo/flights.rl. tools/check-numbers.mjs runs the queries and compares.",
+  "store": "demo/flights.rl",
+  "facts": [
+    { "name": "airports", "statement": "MATCH (a:Airport) RETURN count(a) AS value" },
+    { "name": "routes", "statement": "MATCH (:Airport)-[r:ROUTE]->(:Airport) RETURN count(r) AS value" },
+    { "name": "airports.withRoute", "statement": "MATCH (a:Airport) WHERE (a)-[:ROUTE]-() RETURN count(a) AS value" },
+    { "name": "zrh.reachable", "file": "demo/queries/01-flights-from-zurich.cypher", "sum": "airports" },
+    { "name": "zrh.flights1", "file": "demo/queries/01-flights-from-zurich.cypher", "where": { "flights": 1 }, "column": "airports" },
+    { "name": "zrh.flights2", "file": "demo/queries/01-flights-from-zurich.cypher", "where": { "flights": 2 }, "column": "airports" },
+    { "name": "zrh.flights3", "file": "demo/queries/01-flights-from-zurich.cypher", "where": { "flights": 3 }, "column": "airports" },
+    { "name": "zrh.flights4", "file": "demo/queries/01-flights-from-zurich.cypher", "where": { "flights": 4 }, "column": "airports" },
+    { "name": "zrh.flights5", "file": "demo/queries/01-flights-from-zurich.cypher", "where": { "flights": 5 }, "column": "airports" },
+    { "name": "zrh.flights6", "file": "demo/queries/01-flights-from-zurich.cypher", "where": { "flights": 6 }, "column": "airports" },
+    { "name": "zrh.flights7", "file": "demo/queries/01-flights-from-zurich.cypher", "where": { "flights": 7 }, "column": "airports" }
+  ]
+}

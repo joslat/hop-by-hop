@@ -13,6 +13,8 @@
     "data:build": "node data/build-data.mjs",
     "store:build": "node data/build-store.mjs",
     "serve": "node tools/serve.mjs",
+    "queries": "node tools/write-queries.mjs",
+    "check:numbers": "node tools/check-numbers.mjs",
     "check:browser": "node test/check-browser.mjs",
     "test": "node --test \"test/**/*.test.mjs\""
   },
