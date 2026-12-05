@@ -1,6 +1,7 @@
 // Turns the plan Relate returns with PROFILE or EXPLAIN into a flat list of operators the page can draw.
 // Nothing Relate reported is dropped: a field this module does not name ends up in an operator's `more` list.
 // No access to the document.
+import { number } from './format.js';
 
 /**
  * Operators that only read, as seen in plans of Relate 1.5.0 (spike 3). The page reruns a statement for the
@@ -80,6 +81,35 @@ export function planModel(plan) {
     operators, totalMs: timed.length ? totalMs : null, mostTime: most && timed.length > 1 ? most.id : null,
     readOnly: unknownOperators.length === 0, unknownOperators,
   };
+}
+
+const ADR = 'https://github.com/relatedb/relate/blob/main/docs/adr/';
+const RUNGS = { adr: 'ADR-0538', url: ADR + '0538-traversal-rung-observability.md' };
+const FRONTIER = { adr: 'ADR-0478', url: ADR + '0478-frontier-nfa-qpp-kernel.md' };
+const DECLINES = { adr: 'ADR-0582', url: ADR + '0582-frontier-boundary-pair-and-decline-reason.md' };
+
+/**
+ * What an operator's fields say, in plain words: [{ text, adr, url }]. These are the page's reading of Relate's
+ * decision records, each named beside the sentence; the fields themselves are always shown unchanged. A value
+ * the records read for this page do not cover gets no sentence, or one that only repeats the value.
+ *   ADR-0538: the rung that served a clause is the chain, the hub-star, the frontier-NFA rung or the per-row
+ *             walker, and it is the walker when every rung declines.
+ *   ADR-0478: the frontier rung works on distinct (node, state) pairs and is bounded by the pair set, never by
+ *             the path count; full enumeration, path counts and selectors keep the depth-first walk.
+ *   ADR-0582: the decline field carries the reason the frontier rung declined: on shape, on cost, or because
+ *             of what the statement asks for.
+ */
+export function readings(op) {
+  const out = [];
+  const counters = Object.fromEntries(op.counters), frontier = Object.fromEntries(op.frontier);
+  if (op.kernel === 'walker') out.push({ ...RUNGS, text: `The per-row walker ran this pattern: it follows paths one at a time${counters.hops ? `, here in ${number(counters.hops)} hop expansions` : ''}. It is the rung Relate uses when every other one declines.` });
+  else if (op.kernel === 'frontier-nfa') out.push({ ...FRONTIER, text: `The frontier rung ran this pattern: it advances level by level over distinct (node, state) pairs${frontier.edge_visits ? `, here with ${number(frontier.edge_visits)} edge visits${frontier.levels ? ` in ${number(frontier.levels)} levels` : ''}` : ''}. Its work is bounded by those pairs, not by the number of paths.` });
+  else if (op.kernel === 'chain') out.push({ ...RUNGS, text: `The chain rung ran this pattern as a fixed number of hops${op.kernelHops ? ` (${number(op.kernelHops)})` : ''}.` });
+  if (op.frontierDecline) {
+    const why = { 'path-count': 'because the statement asks for a count of paths; Relate enumerates the paths for that', 'full-enumeration': 'because the statement asks for the paths themselves; Relate enumerates them for that', cost: 'on cost', 'nfa-shape': 'on the shape of the pattern' }[op.frontierDecline];
+    out.push({ ...DECLINES, text: why ? `The frontier rung declined ${why}.` : `The frontier rung declined, and Relate gives the reason as ${op.frontierDecline}.` });
+  }
+  return out;
 }
 
 /** True when every notice of an envelope sits on the operator its `operator_id` names. */

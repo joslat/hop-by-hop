@@ -1,7 +1,7 @@
 // The panels beside the map: timings, plan, notices and result. Each function fills one container from a run
 // record and draws only what Relate reported; field names are Relate's, unchanged.
 import { cell, ms, number } from './format.js';
-import { planModel } from './planmodel.js';
+import { planModel, readings } from './planmodel.js';
 import { differences, firstLine, heaviest, median, show } from './runs.js';
 
 /** Makes an element. `props`: class, text, and any attribute; on<event> adds a listener. */
@@ -84,6 +84,7 @@ function operatorCard(op, selected, onSelect, idPrefix) {
   if (op.fusedMetrics) how.push(['fused_metrics', op.fusedMetrics]);
   if (op.bodyOf !== null) how.push(['body_of', op.bodyOf]);
   if (op.identifiers.length) how.push(['identifiers', op.identifiers.join(', ')]);
+  const said = readings(op);
   return choosable(el('article', { class: `op${op.mostTime ? ' is-most' : ''}${op.fusedInto !== null ? ' is-fused' : ''}${selected ? ' is-selected' : ''}`, id: `${idPrefix}-${op.id}`, style: `--depth: ${op.depth}`, 'aria-label': `Operator ${op.id}, ${op.operator}` },
     head,
     el('code', { class: 'details', text: op.details }),
@@ -91,6 +92,8 @@ function operatorCard(op, selected, onSelect, idPrefix) {
     op.timeShare !== null && el('div', { class: 'share', role: 'img', 'aria-label': `${Math.round(op.timeShare * 100)}% of the plan's time` }, el('span', { style: `width: ${Math.max(1, op.timeShare * 100).toFixed(1)}%` })),
     how.length > 0 && facts(how),
     op.counters.length > 0 && facts(op.counters),
+    said.length > 0 && el('ul', { class: 'readings' }, said.map((r) => el('li', {}, r.text, ' ',
+      el('a', { href: r.url, rel: 'noopener', target: '_blank', title: 'The decision record of Relate this sentence is read from', onclick: (event) => event.stopPropagation(), text: `(the page's reading of ${r.adr})` })))),
     op.warnings.length > 0 && el('ul', { class: 'on-op' }, op.warnings.map((w) => el('li', { text: `notice: ${w.title}` }))),
     op.more.length > 0 && el('details', { class: 'more' }, el('summary', { text: `${op.more.length} more ${op.more.length === 1 ? 'field' : 'fields'}` }), facts(op.more))),
   () => onSelect?.(op.id));

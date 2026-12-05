@@ -198,7 +198,9 @@ No key and no paid service is used anywhere. `.env.example` says so.
 **Does not, or not yet:**
 
 - A second data set and "paste your own script" are designed and not built. The page has the flights graph only.
-- The page shows Relate's plan field names as they are. It does not explain them in plain words yet.
+- The sentences in plain words on a plan card cover how a pattern ran (`kernel.rung`) and why the frontier rung
+  declined. Each is marked as the page's reading and links the Relate decision record it is read from. The
+  other fields are shown as Relate names them, without a sentence.
 - A statement with `UNION` is not lit. The statement the page derives comes from a scanner, not a parser: what
   it cannot handle it refuses, with the reason on the page.
 - A statement that writes is run once and not lit by a second run.

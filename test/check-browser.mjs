@@ -96,6 +96,7 @@ try {
   check('the plan has a card for each operator', await count('#plan .op') === 2 && /Expand/.test(await text('#op-1 h3')) && /EagerAggregation/.test(await text('#op-0 h3')));
   check('the operator that took the most time is marked', await count('#op-1 .tag.most') === 1 && await count('#op-0 .tag.most') === 0);
   check('how the pattern ran is on its card', /kernel\.rung\s*walker/.test(await text('#op-1')) && /frontier_decline\s*path-count/.test(await text('#op-1')));
+  check('and said in plain words, marked as the page\'s reading with its source', /per-row walker ran this pattern/.test(await text('#op-1 .readings')) && await count('#op-1 .readings a[href*="relatedb/relate/blob/main/docs/adr/0538"]') === 1 && await count('#op-0 .readings') === 0);
   check('two notices, one a statement and one advice', await count('#notices .notice') === 2 && await count('#notices .remedy.statement') === 1 && await count('#notices .remedy.advice') === 1,
     first.remedies.map(([remedy, kind]) => `${kind.isStatement ? 'statement' : 'advice'}: ${remedy.slice(0, 40)}`).join(' | '));
   check('the statement remedy is the index Relate asks for', /^CREATE INDEX relate_Airport__iata/.test(await text('#notices .remedy.statement code')));

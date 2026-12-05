@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
 import { cell, ms, number } from '../docs/js/format.js';
-import { noticesAgree, planModel } from '../docs/js/planmodel.js';
+import { noticesAgree, planModel, readings } from '../docs/js/planmodel.js';
 import { bare } from '../docs/js/pipeline.js';
 
 const plans = JSON.parse(readFileSync(new URL('./fixtures/plans.json', import.meta.url), 'utf8'));
@@ -48,6 +48,21 @@ test('how a pattern ran is kept: the frontier kernel against the walker', () => 
   assert.equal(walker.kernel, 'walker');
   assert.equal(walker.frontierDecline, 'path-count');
   assert.equal(Object.fromEntries(walker.counters).hops, 11880);
+});
+
+test('what the fields say in plain words, each with the decision record it is read from', () => {
+  const walker = readings(planModel(plans.walker.plan).operators[1]);
+  assert.deepEqual(walker.map((r) => r.adr), ['ADR-0538', 'ADR-0582']);
+  assert.match(walker[0].text, /^The per-row walker ran this pattern: it follows paths one at a time, here in 11,880 hop expansions\./);
+  assert.match(walker[1].text, /declined because the statement asks for a count of paths/);
+  const frontier = readings(planModel(plans.frontier.plan).operators[1]);
+  assert.equal(frontier.length, 1);
+  assert.match(frontier[0].text, /^The frontier rung ran this pattern: .* 32,940 edge visits in 4 levels\. Its work is bounded by those pairs, not by the number of paths\.$/);
+  for (const r of [...walker, ...frontier]) assert.match(r.url, /^https:\/\/github\.com\/relatedb\/relate\/blob\/main\/docs\/adr\/\d{4}-/);
+  // An operator that ran no pattern gets no sentence; a reason the page does not know is repeated, not explained.
+  assert.deepEqual(readings(planModel(plans.walker.plan).operators[0]), []);
+  const odd = planModel(plans.walker.plan).operators[1]; odd.frontierDecline = 'something-new'; odd.kernel = 'hub-star';
+  assert.deepEqual(readings(odd).map((r) => r.text), ['The frontier rung declined, and Relate gives the reason as something-new.']);
 });
 
 test('fused operators point at the operator they were fused into and did not run on their own', () => {
