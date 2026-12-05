@@ -1,7 +1,7 @@
 # Third-party notices
 
-This file lists the third-party material that the repository redistributes, the licence of each, and the
-attribution that licence asks for.
+Hop by Hop's own code and text are under the Apache License 2.0 in `LICENSE`. This file lists the third-party
+material that the repository redistributes, the licence of each, and the attribution that licence asks for.
 
 ## OpenFlights airport and route data
 

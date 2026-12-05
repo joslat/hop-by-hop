@@ -229,7 +229,8 @@ The five scripts in `spike/` were run the same day; their output is in `spike/re
   Database License. `docs/data/flights.json` and `demo/flights.rl` are derived from it and are offered under the
   same licence. `THIRD-PARTY-NOTICES.md` says what was changed.
 - Relate and its WebAssembly package are Apache-2.0. This project is not affiliated with or endorsed by Neo4j.
-- The licence of this repository's own code is not yet chosen.
+- This repository's own code and text are under the Apache License 2.0 (`LICENSE`). The two data files named
+  above are under the Open Database License, not under that one.
 
 ## How this was made
 
