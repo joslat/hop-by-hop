@@ -36,6 +36,8 @@ const problems = [];
 try {
   const page = await browser.newPage();
   await page.setViewport({ width: 1440, height: 1000 });
+  // The check sets the colour scheme itself, so that it does not depend on the machine it runs on.
+  await page.emulateMediaFeatures([{ name: 'prefers-color-scheme', value: 'dark' }]);
   page.on('console', (m) => { if (m.type() === 'error') problems.push(`console: ${m.text()}`); });
   page.on('pageerror', (e) => problems.push(`page error: ${e.message}`));
   page.on('requestfailed', (r) => problems.push(`request failed: ${r.url()} ${r.failure()?.errorText}`));
