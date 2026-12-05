@@ -201,9 +201,9 @@ No key and no paid service is used anywhere. `.env.example` says so.
 - A statement that writes is run once and not lit by a second run.
 - Shortest paths are by number of hops. Shortest by distance is not offered.
 
-**Not tried:** Firefox, Safari, a phone, a visible (not headless) browser window for frame times, Linux, macOS.
-The workflow for three operating systems is written and has not run, because the repository has not been
-pushed. The agent's way in was checked with a scripted client, not yet with a coding agent.
+**Not tried:** Firefox, Safari, a phone, and a visible (not headless) browser window for frame times. The page
+itself was run in Chrome only, on Windows and on Linux. The agent's way in was checked with a scripted client,
+not yet with a coding agent.
 
 ## What was run
 
@@ -215,6 +215,11 @@ node tools/check-numbers.mjs   every mark in this file and nine example answers:
 node tools/check-mcp.mjs       6 passed, 0 failed
 node test/check-browser.mjs    70 passed, 0 failed
 ```
+
+The same day `.github/workflows/judge-path.yml` ran on GitHub's runners: the unit tests, the numbers check and
+the MCP check on Windows, Ubuntu 24.04 and macOS, and the browser check on Ubuntu. Every job passed. Its first
+run had failed one browser check: the check assumed the dark colour scheme, which the runner's Chrome does not
+start in. The check was corrected; the page was not changed.
 
 The five scripts in `spike/` were run the same day; their output is in `spike/results/`.
 
