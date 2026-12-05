@@ -41,9 +41,10 @@ Fewest flights from Zurich to every airport that can be reached from it:
 |---|---|---|---|---|---|---|---|
 | Airports | <!-- fact:zrh.flights1 -->137<!-- /fact --> | <!-- fact:zrh.flights2 -->1,418<!-- /fact --> | <!-- fact:zrh.flights3 -->1,237<!-- /fact --> | <!-- fact:zrh.flights4 -->300<!-- /fact --> | <!-- fact:zrh.flights5 -->56<!-- /fact --> | <!-- fact:zrh.flights6 -->16<!-- /fact --> | <!-- fact:zrh.flights7 -->2<!-- /fact --> |
 
-That is <!-- fact:zrh.reachable -->3,166<!-- /fact --> airports. <!-- fact:airports.withRoute -->3,214<!-- /fact -->
-airports in the data have any route at all. The query is `demo/queries/01-flights-from-zurich.cypher`, and the
-command below repeats it.
+That is <!-- fact:zrh.reachable -->3,166<!-- /fact --> airports, counting Zurich itself: the query also finds the
+shortest way from Zurich back to Zurich, out and back in two flights, so one of the 1,418 is Zurich.
+<!-- fact:airports.withRoute -->3,214<!-- /fact --> airports in the data have any route at all. The query is
+`demo/queries/01-flights-from-zurich.cypher`, and the command below repeats it.
 
 ## Setup and run
 

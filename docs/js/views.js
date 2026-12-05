@@ -114,6 +114,58 @@ export function renderNotices(box, record, { onSelect, onApply } = {}) {
   })));
 }
 
+// ---- Hops ---------------------------------------------------------------------------------------------------
+
+/**
+ * What is lit, hop by hop: a table that says in numbers what the map shows, and the statement the lighting ran.
+ * `record.lens` says where the paths came from; `record.hops` is the hop model of those paths.
+ */
+export function renderHops(box, record, { nodeWord = 'nodes', current = null, onHop } = {}) {
+  box.replaceChildren();
+  const lens = record?.lens;
+  if (!lens) {
+    const text = !record ? 'Run a statement to see its paths, hop by hop.'
+      : record.status === 'explained' ? 'Explained only: nothing was run, so nothing is lit.'
+      : record.status === 'error' ? 'Relate refused the statement, so nothing is lit.'
+      : record.status === 'too-large' || record.status === 'failed' ? 'The statement gave no result the page could read, so nothing is lit.'
+      : 'Asking Relate for the paths to light…';
+    box.append(el('p', { class: 'muted', text }));
+    return;
+  }
+  const parts = [];
+  if (lens.source === 'none') parts.push(el('p', { id: 'lit-summary', text: `Nothing is lit. ${lens.why}` }));
+  else if (lens.source === 'elements') {
+    parts.push(el('p', { id: 'lit-summary', text: `Lit together, with no hop order: the ${number(lens.nodes.length)} ${lens.nodes.length === 1 ? 'node' : 'nodes'} and ${number(lens.rels.length)} ${lens.rels.length === 1 ? 'relationship' : 'relationships'} in the rows shown.` }),
+      el('p', { class: 'muted small', text: `There are no paths to order them by. ${lens.why}` }));
+  } else {
+    const model = record.hops;
+    const n = number(lens.paths.length), plural = lens.paths.length === 1 ? 'path' : 'paths';
+    parts.push(el('p', { id: 'lit-summary', text: lens.source === 'result'
+      ? `Lit: the ${n} ${plural} in the result${lens.columns?.length ? ` (${lens.columns.join(', ')})` : ''}.`
+      : `Lit: the ${n} ${plural} that ${lens.pathVariable} matched before the final RETURN.${record.status === 'ok' ? ` The RETURN kept ${number(record.rowsTotal)} ${record.rowsTotal === 1 ? 'row' : 'rows'}.` : ''}` }));
+    if (lens.capped) parts.push(el('p', { class: 'capped', id: 'lit-capped', text: `More than ${n} paths match. The first ${n} that Relate produced are lit. They are the engine's order, not a sample.` }));
+    if (record.status === 'stopped') parts.push(el('p', { class: 'small', text: 'The statement itself was stopped. These are paths its pattern matches, asked for with a limit.' }));
+    if (model?.broken) parts.push(el('p', { class: 'small', text: `${number(model.broken)} ${model.broken === 1 ? 'path was' : 'paths were'} left out: the store's relationships do not join them up.` }));
+    if (model?.hops.length) {
+      parts.push(el('div', { class: 'tablewrap' }, el('table', { id: 'hop-table' },
+        el('caption', { class: 'small muted', text: 'One row per hop. This table says in numbers what the map shows.' }),
+        el('thead', {}, el('tr', {}, ['hop', 'relationships lit', `${nodeWord} reached`, 'reached for the first time', 'paths that end here'].map((h) => el('th', { scope: 'col', class: 'num', text: h })))),
+        el('tbody', {}, model.hops.map((h) => el('tr', { class: current === h.hop ? 'is-current' : '', 'data-hop': h.hop, onclick: () => onHop?.(h.hop) },
+          [h.hop, h.relationships, h.reached, h.newlyReached, h.pathsEnding].map((v, i) => el(i === 0 ? 'th' : 'td', { class: 'num', scope: i === 0 ? 'row' : null, text: number(v) }))))))));
+    } else if (model) parts.push(el('p', { class: 'small', text: `${number(model.zeroLength)} ${model.zeroLength === 1 ? 'path has' : 'paths have'} no relationship: only the start ${model.zeroLength === 1 ? 'node is' : 'nodes are'} lit.` }));
+  }
+  if (lens.statement) {
+    parts.push(el('details', { class: 'raw', id: 'lens-statement' },
+      el('summary', { text: lens.source === 'statement' ? 'The statement the lighting ran' : 'The statement the page derived for the lighting' }),
+      el('p', { class: 'small', text: lens.inserted
+        ? `The statement names no path, so the page named its first pattern ${lens.pathVariable}. It kept everything before the final RETURN and replaced the RETURN.`
+        : `The page kept everything before the final RETURN and replaced the RETURN, using the path ${lens.pathVariable}.` }),
+      el('pre', { text: lens.statement }),
+      lens.source === 'statement' && el('p', { class: 'small muted', text: `Relate's times for it, in this browser: execute ${ms(lens.executeMs)}, in all ${ms(lens.elapsedMs)}; ${number(lens.jsonLength)} characters of JSON; plan_cache ${lens.planCache}.` })));
+  }
+  box.append(...parts.filter(Boolean));
+}
+
 // ---- Result -------------------------------------------------------------------------------------------------
 
 /** The rows as a table, Relate's own rendering of them, and the envelope's rows as JSON. */

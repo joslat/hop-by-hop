@@ -2,8 +2,9 @@
 // hands the run record to the panels. The map and the hop-by-hop lighting are not built yet.
 import { Engine } from './engine.js';
 import { number } from './format.js';
+import { hopModel } from './hops.js';
 import { runStatement } from './pipeline.js';
-import { el, renderNotices, renderPlan, renderResult, renderTimings } from './views.js';
+import { el, renderHops, renderNotices, renderPlan, renderResult, renderTimings } from './views.js';
 
 const $ = (id) => document.getElementById(id);
 
@@ -14,6 +15,7 @@ const state = {
   dataset: null,      // the entry of data/datasets.json in use
   examples: [],
   current: null,      // the run record on screen
+  graph: null,        // a promise of the graph as read back from the store: { nodes, ends, rels }
   runs: [],           // every run record of this visit, oldest first
   selected: null,     // the operator number marked in the plan
 };
@@ -40,8 +42,24 @@ engine.addEventListener('state', ({ detail }) => {
     status.textContent = `Relate ${relate ? relate.versions.join(', ') : ''} is running in this tab: ${number(detail.counts.nodes)} ${d?.nodeWord ?? 'nodes'} and ${number(detail.counts.relationships)} ${d?.relationshipWord ?? 'relationships'}, filled in ${(detail.fillMs / 1000).toFixed(1)} s.`
       + (detail.reapplied ? ` ${number(detail.reapplied)} applied ${detail.reapplied === 1 ? 'statement was' : 'statements were'} run again.` : '');
   } else if (detail.state === 'broken') { fill.hidden = true; status.textContent = `Relate could not be started: ${detail.message}`; }
+  if (detail.state === 'ready') { $('changed').hidden = true; readGraph(); }
   setControls();
 });
+
+/**
+ * Reads the graph back from the store: the drawing and the hop model use what the store holds, not the data
+ * file. Taken when the store has been filled and after any statement that changed it.
+ */
+function readGraph() {
+  state.graph = engine.snapshot().then((snapshot) => ({
+    nodes: new Map(snapshot.nodes.map((n) => [n.id, n])),
+    ends: new Map(snapshot.rels.map((r) => [r.id, [r.start, r.end]])),
+    rels: snapshot.rels,
+    ms: snapshot.ms,
+  }));
+  state.graph.catch(() => {});
+  return state.graph;
+}
 
 // ---- Panels -------------------------------------------------------------------------------------------------
 
@@ -56,6 +74,7 @@ function draw() {
   renderTimings($('timings'), record);
   renderPlan($('plan'), record, { selected: state.selected, onSelect: (id) => { state.selected = id; draw(); } });
   renderNotices($('notices'), record, { onSelect: selectOperator });
+  renderHops($('hops'), record, { nodeWord: state.dataset?.nodeWord ?? 'nodes' });
   renderResult($('result'), record);
 }
 
@@ -73,7 +92,11 @@ async function run({ explainOnly = false } = {}) {
   say('Asking Relate to explain the statement…');
   let record;
   try {
-    record = await runStatement(engine, text, { limitMs, explainOnly, onStage: (stage, partial) => { if (stage === 'explained') { state.current = partial; draw(); } } });
+    record = await runStatement(engine, text, { limitMs, explainOnly, onStage: (stage, partial) => { state.current = partial; draw(); } });
+    // A statement that changed the store: read the graph again, and say that the store is no longer the data set.
+    const changed = Object.values(record.profile?.stats ?? {}).some((v) => v);
+    if (changed) { $('changed').hidden = false; readGraph(); }
+    if (record.lens?.paths) record.hops = hopModel(record.lens.paths, (await state.graph).ends);
   } finally {
     clearInterval(ticker);
     state.busy = false;
@@ -92,6 +115,7 @@ async function run({ explainOnly = false } = {}) {
 $('run').addEventListener('click', () => run());
 $('explain').addEventListener('click', () => run({ explainOnly: true }));
 $('stop').addEventListener('click', () => engine.stop());
+$('refill').addEventListener('click', () => { if (!state.busy) engine.refill(); });
 $('statement').addEventListener('keydown', (event) => { if (event.key === 'Enter' && (event.ctrlKey || event.metaKey)) { event.preventDefault(); run(); } });
 
 // ---- Data set and examples ----------------------------------------------------------------------------------

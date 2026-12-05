@@ -97,6 +97,13 @@ pre.error { white-space: pre-wrap; border-left: 3px solid var(--most); }
 .remedy { display: flex; flex-direction: column; align-items: flex-start; gap: .3rem; margin-top: .2rem; padding: .5rem .6rem; border-radius: 6px; background: var(--bg); border: 1px solid var(--line); }
 .remedy code { font: .8rem/1.45 var(--mono); overflow-wrap: anywhere; }
 
+/* Hops */
+.capped { border-left: 3px solid var(--most); padding-left: .6rem; }
+caption { caption-side: bottom; text-align: left; padding: .4rem .6rem; }
+#hop-table tbody tr { cursor: pointer; }
+#hop-table tr.is-current > * { background: color-mix(in srgb, var(--accent) 16%, transparent); }
+#changed button { margin-left: .4rem; padding: .15rem .6rem; }
+
 /* Result */
 .tablewrap { overflow: auto; max-height: 26rem; border: 1px solid var(--line); border-radius: 6px; }
 table { border-collapse: collapse; width: 100%; font: .82rem var(--mono); }

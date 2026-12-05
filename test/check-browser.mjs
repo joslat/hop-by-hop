@@ -46,8 +46,16 @@ try {
     const before = await page.evaluate(() => window.hopByHop.state.runs.length);
     await act();
     await page.waitForFunction((n) => { const s = window.hopByHop.state; return s.runs.length > n && !s.busy; }, { timeout }, before);
-    return page.evaluate(() => { const r = window.hopByHop.state.current; return { ...r, remedies: [...r.remedies] }; });
+    // The record without its bulk: the paths and the steps are counted, not carried over.
+    return page.evaluate(() => {
+      const r = window.hopByHop.state.current;
+      return { ...r, remedies: [...r.remedies],
+        lens: r.lens && { ...r.lens, paths: r.lens.paths?.length ?? null, nodes: r.lens.nodes?.length ?? null, rels: r.lens.rels?.length ?? null },
+        hops: r.hops && { paths: r.hops.paths, zeroLength: r.hops.zeroLength, broken: r.hops.broken, rows: r.hops.hops.map((h) => [h.hop, h.relationships, h.reached, h.newlyReached, h.pathsEnding]) } };
+    });
   };
+  /** The hop table as the page shows it: one list of numbers per row. */
+  const hopTable = () => page.$$eval('#hop-table tbody tr', (rows) => rows.map((tr) => [...tr.children].map((c) => Number(c.textContent.replace(/,/g, '')))));
   const type = (text) => page.$eval('#statement', (e, v) => { e.value = v; }, text);
   const text = (selector) => page.$eval(selector, (e) => e.textContent);
   const count = (selector) => page.$$eval(selector, (list) => list.length);
@@ -81,6 +89,13 @@ try {
   check('choosing a notice marks its operator', await count('#op-1.is-selected') === 1);
   const stray = await page.evaluate(() => [...document.querySelectorAll('.panel, .panel *')].flatMap((e) => [...e.childNodes]).filter((n) => n.nodeType === 3 && /^(false|true|null|undefined|NaN|\[object Object\])$/.test(n.textContent.trim())).map((n) => `${n.parentElement.tagName.toLowerCase()}: ${n.textContent.trim()}`));
   check('no panel prints a bare false, null or undefined', stray.length === 0, stray.join(', '));
+  // The hops of the opening example: the table beside the map must say what the statement itself answered.
+  const answer = [137, 1418, 1237, 300, 56, 16, 2];
+  check('the lighting used the path the statement names, and kept everything before its RETURN', first.lens.source === 'statement' && first.lens.pathVariable === 'p' && first.lens.inserted === false && first.lens.paths === 3166 && !first.lens.capped,
+    `${first.lens.paths} paths in ${first.lens.executeMs?.toFixed(1)} ms, ${first.lens.jsonLength} characters`);
+  // One of the 1,418 two-flight paths ends at Zurich itself (out and back), so at hop 2 one airport fewer is new.
+  check('the hop table equals the statement\'s own answer, hop for hop', JSON.stringify(await hopTable()) === JSON.stringify(answer.map((n, i) => [i + 1, n, n, i === 1 ? n - 1 : n, n])), JSON.stringify(await hopTable()));
+  check('the statement the lighting ran is shown', /^MATCH p = ANY SHORTEST/.test(await text('#lens-statement pre')) && /LIMIT 15001$/.test(await text('#lens-statement pre')) && /3,166 paths that p matched/.test(await text('#lit-summary')));
   await page.screenshot({ path: path.join(shots, 'wide-opening-example.png'), fullPage: true });
 
   // ---- The same statement on the committed store, by the command line -----------------------------------
@@ -94,8 +109,28 @@ try {
   // ---- Two ways of asking: the plan says how each ran ----------------------------------------------------
   const five = await runBy(() => page.click('#examples button[data-example="5"]'));
   check('three flights, asked for the airports: 2,792, on the frontier kernel', five.profile.rows[0].airports === 2792 && /kernel\.rung\s*frontier-nfa/.test(await text('#op-1')) && /frontier\.edge_visits\s*32,940/.test(await text('#op-1')), `${five.profile.rows[0].airports} airports in ${five.profile.execute_ms.toFixed(1)} ms`);
+  check('more paths than the cap: the first 15,000 are lit, and the page says they are not a sample', five.lens.capped === true && five.lens.paths === 15000 && /first 15,000 that Relate produced/.test(await text('#lit-capped')), `${five.lens.paths} paths in ${five.lens.executeMs?.toFixed(0)} ms`);
+  const two0 = await runBy(() => page.click('#examples button[data-example="2"]'));
+  check('a pattern without a name is named by the page, and all 11,880 paths are lit', two0.lens.inserted === true && two0.lens.pathVariable === 'hop_path' && two0.lens.paths === 11880 && JSON.stringify(two0.hops.rows.map((r) => r[1])) === '[137,11743]' && /RETURN kept 1 row/.test(await text('#lit-summary')),
+    `hops ${JSON.stringify(two0.hops.rows)}; lens ${two0.lens.executeMs?.toFixed(0)} ms against ${two0.profile.execute_ms.toFixed(0)} ms for the statement`);
   const six = await runBy(() => page.click('#examples button[data-example="6"]'));
   check('paths in a result are shown as paths', six.rowsTotal === 12 && six.profile.columnTypes[0] === 'PATH' && /^path: 2 relationships/.test(await text('#result tbody td')), `${six.rowsTotal} rows, ${six.rendered?.kind} rendering`);
+  check('paths in a result are lit as they are, with no second statement', six.lens.source === 'result' && six.lens.paths === 12 && !six.lens.statement && JSON.stringify(six.hops.rows) === '[[1,12,12,12,0],[2,12,1,1,12]]', JSON.stringify(six.hops.rows));
+
+  // ---- What is not lit, and why --------------------------------------------------------------------------
+  await type('MATCH (a:Airport) RETURN a.country AS country, count(*) AS airports ORDER BY airports DESC LIMIT 3');
+  const flat = await runBy(() => page.click('#run'));
+  check('a statement with no relationship lights its nodes\' zero-length paths, capped', flat.lens.source === 'statement' && flat.lens.paths === 7698 && flat.hops.zeroLength === 7698 && flat.hops.rows.length === 0, `${flat.lens.source}, ${flat.lens.paths} paths, ${flat.hops.zeroLength} with no relationship`);
+  await type('RETURN 1 + 1 AS two');
+  const none = await runBy(() => page.click('#run'));
+  check('a statement with no MATCH lights nothing, and says why', none.lens.source === 'none' && /no MATCH/.test(await text('#lit-summary')), none.lens.why);
+  await type("MATCH (a:Airport {iata: 'ZRH'}) SET a.checked = true RETURN a");
+  const wrote = await runBy(() => page.click('#run'));
+  check('a statement that writes is not run a second time', wrote.status === 'ok' && wrote.profile.stats.properties_set === 1 && wrote.lens.source === 'elements' && wrote.lens.nodes === 1 && /not know to be read-only/.test(wrote.lens.why), wrote.lens.why);
+  check('the page says the store changed and offers to fill it again', !(await page.$eval('#changed', (e) => e.hidden)) && /changed the store: properties_set 1/.test(await text('#result')));
+  await page.click('#refill');
+  await ready();
+  check('filling again puts the data set back', (await page.evaluate(() => window.hopByHop.engine.run("MATCH (a:Airport {iata: 'ZRH'}) RETURN a.checked AS checked"))).envelope.rows[0].checked === null && await page.$eval('#changed', (e) => e.hidden));
 
   // ---- Explain only ------------------------------------------------------------------------------------
   await type("MATCH p = (:Airport {iata: 'ZRH'})-[:ROUTE]->{1,3}(x:Airport) RETURN count(p) AS paths");
@@ -113,6 +148,7 @@ try {
   const stopped = await runBy(() => page.click('#run'));
   check('a statement that passes its limit is stopped, and the page says so', stopped.status === 'stopped' && stopped.stopped.reason === 'limit' && /Stopped after 1\.\d s/.test(await text('#result')), `${stopped.status} after ${Math.round(stopped.stopped.afterMs)} ms`);
   check('its plan is still shown, from the explanation', await count('#plan .op') === 2 && /The run was stopped/.test(await text('#plan')));
+  check('and the paths it was walking are lit, asked for with a limit', stopped.lens?.source === 'statement' && stopped.lens.capped === true && stopped.lens.paths === 15000 && /statement itself was stopped/.test(await text('#hops')), `${stopped.lens?.paths} paths, hops ${JSON.stringify(stopped.hops?.rows.map((r) => r[1]))}`);
   const refill = Date.now();
   await ready();
   await page.$eval('#limit', (e) => { e.value = '20'; });

@@ -34,6 +34,8 @@
       </div>
       <label class="limit" for="limit">Stop a run after <input id="limit" type="number" min="1" max="120" value="20"> seconds</label>
       <p id="runstate" class="small" role="status" aria-live="polite"></p>
+      <p id="changed" class="small" hidden>A statement changed the store, so it no longer holds exactly the data set.
+        <button id="refill" type="button">Fill the store again</button></p>
     </section>
 
     <section class="col graph" aria-labelledby="graph-title">
@@ -44,6 +46,8 @@
         <p class="muted small">Until then the page shows what Relate reports about a run: the timings, the plan,
           the notices and the rows.</p>
       </div>
+      <h2>Hops</h2>
+      <div id="hops" class="panel"></div>
       <h2>Result</h2>
       <div id="result" class="panel"></div>
     </section>
