@@ -49,7 +49,19 @@ window.hopByHop = { engine, state, map };   // for the browser check and the con
 
 // ---- Engine state -------------------------------------------------------------------------------------------
 
+/**
+ * Marks the step the page is at, in the header: 1 until a question has been run, 2 while it runs and its hops
+ * play, 3 when there is something to read. The example whose run is on screen is marked in the list.
+ */
+function setStep() {
+  const step = state.runs.length === 0 && !state.busy ? 1 : state.busy || state.lighting.playing ? 2 : 3;
+  $('steps').dataset.active = String(step);
+  const shown = state.current ? exampleOf(state.current.statement)?.n ?? null : null;
+  for (const button of document.querySelectorAll('#examples button')) button.classList.toggle('is-shown', Number(button.dataset.example) === shown);
+}
+
 function setControls() {
+  setStep();
   const idle = state.ready && !state.busy;
   $('run').disabled = !idle; $('explain').disabled = !idle; $('repeat').disabled = !idle;
   $('stop').disabled = !state.busy;
@@ -146,6 +158,7 @@ function drawLighting() {
     : l.playing ? `Hop ${Math.min(l.hop + 1, l.hops)} of ${l.hops} is ${l.fading ? 'fading in' : 'travelling'}…`
     : l.hop === 0 ? `Nothing lit yet: ${l.hops} ${l.hops === 1 ? 'hop' : 'hops'} to play.`
     : `Lit: ${l.hop === l.hops ? `all ${l.hops} ${l.hops === 1 ? 'hop' : 'hops'}` : `hops 1 to ${l.hop} of ${l.hops}`}.`;
+  setStep();
   drawHops();
 }
 
@@ -329,7 +342,9 @@ async function open(name, asked = {}) {
   const fromAddress = asked.example !== null && asked.example !== undefined ? state.examples.find((x) => x.n === asked.example)?.statement ?? null : asked.statement ?? null;
   setStatement(fromAddress ?? state.examples[0].statement);
   await engine.start({ steps: load.steps, tables: data });
-  if (fromAddress) { say('This address carries a question: running it.'); await run(); }
+  // Nobody should have to guess where to start: the question in the address is run, or else the first example.
+  const record = await run();
+  if (record && !fromAddress) say(`The first question was run for you: ${number(record.rowsTotal)} ${record.rowsTotal === 1 ? 'row' : 'rows'}. Pick another under Ask, or change the Cypher and press Run.`);
 }
 
 draw();

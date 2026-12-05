@@ -49,7 +49,10 @@ try {
     const before = await page.evaluate(() => window.hopByHop.state.runs.length);
     await act();
     await page.waitForFunction((n) => { const s = window.hopByHop.state; return s.runs.length > n && !s.busy; }, { timeout }, before);
-    // The record without its bulk: the paths and the steps are counted, not carried over.
+    return summary();
+  };
+  /** The run on screen, without its bulk: the paths and the steps are counted, not carried over. */
+  const summary = () => {
     return page.evaluate(() => {
       const r = window.hopByHop.state.current;
       return { ...r, remedies: [...r.remedies],
@@ -77,9 +80,13 @@ try {
   check('the store holds the data file\'s counts', info.counts.nodes === 7698 && info.counts.relationships === 36906, `${info.counts.nodes} airports, ${info.counts.relationships} routes`);
   check('the status line says so', /7,698 airports and 36,906 routes/.test(await text('#status')));
   check('nine examples are offered', await count('#examples button') === 9);
+  check('the header has the mark and the three steps', await count('.top .logo .rabbit') === 1 && await count('#steps li[data-step]') === 3);
 
   // ---- The opening example, through its button ---------------------------------------------------------
-  const first = await runBy(() => page.click('#examples button[data-example="1"]'));
+  // Nobody presses anything: once the store is ready the page runs its first example by itself.
+  await page.waitForFunction(() => window.hopByHop.state.runs.length === 1 && !window.hopByHop.state.busy, { timeout: 60000 });
+  const first = await summary();
+  check('the page runs its first example by itself, says so, and marks it in the list', first.status === 'ok' && /first question was run for you/.test(await text('#runstate')) && await count('#examples button.is-shown[data-example="1"]') === 1, await text('#runstate'));
   const rows = first.profile.rows.map((r) => [r.flights, r.airports]);
   console.log(`      opening example: execute ${first.profile.execute_ms.toFixed(1)} ms, ${first.jsonLength} characters of JSON`);
   check('the opening example returns seven rows', JSON.stringify(rows) === JSON.stringify([[1, 137], [2, 1418], [3, 1237], [4, 300], [5, 56], [6, 16], [7, 2]]), JSON.stringify(rows));
@@ -112,6 +119,7 @@ try {
   check('the seven hops of the opening example play to the end', drawn.hops === 7 && drawn.shown === 7 && /Lit: all 7 hops/.test(await text('#hopstate')), await text('#hopstate'));
   check('while they play, the map keeps 30 frames a second', drawn.frames.count > 30 && drawn.frames.median <= 34, `${drawn.frames.count} frames, median ${drawn.frames.median?.toFixed(1)} ms, 95th percentile ${drawn.frames.p95?.toFixed(1)} ms, longest ${drawn.frames.max?.toFixed(1)} ms`);
   check('each hop has its colour in the table', await count('#hop-table .swatch') === 7);
+  check('after the hops have played the header marks step 3', (await page.$eval('#steps', (e) => e.dataset.active)) === '3');
   await page.click('#hop-table tbody tr[data-hop="3"]');
   check('choosing a hop in the table shows the map up to that hop', (await page.evaluate(() => window.hopByHop.map.stats().shown)) === 3 && /hops 1 to 3 of 7/.test(await text('#hopstate')) && await count('#hop-table tr.is-current[data-hop="3"]') === 1, await text('#hopstate'));
   await page.click('#next');

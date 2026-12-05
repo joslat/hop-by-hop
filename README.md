@@ -18,7 +18,8 @@ build: nothing to install, no key, no server.
 
 ## Three ways in
 
-1. **The browser.** Open the link, or serve `docs/` yourself. Press example 1.
+1. **The browser.** Open the link, or serve `docs/` yourself. The first example runs by itself; then pick
+   another, or change the Cypher.
 2. **The command line**, on the same graph as one file:
 
    ```sh

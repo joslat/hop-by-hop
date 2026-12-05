@@ -20,12 +20,43 @@ a { color: var(--accent); }
 .muted { color: var(--muted); }
 .small { font-size: .87rem; }
 
-.top { display: flex; flex-wrap: wrap; gap: .5rem 2rem; align-items: baseline; justify-content: space-between; padding: .9rem 1.25rem; border-bottom: 1px solid var(--line); }
-.brand { display: flex; flex-wrap: wrap; align-items: baseline; gap: .25rem .9rem; }
-.top h1 { font-size: 1.35rem; letter-spacing: -.01em; }
+.top { display: flex; flex-wrap: wrap; gap: .7rem 2rem; align-items: center; justify-content: space-between; padding: .8rem 1.25rem; border-bottom: 1px solid var(--line); }
+.brand { display: flex; align-items: center; gap: .8rem; }
+.top h1 { font-size: 1.35rem; letter-spacing: -.01em; line-height: 1.2; }
 .pitch { color: var(--muted); }
-.engine { flex: 1 1 22rem; max-width: 46rem; font-size: .9rem; text-align: right; }
+.engine { flex: 1 1 100%; font-size: .87rem; color: var(--muted); }
 .engine progress { width: 100%; height: .4rem; margin-top: .3rem; }
+
+/* The mark: three hops and a rabbit. Its blues are the first three hop colours of the map. */
+.logo { width: 6rem; height: 2.5rem; flex: none; overflow: visible; }
+.logo .arc { fill: none; stroke-width: 2.2; stroke-linecap: round; stroke-dasharray: 1; stroke-dashoffset: 0; }
+.logo .a1 { stroke: light-dark(#0e3d7e, #cce3fd); }
+.logo .a2 { stroke: light-dark(#1757ac, #9dc8f7); }
+.logo .a3 { stroke: light-dark(#2370cd, #6aabf1); }
+.logo .dot { fill: var(--fg); }
+.logo .rabbit { fill: var(--fg); }
+.logo .tail { fill: var(--bg); stroke: var(--fg); stroke-width: .8; }
+
+/* The three steps: where to start, and what happens next. The step the page is at is marked. */
+.steps { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; align-items: center; gap: .4rem .5rem; flex: 1 1 34rem; justify-content: flex-end; font-size: .9rem; }
+.steps li { display: flex; align-items: center; gap: .5rem; padding: .3rem .7rem .3rem .35rem; border: 1px solid var(--line); border-radius: 999px; color: var(--muted); }
+.steps b, .stepno { display: inline-grid; place-items: center; width: 1.5rem; height: 1.5rem; border-radius: 50%; font: 700 .8rem var(--mono); background: var(--line); color: var(--fg); flex: none; }
+.steps strong { color: var(--fg); font-weight: 600; }
+.steps li.then { border: 0; padding-left: .2rem; font-style: italic; }
+.steps[data-active="1"] li[data-step="1"], .steps[data-active="2"] li[data-step="2"], .steps[data-active="3"] li[data-step="3"] { border-color: var(--accent); background: color-mix(in srgb, var(--accent) 12%, transparent); }
+.steps[data-active="1"] li[data-step="1"] b, .steps[data-active="2"] li[data-step="2"] b, .steps[data-active="3"] li[data-step="3"] b { background: var(--accent); color: var(--bg); }
+.col h2 .stepno { width: 1.25rem; height: 1.25rem; font-size: .7rem; margin-right: .35rem; letter-spacing: 0; vertical-align: .05rem; }
+
+/* The example whose run is on screen. */
+.examples button.is-shown { border-color: var(--accent); background: var(--panel); }
+
+@media (prefers-reduced-motion: no-preference) {
+  .logo .arc { animation: hopdraw .45s ease-out both; }
+  .logo .a1 { animation-delay: .15s; } .logo .a2 { animation-delay: .55s; } .logo .a3 { animation-delay: .95s; }
+  .logo .rabbit { animation: hopin .5s ease-out 1.05s both; }
+}
+@keyframes hopdraw { from { stroke-dashoffset: 1; } to { stroke-dashoffset: 0; } }
+@keyframes hopin { from { opacity: 0; translate: -10px 8px; } to { opacity: 1; translate: 0 0; } }
 
 .app { display: grid; grid-template-columns: minmax(16rem, 21rem) minmax(0, 1fr) minmax(20rem, 28rem); gap: 1.25rem; padding: 1rem 1.25rem; align-items: start; }
 .col { min-width: 0; display: flex; flex-direction: column; gap: .6rem; }
@@ -173,6 +204,6 @@ footer p + p { margin-top: .25rem; }
 }
 @media (max-width: 900px) {
   .app { grid-template-columns: minmax(0, 1fr); }
-  .engine { text-align: left; }
-  .placeholder { min-height: 6rem; }
+  .steps { justify-content: flex-start; flex-basis: 100%; }
+  .steps li + li[data-step]::before { content: none; }
 }
