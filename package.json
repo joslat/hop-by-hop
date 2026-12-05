@@ -1,0 +1,15 @@
+{
+  "name": "hop-by-hop",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Hop by Hop. See what your path query actually did.",
+  "type": "module",
+  "engines": { "node": ">=22" },
+  "scripts": {
+    "relate": "node tools/get-relate.mjs",
+    "data:fetch": "node data/fetch-openflights.mjs",
+    "data:build": "node data/build-data.mjs",
+    "store:build": "node data/build-store.mjs",
+    "test": "node --test"
+  }
+}

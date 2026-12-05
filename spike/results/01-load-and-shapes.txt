@@ -1,0 +1,505 @@
+LOAD times ms {"index":36.5,"airports":382.4,"routes":2222.2} total 2656
+COUNTS [{"airports":7698}] [{"routes":36906}]
+
+=== A. envelope of RETURN 1
+{"error":null,"rows":1,"wall_ms":2.28,"bytes":540,"elapsed_ms":2.2122,"parse_ms":0.5364,"plan_ms":0.028399999999999998,"execute_ms":1.5791,"plan_cache":"miss","notifications":0}
+{
+ "columns": [
+  "n"
+ ],
+ "columnTypes": [
+  "INTEGER"
+ ],
+ "rows": [
+  {
+   "n": 1
+  }
+ ],
+ "stats": {
+  "nodes_created": 0,
+  "nodes_deleted": 0,
+  "relationships_created": 0,
+  "relationships_deleted": 0,
+  "properties_set": 0,
+  "labels_added": 0,
+  "labels_removed": 0,
+  "indexes_added": 0,
+  "indexes_removed": 0,
+  "constraints_added": 0,
+  "constraints_removed": 0
+ },
+ "notifications": [],
+ "elapsed_ms": 2.2122,
+ "parse_ms": 0.5364,
+ "plan_ms": 0.028399999999999998,
+ "execute_ms": 1.5791,
+ "lex_parse_ms": 0.0295,
+ "rewrite_ms": 0.0048,
+ "lower_ms": 0.0598,
+ "result_generation_ms": 0.0039,
+ "plan_cache": "miss",
+ "error": null,
+ "plan": null
+}
+
+=== B. lookup by iata, no index
+{"error":null,"rows":1,"wall_ms":24.69,"bytes":588,"elapsed_ms":5.782299999999999,"parse_ms":0.2626,"plan_ms":0.5006,"execute_ms":4.9951,"plan_cache":"miss","notifications":0}
+{
+ "columns": [
+  "name",
+  "city"
+ ],
+ "columnTypes": [
+  "STRING",
+  "STRING"
+ ],
+ "rows": [
+  {
+   "name": "Zürich Airport",
+   "city": "Zurich"
+  }
+ ],
+ "stats": {
+  "nodes_created": 0,
+  "nodes_deleted": 0,
+  "relationships_created": 0,
+  "relationships_deleted": 0,
+  "properties_set": 0,
+  "labels_added": 0,
+  "labels_removed": 0,
+  "indexes_added": 0,
+  "indexes_removed": 0,
+  "constraints_added": 0,
+  "constraints_removed": 0
+ },
+ "notifications": [],
+ "elapsed_ms": 5.782299999999999,
+ "parse_ms": 0.2626,
+ "plan_ms": 0.5006,
+ "execute_ms": 4.9951,
+ "lex_parse_ms": 0.049,
+ "rewrite_ms": 0.0079,
+ "lower_ms": 0.1385,
+ "result_generation_ms": 0.0038,
+ "plan_cache": "miss",
+ "error": null,
+ "plan": null
+}
+
+=== C. PROFILE lookup by iata
+{"error":null,"rows":1,"wall_ms":7.05,"bytes":2821,"elapsed_ms":1.1734,"parse_ms":0.4229,"plan_ms":0.0262,"execute_ms":0.7157,"plan_cache":"miss","notifications":1}
+{
+ "columns": [
+  "name"
+ ],
+ "columnTypes": [
+  "STRING"
+ ],
+ "rows": [
+  {
+   "name": "Zürich Airport"
+  }
+ ],
+ "stats": {
+  "nodes_created": 0,
+  "nodes_deleted": 0,
+  "relationships_created": 0,
+  "relationships_deleted": 0,
+  "properties_set": 0,
+  "labels_added": 0,
+  "labels_removed": 0,
+  "indexes_added": 0,
+  "indexes_removed": 0,
+  "constraints_added": 0,
+  "constraints_removed": 0
+ },
+ "notifications": [
+  {
+   "code": "Relate.Notification.Statement.MissingIndex",
+   "gql_status": "03C91",
+   "severity": "INFORMATION",
+   "category": "PERFORMANCE",
+   "title": "Missing index",
+   "description": "the equality predicate on iata filters :Airport without a range index on (:Airport {iata})",
+   "remedy": "CREATE INDEX relate_Airport__iata FOR (n:Airport) ON (n.iata)",
+   "operator_id": 1
+  }
+ ],
+ "elapsed_ms": 1.1734,
+ "parse_ms": 0.4229,
+ "plan_ms": 0.0262,
+ "execute_ms": 0.7157,
+ "lex_parse_ms": 0.0147,
+ "rewrite_ms": 0.0024,
+ "lower_ms": 0.024300000000000002,
+ "result_generation_ms": 0.0011,
+ "plan_cache": "miss",
+ "error": null,
+ "plan": {
+  "schema": "relate.plan/v1",
+  "profiled": true,
+  "statement": "MATCH (a:Airport {iata: 'ZRH'}) RETURN a.name AS name",
+  "root": {
+   "operator": "ProduceResults",
+   "details": "1 item(s)",
+   "identifiers": [],
+   "estimated_rows": null,
+   "estimate_provenance": null,
+   "actual": {
+    "rows": 1,
+    "time_ms": 0.0543,
+    "total_time_ms": 0.378,
+    "db_hits": 0,
+    "seek_ms": 0,
+    "walk_ms": 0,
+    "loops": 1,
+    "memory_bytes": 51,
+    "expression_built_bytes": 0,
+    "hops": 0,
+    "neighbor_walks": 0,
+    "node_reads": 0,
+    "batched": false,
+    "zone_skips": 0,
+    "frontier": {
+     "edge_visits": 0,
+     "levels": 0,
+     "endpoints": 0,
+     "cells": 0,
+     "memo_hits": 0,
+     "memo_misses": 0,
+     "representative_proofs": 0,
+     "search_proven": 0,
+     "search_disproven": 0,
+     "declined_exhausted": 0,
+     "budget_fraction": 0
+    },
+    "frontier_decline": null,
+    "start": null,
+    "kernel": null
+   },
+   "fused_into": null,
+   "fused_metrics": null,
+   "body_of": null,
+   "children": [
+    {
+     "operator": "NodeByLabelScan",
+     "details": "(a:Airport), strategy: MorselPipeline",
+     "identifiers": [],
+     "estimated_rows": 1,
+     "estimate_provenance": "statistic",
+     "actual": {
+      "rows": 1,
+      "time_ms": 0.3237,
+      "total_time_ms": 0.3237,
+      "db_hits": 1,
+      "seek_ms": 0.057,
+      "walk_ms": 0,
+      "loops": null,
+      "memory_bytes": 51,
+      "expression_built_bytes": 48,
+      "hops": 0,
+      "neighbor_walks": 0,
+      "node_reads": 1,
+      "batched": false,
+      "zone_skips": 0,
+      "frontier": {
+       "edge_visits": 0,
+       "levels": 0,
+       "endpoints": 0,
+       "cells": 0,
+       "memo_hits": 0,
+       "memo_misses": 0,
+       "representative_proofs": 0,
+       "search_proven": 0,
+       "search_disproven": 0,
+       "declined_exhausted": 0,
+       "budget_fraction": 0
+      },
+      "frontier_decline": null,
+      "start": {
+       "element": 0,
+       "backward": false,
+       "reason": "index-0"
+      },
+      "kernel": {
+       "rung": "walker",
+       "hops": null
+      }
+     },
+     "fused_into": null,
+     "fused_metrics": null,
+     "body_of": null,
+     "children": [],
+     "warnings": [
+      {
+       "code": "Relate.Notification.Statement.MissingIndex",
+       "gql_status": "03C91",
+       "severity": "INFORMATION",
+       "category": "PERFORMANCE",
+       "title": "Missing index",
+       "description": "the equality predicate on iata filters :Airport without a range index on (:Airport {iata})",
+       "remedy": "CREATE INDEX relate_Airport__iata FOR (n:Airport) ON (n.iata)"
+      }
+     ]
+    }
+   ],
+   "warnings": []
+  }
+ }
+}
+
+=== D. node, relationship, path values
+{"error":null,"rows":1,"wall_ms":4.42,"bytes":1624,"elapsed_ms":4.2268,"parse_ms":0.4216,"plan_ms":0.3039,"execute_ms":3.4743,"plan_cache":"miss","notifications":0}
+{
+ "columns": [
+  "a",
+  "r",
+  "p",
+  "ida",
+  "eida",
+  "idr",
+  "eidr",
+  "len"
+ ],
+ "columnTypes": [
+  "NODE",
+  "RELATIONSHIP",
+  "PATH",
+  "INTEGER",
+  "STRING",
+  "INTEGER",
+  "STRING",
+  "INTEGER"
+ ],
+ "rows": [
+  {
+   "a": {
+    "kind": "node",
+    "id": 1633,
+    "labels": [
+     "Airport"
+    ],
+    "properties": {
+     "altitude": 1416,
+     "city": "Zurich",
+     "country": "Switzerland",
+     "iata": "ZRH",
+     "icao": "LSZH",
+     "id": 1678,
+     "lat": 47.464699,
+     "lon": 8.54917,
+     "name": "Zürich Airport"
+    }
+   },
+   "r": {
+    "kind": "relationship",
+    "id": 13347,
+    "type": "ROUTE",
+    "start_node": 1633,
+    "end_node": 1621,
+    "properties": {
+     "km": 230,
+     "listings": 3
+    }
+   },
+   "p": [
+    {
+     "kind": "node",
+     "id": 1633,
+     "labels": [
+      "Airport"
+     ],
+     "properties": {
+      "altitude": 1416,
+      "city": "Zurich",
+      "country": "Switzerland",
+      "iata": "ZRH",
+      "icao": "LSZH",
+      "id": 1678,
+      "lat": 47.464699,
+      "lon": 8.54917,
+      "name": "Zürich Airport"
+     }
+    },
+    {
+     "kind": "relationship",
+     "id": 13347,
+     "type": "ROUTE",
+     "start_node": 1633,
+     "end_node": 1621,
+     "properties": {
+      "km": 230,
+      "listings": 3
+     }
+    },
+    {
+     "kind": "node",
+     "id": 1621,
+     "labels": [
+      "Airport"
+     ],
+     "properties": {
+      "altitude": 1411,
+      "city": "Geneva",
+      "country": "Switzerland",
+      "iata": "GVA",
+      "icao": "LSGG",
+      "id": 1665,
+      "lat": 46.238098,
+      "lon": 6.10895,
+      "name": "Geneva Cointrin International Airport"
+     }
+    }
+   ],
+   "ida": 1633,
+   "eida": "4:rl-id:n1633",
+   "idr": 13347,
+   "eidr": "5:rl-id:r13347",
+   "len": 1
+  }
+ ],
+ "stats": {
+  "nodes_created": 0,
+  "nodes_deleted": 0,
+  "relationships_created": 0,
+  "relationships_deleted": 0,
+  "properties_set": 0,
+  "labels_added": 0,
+  "labels_removed": 0,
+  "indexes_added": 0,
+  "indexes_removed": 0,
+  "constraints_added": 0,
+  "constraints_removed": 0
+ },
+ "notifications": [],
+ "elapsed_ms": 4.2268,
+ "parse_ms": 0.4216,
+ "plan_ms": 0.3039,
+ "execute_ms": 3.4743,
+ "lex_parse_ms": 0.1412,
+ "rewrite_ms": 0.0078,
+ "lower_ms": 0.15760000000000002,
+ "result_generation_ms": 0.0046,
+ "plan_cache": "miss",
+ "error": null,
+ "plan": null
+}
+
+=== E. EXPLAIN {1,3} count
+{"error":null,"rows":0,"wall_ms":1.85,"bytes":1856,"elapsed_ms":1.682,"parse_ms":0.6719,"plan_ms":0.3203,"execute_ms":0.6476999999999999,"plan_cache":"miss","notifications":1}
+{
+ "columns": [],
+ "columnTypes": [],
+ "rows": [],
+ "stats": {
+  "nodes_created": 0,
+  "nodes_deleted": 0,
+  "relationships_created": 0,
+  "relationships_deleted": 0,
+  "properties_set": 0,
+  "labels_added": 0,
+  "labels_removed": 0,
+  "indexes_added": 0,
+  "indexes_removed": 0,
+  "constraints_added": 0,
+  "constraints_removed": 0
+ },
+ "notifications": [
+  {
+   "code": "Relate.Notification.Statement.MissingIndex",
+   "gql_status": "03C91",
+   "severity": "INFORMATION",
+   "category": "PERFORMANCE",
+   "title": "Missing index",
+   "description": "the equality predicate on iata filters :Airport without a range index on (:Airport {iata})",
+   "remedy": "CREATE INDEX relate_Airport__iata FOR (n:Airport) ON (n.iata)",
+   "operator_id": 1
+  }
+ ],
+ "elapsed_ms": 1.682,
+ "parse_ms": 0.6719,
+ "plan_ms": 0.3203,
+ "execute_ms": 0.6476999999999999,
+ "lex_parse_ms": 0.0523,
+ "rewrite_ms": 0.0070999999999999995,
+ "lower_ms": 0.17789999999999997,
+ "result_generation_ms": 0,
+ "plan_cache": "miss",
+ "error": null,
+ "plan": {
+  "schema": "relate.plan/v1",
+  "profiled": false,
+  "statement": "MATCH p = (:Airport {iata: 'ZRH'})-[:ROUTE]->{1,3}(x:Airport) RETURN count(p) AS paths",
+  "root": {
+   "operator": "EagerAggregation",
+   "details": "1 item(s), aggregation",
+   "identifiers": [],
+   "estimated_rows": null,
+   "estimate_provenance": null,
+   "actual": null,
+   "fused_into": null,
+   "fused_metrics": null,
+   "body_of": null,
+   "children": [
+    {
+     "operator": "Expand",
+     "details": "p = (:Airport)-[:ROUTE*1..3]->(x:Airport), strategy: FrontierNfa",
+     "identifiers": [],
+     "estimated_rows": 1,
+     "estimate_provenance": "statistic",
+     "actual": null,
+     "fused_into": null,
+     "fused_metrics": null,
+     "body_of": null,
+     "children": [],
+     "warnings": [
+      {
+       "code": "Relate.Notification.Statement.MissingIndex",
+       "gql_status": "03C91",
+       "severity": "INFORMATION",
+       "category": "PERFORMANCE",
+       "title": "Missing index",
+       "description": "the equality predicate on iata filters :Airport without a range index on (:Airport {iata})",
+       "remedy": "CREATE INDEX relate_Airport__iata FOR (n:Airport) ON (n.iata)"
+      }
+     ]
+    }
+   ],
+   "warnings": []
+  }
+ }
+}
+
+=== F. renderResult keys [ 'kind', 'text', 'table', 'graph', 'stats' ] kind table
+{
+ "kind": "table",
+ "text": "| one |\n|-----|\n| 1   |\n1 row",
+ "table": {
+  "columns": [
+   "one"
+  ],
+  "rows": [
+   [
+    "1"
+   ]
+  ],
+  "numeric": [
+   true
+  ],
+  "summary": "1 row"
+ },
+ "graph": null,
+ "stats": {
+  "nodes_created": 0,
+  "nodes_deleted": 0,
+  "relationships_created": 0,
+  "relationships_deleted": 0,
+  "properties_set": 0,
+  "labels_added": 0,
+  "labels_removed": 0,
+  "indexes_added": 0,
+  "indexes_removed": 0,
+  "constraints_added": 0,
+  "constraints_removed": 0
+ }
+}

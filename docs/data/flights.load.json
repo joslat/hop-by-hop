@@ -1,0 +1,20 @@
+{
+  "dataset": "flights",
+  "about": "The fixed statements that fill a store with docs/data/flights.json. The page runs them in the browser; data/build-store.mjs runs the same text through the relate command line to write demo/flights.rl. Every value reaches the store as the parameter $rows; no statement text is built from data.",
+  "steps": [
+    {
+      "name": "index",
+      "statement": "CREATE INDEX airport_id IF NOT EXISTS FOR (a:Airport) ON (a.id)"
+    },
+    {
+      "name": "airports",
+      "rows": "airports",
+      "statement": "UNWIND $rows AS r CREATE (:Airport {id: r.id, iata: r.iata, icao: r.icao, name: r.name, city: r.city, country: r.country, lat: r.lat, lon: r.lon, altitude: r.altitude})"
+    },
+    {
+      "name": "routes",
+      "rows": "routes",
+      "statement": "UNWIND $rows AS r MATCH (a:Airport {id: r.src}) MATCH (b:Airport {id: r.dst}) CREATE (a)-[:ROUTE {listings: r.listings, km: r.km}]->(b)"
+    }
+  ]
+}

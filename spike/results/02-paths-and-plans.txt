@@ -1,0 +1,203 @@
+store filled on the worker in 2631 ms
+
+--- a. counting paths with a path variable, by bound (Zurich has 137 routes out)
+PROFILE ZRH {1,1} count(p)                               rows      1  wall     43.24 ms  execute     12.79  plan 1.28  parse 1.94  json      2840 B (0.13 ms to parse)  cache miss {"paths":137}
+      EagerAggregation [1 item(s), aggregation] est=null(null) rows=1 time=1.51 total=11.7295 loops=137 memory_bytes=29
+        Expand [p = (:Airport)-[:ROUTE*1]->(x:Airport), strategy: FrontierNfa] est=2(statistic) rows=137 time=10.2195 total=10.2195 db_hits=275 hops=137 neighbor_walks=137 node_reads=1 seek_ms=4.1292 walk_ms=1.0498 | frontier_decline=path-count | kernel={"rung":"walker","hops":null} | WARN Missing index
+      notices: [Relate.Notification.Statement.MissingIndex] Missing index -> operator 1 | the equality predicate on iata filters :Airport without a range index on (:Airport {iata}) | remedy: CREATE INDEX relate_Airport__iata FOR (n:Airport) ON (n.iata)
+PROFILE ZRH {1,2} count(p)                               rows      1  wall    461.35 ms  execute    460.34  plan 0.18  parse 0.20  json      2876 B (0.05 ms to parse)  cache miss {"paths":11880}
+      EagerAggregation [1 item(s), aggregation] est=null(null) rows=1 time=0.0376 total=460.2745 loops=11880 memory_bytes=29
+        Expand [p = (:Airport)-[:ROUTE*1..2]->(x:Airport), strategy: FrontierNfa] est=2(statistic) rows=11880 time=460.2369 total=460.2369 db_hits=23761 hops=11880 neighbor_walks=11880 node_reads=1 seek_ms=0.0484 walk_ms=21.647 | frontier_decline=path-count | kernel={"rung":"walker","hops":null} | WARN Missing index
+      notices: [Relate.Notification.Statement.MissingIndex] Missing index -> operator 1 | the equality predicate on iata filters :Airport without a range index on (:Airport {iata}) | remedy: CREATE INDEX relate_Airport__iata FOR (n:Airport) ON (n.iata)
+plain   ZRH {1,2} count(p)                               rows      1  wall    153.28 ms  execute    152.91  plan 0.07  parse 0.18  json       568 B (0.03 ms to parse)  cache miss {"paths":11880}
+
+--- b. the same walk without a path variable
+PROFILE ZRH {1,2} count(*)                               rows      1  wall     32.49 ms  execute     31.81  plan 0.10  parse 0.23  json      2887 B (0.05 ms to parse)  cache miss {"paths":11880}
+      EagerAggregation [1 item(s), aggregation] est=null(null) rows=1 time=0.034 total=31.7412 loops=11880 memory_bytes=29
+        Expand [(:Airport)-[:ROUTE*1..2]->(x:Airport), strategy: FrontierNfa] est=2(statistic) rows=11880 time=31.7072 total=31.7072 db_hits=23761 hops=11880 neighbor_walks=11880 node_reads=1 seek_ms=0.0358 walk_ms=23.6424 | frontier_decline=path-count | kernel={"rung":"walker","hops":null} | WARN Missing index
+      notices: [Relate.Notification.Statement.MissingIndex] Missing index -> operator 1 | the equality predicate on iata filters :Airport without a range index on (:Airport {iata}) | remedy: CREATE INDEX relate_Airport__iata FOR (n:Airport) ON (n.iata)
+PROFILE ZRH {1,2} count(DISTINCT x)                      rows      1  wall     38.89 ms  execute     38.18  plan 0.07  parse 0.19  json      2871 B (0.05 ms to parse)  cache miss {"airports":1555}
+      EagerAggregation [1 item(s), aggregation] est=null(null) rows=1 time=0.1516 total=38.0785 loops=11880 memory_bytes=32
+        Expand [(:Airport)-[:ROUTE*1..2]->(x:Airport), strategy: FrontierNfa] est=2(statistic) rows=11880 time=37.9269 total=37.9269 db_hits=23761 hops=11880 neighbor_walks=11880 node_reads=1 seek_ms=0.0348 walk_ms=23.501 | frontier_decline=cost | kernel={"rung":"walker","hops":null} | WARN Missing index
+      notices: [Relate.Notification.Statement.MissingIndex] Missing index -> operator 1 | the equality predicate on iata filters :Airport without a range index on (:Airport {iata}) | remedy: CREATE INDEX relate_Airport__iata FOR (n:Airport) ON (n.iata)
+PROFILE ZRH {1,3} count(DISTINCT x)                      rows      1  wall     24.12 ms  execute     23.18  plan 0.09  parse 0.16  json      3032 B (0.13 ms to parse)  cache miss {"airports":2792}
+      EagerAggregation [1 item(s), aggregation] est=null(null) rows=1 time=0.0311 total=23.0856 loops=2792 memory_bytes=32
+        Expand [(:Airport)-[:ROUTE*1..3]->(x:Airport), strategy: FrontierNfa] est=2(statistic) rows=2792 time=23.0545 total=23.0545 db_hits=32941 neighbor_walks=32940 node_reads=1 seek_ms=0.0488 | frontier: edge_visits=32940 levels=4 endpoints=2792 cells=2792 memo_misses=1 representative_proofs=2791 search_proven=1 budget_fraction=0.000211 | kernel={"rung":"frontier-nfa","hops":null} | start={"element":0,"backward":false,"reason":"index-0"} | WARN Missing index
+      notices: [Relate.Notification.Statement.MissingIndex] Missing index -> operator 1 | the equality predicate on iata filters :Airport without a range index on (:Airport {iata}) | remedy: CREATE INDEX relate_Airport__iata FOR (n:Airport) ON (n.iata)
+PROFILE ZRH {1,3} DISTINCT x.iata                        rows   2777  wall     32.76 ms  execute     25.58  plan 0.10  parse 0.28  json     52988 B (0.91 ms to parse)  cache miss
+      ProduceResults [1 item(s), distinct] est=null(null) rows=2777 time=1.5809 total=24.1715 loops=2792 memory_bytes=116616
+        Expand [(:Airport)-[:ROUTE*1..3]->(x:Airport), strategy: FrontierNfa] est=2(statistic) rows=2792 time=22.5906 total=22.5906 db_hits=32941 neighbor_walks=32940 node_reads=1 seek_ms=0.0307 | frontier: edge_visits=32940 levels=4 endpoints=2792 cells=2792 memo_misses=1 representative_proofs=2791 search_proven=1 budget_fraction=0.000211 | kernel={"rung":"frontier-nfa","hops":null} | start={"element":0,"backward":false,"reason":"index-0"} | WARN Missing index
+      notices: [Relate.Notification.Statement.MissingIndex] Missing index -> operator 1 | the equality predicate on iata filters :Airport without a range index on (:Airport {iata}) | remedy: CREATE INDEX relate_Airport__iata FOR (n:Airport) ON (n.iata)
+PROFILE ZRH {1,3} count(*)                               rows      1  wall   9840.53 ms  execute   9839.83  plan 0.10  parse 0.26  json      2894 B (0.09 ms to parse)  cache miss {"paths":856757}
+      EagerAggregation [1 item(s), aggregation] est=null(null) rows=1 time=0.0313 total=9839.7485 loops=856757 memory_bytes=29
+        Expand [(:Airport)-[:ROUTE*1..3]->(x:Airport), strategy: FrontierNfa] est=2(statistic) rows=856757 time=9839.7172 total=9839.7172 db_hits=1713515 hops=856757 neighbor_walks=856757 node_reads=1 seek_ms=0.0338 walk_ms=9426.0463 | frontier_decline=path-count | kernel={"rung":"walker","hops":null} | WARN Missing index
+      notices: [Relate.Notification.Statement.MissingIndex] Missing index -> operator 1 | the equality predicate on iata filters :Airport without a range index on (:Airport {iata}) | remedy: CREATE INDEX relate_Airport__iata FOR (n:Airport) ON (n.iata)
+PROFILE ZRH {1,4} count(DISTINCT x)                      rows      1  wall     18.79 ms  execute     18.19  plan 0.07  parse 0.19  json      3036 B (0.09 ms to parse)  cache miss {"airports":3092}
+      EagerAggregation [1 item(s), aggregation] est=null(null) rows=1 time=0.0277 total=18.1322 loops=3092 memory_bytes=32
+        Expand [(:Airport)-[:ROUTE*1..4]->(x:Airport), strategy: FrontierNfa] est=2(statistic) rows=3092 time=18.1045 total=18.1045 db_hits=36160 neighbor_walks=36159 node_reads=1 seek_ms=0.0267 | frontier: edge_visits=36159 levels=5 endpoints=3092 cells=3092 memo_misses=1 representative_proofs=3091 search_proven=1 budget_fraction=0.000084 | kernel={"rung":"frontier-nfa","hops":null} | start={"element":0,"backward":false,"reason":"index-0"} | WARN Missing index
+      notices: [Relate.Notification.Statement.MissingIndex] Missing index -> operator 1 | the equality predicate on iata filters :Airport without a range index on (:Airport {iata}) | remedy: CREATE INDEX relate_Airport__iata FOR (n:Airport) ON (n.iata)
+PROFILE ZRH + count(DISTINCT x)  (unbounded)             rows      1  wall     23.74 ms  execute     22.78  plan 0.03  parse 0.47  json      3930 B (0.07 ms to parse)  cache miss {"airports":3166}
+      EagerAggregation [1 item(s), aggregation] est=null(null) rows=1 time=0.0946 total=22.7161 loops=3166 memory_bytes=32
+        Expand [(:Airport)-[:ROUTE*1..]->(x:Airport), strategy: FrontierNfa] est=2(statistic) rows=3166 time=22.6215 total=22.6215 db_hits=36839 neighbor_walks=36838 node_reads=1 seek_ms=0.0237 | frontier: edge_visits=36838 levels=9 endpoints=3166 cells=3166 memo_misses=1 representative_proofs=3165 search_proven=1 budget_fraction=0.000609 | kernel={"rung":"frontier-nfa","hops":null} | start={"element":0,"backward":false,"reason":"index-0"} | WARN Unbounded variable-length pattern; Missing index
+      notices: [Neo.ClientNotification.Statement.UnboundedVariableLengthPattern] Unbounded variable-length pattern -> operator 1 | the variable-length pattern (:Airport)-[:ROUTE*1..]->(x:Airport) has no upper bound | remedy: Bound the expansion (`[:R*1..5]`) where arbitrary length is not required, or add a selective endpoint/label predicate and a `LIMIT`.
+               [Relate.Notification.Statement.MissingIndex] Missing index -> operator 1 | the equality predicate on iata filters :Airport without a range index on (:Airport {iata}) | remedy: CREATE INDEX relate_Airport__iata FOR (n:Airport) ON (n.iata)
+
+--- c. a small start: Goroka has 4 routes out
+PROFILE GKA {1,3} count(p)                               rows      1  wall     22.01 ms  execute     21.40  plan 0.08  parse 0.17  json      2873 B (0.05 ms to parse)  cache miss {"paths":1061}
+      EagerAggregation [1 item(s), aggregation] est=null(null) rows=1 time=0.0503 total=21.3184 loops=1061 memory_bytes=29
+        Expand [p = (:Airport)-[:ROUTE*1..3]->(x:Airport), strategy: FrontierNfa] est=2(statistic) rows=1061 time=21.2681 total=21.2681 db_hits=2123 hops=1061 neighbor_walks=1061 node_reads=1 seek_ms=0.0219 walk_ms=1.9585 | frontier_decline=path-count | kernel={"rung":"walker","hops":null} | WARN Missing index
+      notices: [Relate.Notification.Statement.MissingIndex] Missing index -> operator 1 | the equality predicate on iata filters :Airport without a range index on (:Airport {iata}) | remedy: CREATE INDEX relate_Airport__iata FOR (n:Airport) ON (n.iata)
+PROFILE GKA {1,3} length(p), count(*)                    rows      3  wall     25.31 ms  execute     23.53  plan 0.47  parse 0.74  json      3022 B (0.05 ms to parse)  cache miss
+      EagerAggregation [2 item(s), keys: hops, aggregation, ordered] est=null(null) rows=3 time=0.6253 total=23.4479 loops=1061 memory_bytes=171
+        Expand [p = (:Airport)-[:ROUTE*1..3]->(x:Airport), strategy: FrontierNfa] est=2(statistic) rows=1061 time=22.8226 total=22.8226 db_hits=2123 hops=1061 neighbor_walks=1061 node_reads=1 seek_ms=0.027 walk_ms=2.3791 | frontier_decline=path-count | kernel={"rung":"walker","hops":null} | WARN Missing index
+      notices: [Relate.Notification.Statement.MissingIndex] Missing index -> operator 1 | the equality predicate on iata filters :Airport without a range index on (:Airport {iata}) | remedy: CREATE INDEX relate_Airport__iata FOR (n:Airport) ON (n.iata)
+        {"hops":1,"paths":4}
+        {"hops":2,"paths":56}
+        {"hops":3,"paths":1001}
+PROFILE GKA {1,4} count(p)                               rows      1  wall    760.42 ms  execute    759.86  plan 0.07  parse 0.19  json      2876 B (0.04 ms to parse)  cache miss {"paths":43648}
+      EagerAggregation [1 item(s), aggregation] est=null(null) rows=1 time=0.0313 total=759.8016 loops=43648 memory_bytes=29
+        Expand [p = (:Airport)-[:ROUTE*1..4]->(x:Airport), strategy: FrontierNfa] est=2(statistic) rows=43648 time=759.7703 total=759.7703 db_hits=87297 hops=43648 neighbor_walks=43648 node_reads=1 seek_ms=0.0228 walk_ms=87.1092 | frontier_decline=path-count | kernel={"rung":"walker","hops":null} | WARN Missing index
+      notices: [Relate.Notification.Statement.MissingIndex] Missing index -> operator 1 | the equality predicate on iata filters :Airport without a range index on (:Airport {iata}) | remedy: CREATE INDEX relate_Airport__iata FOR (n:Airport) ON (n.iata)
+
+--- d. what the lighting needs: the relationships at each hop position
+lighting ZRH {1,2}: per hop, distinct rel ids            rows      2  wall    299.15 ms  execute    297.17  plan 0.23  parse 0.69  json     66560 B (0.2 ms to parse)  cache miss
+        {"hop":1,"traversals":11880,"distinctRels":137}
+        {"hop":2,"traversals":11743,"distinctRels":11743}
+lighting GKA {1,3}: per hop, distinct rel ids            rows      3  wall     37.52 ms  execute     36.90  plan 0.10  parse 0.25  json      5653 B (0.03 ms to parse)  cache miss
+        {"hop":1,"traversals":1061,"distinctRels":4}
+        {"hop":2,"traversals":1057,"distinctRels":56}
+        {"hop":3,"traversals":1001,"distinctRels":836}
+lighting ZRH {1,2}: rel ids of each path                 rows  11880  wall    208.71 ms  execute    190.69  plan 0.09  parse 0.46  json    267542 B (3.23 ms to parse)  cache miss
+lighting GKA {1,3}: rel ids of each path                 rows   1061  wall     28.06 ms  execute     25.56  plan 0.08  parse 0.21  json     22841 B (0.29 ms to parse)  cache miss
+ZRH {1,2}: RETURN p (whole paths)                        rows  11880  wall    648.28 ms  execute    344.39  plan 0.07  parse 0.18  json  10648992 B (97.31 ms to parse)  cache miss
+ZRH {1,2}: RETURN p LIMIT 100                            rows    100  wall     10.57 ms  execute      3.97  plan 0.09  parse 0.38  json     92498 B (0.54 ms to parse)  cache miss
+      ProduceResults [1 item(s), limit] est=null(null) rows=100 time=1.8811 total=3.6883 loops=100 memory_bytes=126025
+        Expand [p = (:Airport)-[:ROUTE*1..2]->(x:Airport), strategy: FrontierNfa] est=2(statistic) rows=100 time=1.8072 total=1.8072 db_hits=201 hops=100 neighbor_walks=100 node_reads=1 seek_ms=0.027 walk_ms=1.2583 memory_bytes=126025 | frontier_decline=cost | kernel={"rung":"walker","hops":null} | WARN Missing index
+      notices: [Relate.Notification.Statement.MissingIndex] Missing index -> operator 1 | the equality predicate on iata filters :Airport without a range index on (:Airport {iata}) | remedy: CREATE INDEX relate_Airport__iata FOR (n:Airport) ON (n.iata)
+
+--- e. shortest paths
+PROFILE SHORTEST 1 ZRH to SYD                            rows      1  wall      2.45 ms  execute      1.49  plan 0.04  parse 0.59  json      3829 B (0.05 ms to parse)  cache miss {"via":["ZRH","ICN","SYD"],"flights":2}
+      ProduceResults [2 item(s)] est=null(null) rows=1 time=0.0156 total=1.4312 loops=1 memory_bytes=123
+        Expand [p = (a:Airport)-[:ROUTE*1..]->(b:Airport), strategy: FrontierNfa] est=2(statistic) rows=1 time=1.4156 total=1.4156 db_hits=2 node_reads=2 seek_ms=0.0409 memory_bytes=123 | frontier_decline=full-enumeration | kernel={"rung":"walker","hops":null} | WARN Unbounded variable-length pattern; Missing index
+      notices: [Neo.ClientNotification.Statement.UnboundedVariableLengthPattern] Unbounded variable-length pattern -> operator 1 | the variable-length pattern p = (a:Airport)-[:ROUTE*1..]->(b:Airport) has no upper bound | remedy: Bound the expansion (`[:R*1..5]`) where arbitrary length is not required, or add a selective endpoint/label predicate and a `LIMIT`.
+               [Relate.Notification.Statement.MissingIndex] Missing index -> operator 1 | the equality predicate on iata filters :Airport without a range index on (:Airport {iata}) | remedy: CREATE INDEX relate_Airport__iata FOR (n:Airport) ON (n.iata)
+PROFILE SHORTEST 1 ZRH to GKA                            rows      1  wall      1.02 ms  execute      0.25  plan 0.05  parse 0.46  json      3848 B (0.04 ms to parse)  cache miss {"via":["ZRH","SIN","POM","GKA"],"flights":3}
+      ProduceResults [2 item(s)] est=null(null) rows=1 time=0.0098 total=0.203 loops=1 memory_bytes=142
+        Expand [p = (a:Airport)-[:ROUTE*1..]->(b:Airport), strategy: FrontierNfa] est=2(statistic) rows=1 time=0.1932 total=0.1932 db_hits=2 node_reads=2 seek_ms=0.0265 memory_bytes=142 | frontier_decline=full-enumeration | kernel={"rung":"walker","hops":null} | WARN Unbounded variable-length pattern; Missing index
+      notices: [Neo.ClientNotification.Statement.UnboundedVariableLengthPattern] Unbounded variable-length pattern -> operator 1 | the variable-length pattern p = (a:Airport)-[:ROUTE*1..]->(b:Airport) has no upper bound | remedy: Bound the expansion (`[:R*1..5]`) where arbitrary length is not required, or add a selective endpoint/label predicate and a `LIMIT`.
+               [Relate.Notification.Statement.MissingIndex] Missing index -> operator 1 | the equality predicate on iata filters :Airport without a range index on (:Airport {iata}) | remedy: CREATE INDEX relate_Airport__iata FOR (n:Airport) ON (n.iata)
+PROFILE ALL SHORTEST ZRH to SYD                          rows      1  wall      1.92 ms  execute      1.04  plan 0.04  parse 0.44  json      3805 B (0.04 ms to parse)  cache miss {"paths":12,"flights":2}
+      EagerAggregation [2 item(s), aggregation] est=null(null) rows=1 time=0.0285 total=0.9896 loops=12 memory_bytes=60
+        Expand [p = (a:Airport)-[:ROUTE*1..]->(b:Airport), strategy: FrontierNfa] est=2(statistic) rows=12 time=0.9611 total=0.9611 db_hits=2 node_reads=2 seek_ms=0.0354 | frontier_decline=path-count | kernel={"rung":"walker","hops":null} | WARN Unbounded variable-length pattern; Missing index
+      notices: [Neo.ClientNotification.Statement.UnboundedVariableLengthPattern] Unbounded variable-length pattern -> operator 1 | the variable-length pattern p = (a:Airport)-[:ROUTE*1..]->(b:Airport) has no upper bound | remedy: Bound the expansion (`[:R*1..5]`) where arbitrary length is not required, or add a selective endpoint/label predicate and a `LIMIT`.
+               [Relate.Notification.Statement.MissingIndex] Missing index -> operator 1 | the equality predicate on iata filters :Airport without a range index on (:Airport {iata}) | remedy: CREATE INDEX relate_Airport__iata FOR (n:Airport) ON (n.iata)
+PROFILE ALL SHORTEST ZRH to SYD, rel ids                 rows     12  wall       1.3 ms  execute      0.53  plan 0.05  parse 0.37  json      4113 B (0.04 ms to parse)  cache miss
+      ProduceResults [1 item(s)] est=null(null) rows=12 time=0.0241 total=0.479 loops=12 memory_bytes=1104
+        Expand [p = (a:Airport)-[:ROUTE*1..]->(b:Airport), strategy: FrontierNfa] est=2(statistic) rows=12 time=0.4549 total=0.4549 db_hits=2 node_reads=2 seek_ms=0.032 memory_bytes=1104 | frontier_decline=full-enumeration | kernel={"rung":"walker","hops":null} | WARN Unbounded variable-length pattern; Missing index
+      notices: [Neo.ClientNotification.Statement.UnboundedVariableLengthPattern] Unbounded variable-length pattern -> operator 1 | the variable-length pattern p = (a:Airport)-[:ROUTE*1..]->(b:Airport) has no upper bound | remedy: Bound the expansion (`[:R*1..5]`) where arbitrary length is not required, or add a selective endpoint/label predicate and a `LIMIT`.
+               [Relate.Notification.Statement.MissingIndex] Missing index -> operator 1 | the equality predicate on iata filters :Airport without a range index on (:Airport {iata}) | remedy: CREATE INDEX relate_Airport__iata FOR (n:Airport) ON (n.iata)
+        {"via":["ZRH","ICN","SYD"]}
+        {"via":["ZRH","BKK","SYD"]}
+        {"via":["ZRH","LAX","SYD"]}
+        {"via":["ZRH","SFO","SYD"]}
+PROFILE shortestPath() ZRH to SYD                        rows      1  wall      1.12 ms  execute      0.21  plan 0.03  parse 0.67  json      3750 B (0.04 ms to parse)  cache miss {"flights":2}
+      ProduceResults [1 item(s)] est=null(null) rows=1 time=0.0101 total=0.1712 loops=1 memory_bytes=31
+        Expand [p = (a:Airport)-[:ROUTE*1..]->(b:Airport), strategy: Walker] est=2(statistic) rows=1 time=0.1611 total=0.1611 db_hits=2 node_reads=2 seek_ms=0.0236 memory_bytes=31 | frontier_decline=full-enumeration | kernel={"rung":"walker","hops":null} | WARN Unbounded variable-length pattern; Missing index
+      notices: [Neo.ClientNotification.Statement.UnboundedVariableLengthPattern] Unbounded variable-length pattern -> operator 1 | the variable-length pattern p = (a:Airport)-[:ROUTE*1..]->(b:Airport) has no upper bound | remedy: Bound the expansion (`[:R*1..5]`) where arbitrary length is not required, or add a selective endpoint/label predicate and a `LIMIT`.
+               [Relate.Notification.Statement.MissingIndex] Missing index -> operator 1 | the equality predicate on iata filters :Airport without a range index on (:Airport {iata}) | remedy: CREATE INDEX relate_Airport__iata FOR (n:Airport) ON (n.iata)
+PROFILE SHORTEST 3 ZRH to SYD                            rows      3  wall      3.55 ms  execute      2.73  plan 0.03  parse 0.35  json      3829 B (0.05 ms to parse)  cache miss
+      ProduceResults [1 item(s)] est=null(null) rows=3 time=0.0286 total=2.6691 loops=3 memory_bytes=276
+        Expand [p = (a:Airport)-[:ROUTE*1..]->(b:Airport), strategy: FrontierNfa] est=2(statistic) rows=3 time=2.6405 total=2.6405 db_hits=2 node_reads=2 seek_ms=0.0244 memory_bytes=276 | frontier_decline=full-enumeration | kernel={"rung":"walker","hops":null} | WARN Unbounded variable-length pattern; Missing index
+      notices: [Neo.ClientNotification.Statement.UnboundedVariableLengthPattern] Unbounded variable-length pattern -> operator 1 | the variable-length pattern p = (a:Airport)-[:ROUTE*1..]->(b:Airport) has no upper bound | remedy: Bound the expansion (`[:R*1..5]`) where arbitrary length is not required, or add a selective endpoint/label predicate and a `LIMIT`.
+               [Relate.Notification.Statement.MissingIndex] Missing index -> operator 1 | the equality predicate on iata filters :Airport without a range index on (:Airport {iata}) | remedy: CREATE INDEX relate_Airport__iata FOR (n:Airport) ON (n.iata)
+        {"via":["ZRH","JNB","SYD"]}
+        {"via":["ZRH","DXB","SYD"]}
+        {"via":["ZRH","NRT","SYD"]}
+
+--- f. a predicate inside the quantified pattern
+PROFILE ZRH {1,3} legs under 400 km, count(p)            rows      1  wall     27.76 ms  execute     26.77  plan 0.14  parse 0.36  json      2889 B (0.05 ms to parse)  cache miss {"paths":794}
+      EagerAggregation [1 item(s), aggregation] est=null(null) rows=1 time=0.0757 total=26.7015 loops=794 memory_bytes=29
+        Expand [p = (:Airport)-[r:ROUTE*1..3]->(x:Airport), strategy: Walker] est=null(null) rows=794 time=26.6258 total=26.6258 db_hits=1589 hops=794 neighbor_walks=794 node_reads=1 seek_ms=0.022 walk_ms=14.5749 | frontier_decline=path-count | kernel={"rung":"walker","hops":null} | WARN Missing index
+      notices: [Relate.Notification.Statement.MissingIndex] Missing index -> operator 1 | the equality predicate on iata filters :Airport without a range index on (:Airport {iata}) | remedy: CREATE INDEX relate_Airport__iata FOR (n:Airport) ON (n.iata)
+PROFILE ZRH {1,3} legs under 400 km (short form)         rows      1  wall     29.07 ms  execute     28.31  plan 0.08  parse 0.37  json      2866 B (0.04 ms to parse)  cache miss {"paths":794}
+      EagerAggregation [1 item(s), aggregation] est=null(null) rows=1 time=0.0352 total=28.2598 loops=794 memory_bytes=29
+        Expand [p = (:Airport)-[r:ROUTE*1..3]->(x:Airport), strategy: FrontierNfa] est=2(statistic) rows=794 time=28.2246 total=28.2246 db_hits=1589 hops=794 neighbor_walks=794 node_reads=1 seek_ms=0.0241 walk_ms=14.5668 | frontier_decline=path-count | kernel={"rung":"walker","hops":null} | WARN Missing index
+      notices: [Relate.Notification.Statement.MissingIndex] Missing index -> operator 1 | the equality predicate on iata filters :Airport without a range index on (:Airport {iata}) | remedy: CREATE INDEX relate_Airport__iata FOR (n:Airport) ON (n.iata)
+
+--- g. explained only: an unbounded pattern, and a wide bound
+EXPLAIN ZRH + count(p)                                   rows      0  wall      0.44 ms  execute      0.05  plan 0.02  parse 0.25  json      2717 B (0.02 ms to parse)  cache miss
+      EagerAggregation [1 item(s), aggregation] est=null(null) not run 
+        Expand [p = (:Airport)-[:ROUTE*1..]->(x:Airport), strategy: FrontierNfa] est=2(statistic) not run  | WARN Unbounded variable-length pattern; Missing index
+      notices: [Neo.ClientNotification.Statement.UnboundedVariableLengthPattern] Unbounded variable-length pattern -> operator 1 | the variable-length pattern p = (:Airport)-[:ROUTE*1..]->(x:Airport) has no upper bound | remedy: Bound the expansion (`[:R*1..5]`) where arbitrary length is not required, or add a selective endpoint/label predicate and a `LIMIT`.
+               [Relate.Notification.Statement.MissingIndex] Missing index -> operator 1 | the equality predicate on iata filters :Airport without a range index on (:Airport {iata}) | remedy: CREATE INDEX relate_Airport__iata FOR (n:Airport) ON (n.iata)
+EXPLAIN ZRH {1,4} count(p)                               rows      0  wall      0.29 ms  execute      0.05  plan 0.04  parse 0.11  json      1856 B (0.02 ms to parse)  cache miss
+      EagerAggregation [1 item(s), aggregation] est=null(null) not run 
+        Expand [p = (:Airport)-[:ROUTE*1..4]->(x:Airport), strategy: FrontierNfa] est=2(statistic) not run  | WARN Missing index
+      notices: [Relate.Notification.Statement.MissingIndex] Missing index -> operator 1 | the equality predicate on iata filters :Airport without a range index on (:Airport {iata}) | remedy: CREATE INDEX relate_Airport__iata FOR (n:Airport) ON (n.iata)
+
+--- h. a statement inside a subquery
+CALL () { ... RETURN p } RETURN count(*)                 rows      1  wall      3.89 ms  execute      2.64  plan 0.28  parse 0.85  json       552 B (0.02 ms to parse)  cache miss {"n":60}
+CALL { ... RETURN p } RETURN count(*)                    rows      1  wall      2.01 ms  execute      1.64  plan 0.10  parse 0.23  json       550 B (0.01 ms to parse)  cache miss {"n":60}
+
+--- i. reading the whole graph back for the drawing
+all nodes: id, labels, properties                        rows   7698  wall    157.37 ms  execute     98.13  plan 0.08  parse 0.09  json   1475592 B (7.34 ms to parse)  cache miss
+all relationships: id, start, end, type                  rows  36906  wall    281.39 ms  execute    171.79  plan 0.24  parse 0.19  json   1561178 B (9.52 ms to parse)  cache miss
+all relationships, as relationships                      rows  36906  wall    302.55 ms  execute    164.62  plan 0.07  parse 0.17  json   4681600 B (20.37 ms to parse)  cache miss
+
+--- j. a notice on a deeper operator
+PROFILE lookup, two hops, filter on the far end          rows      5  wall        26 ms  execute     24.74  plan 0.09  parse 0.86  json      3823 B (0.09 ms to parse)  cache miss
+      ProduceResults [2 item(s), ordered, limit] est=null(null) rows=5 time=0.024 total=24.6537 loops=129 memory_bytes=375
+        Expand [(c:Airport)<-[:ROUTE]-(b:Airport)<-[:ROUTE]-(a:Airport), strategy: MorselPipeline] est=34(statistic) rows=129 time=24.6297 total=24.6297 db_hits=73927 hops=36593 neighbor_walks=37211 node_reads=123 seek_ms=5.2838 | kernel={"rung":"chain","hops":2} | start={"element":0,"backward":false,"reason":"index-0"} | WARN Missing index; Missing index
+      notices: [Relate.Notification.Statement.MissingIndex] Missing index -> operator 1 | the equality predicate on country filters :Airport without a range index on (:Airport {country}) | remedy: CREATE INDEX relate_Airport__country FOR (n:Airport) ON (n.country)
+               [Relate.Notification.Statement.MissingIndex] Missing index -> operator 1 | the equality predicate on iata filters :Airport without a range index on (:Airport {iata}) | remedy: CREATE INDEX relate_Airport__iata FOR (n:Airport) ON (n.iata)
+        {"via":"AMS","to":"NRT"}
+        {"via":"AMS","to":"FUK"}
+        {"via":"AMS","to":"KIX"}
+        {"via":"ATL","to":"NRT"}
+        {"via":"BKK","to":"NRT"}
+
+--- k. errors
+   MATCH (a:Airport RETURN a
+      -> "syntax error: parse error: expected RightParen, got \"RETURN\" (RETURN)\n  MATCH (a:Airport RETURN a\n                   ^"
+   MATCH (a:Airport) RETURN b
+      -> "syntax error: UndefinedVariable: variable 'b' not defined"
+   RETURN 1/0
+      -> "type error: / by zero"
+   MATCH p = (a)-[:ROUTE]->{1,600}(b) RETURN count(p)
+      -> "syntax error: TraversalDepthExceeded: This query allows paths up to 600 hops. This is a safety limit protecting against excessive traversal (not a database limit) — lower the path bound, or raise it with --max-traversal-depth (up to 2000)."
+   FOO
+      -> "syntax error: parse error: unexpected token \"FOO\"\n  FOO\n  ^"
+
+--- l. what the store says about itself
+   SHOW INDEXES -> [{"id":0,"name":"index_1b9dcc97","state":"ONLINE","populationPercent":100,"type":"LOOKUP","entityType":"RELATIONSHIP","labelsOrTypes":null,"properties":null,"indexProvider":"token-lookup-1.0","owningConstraint":null,"lastRead":null,"readCount":0},{"id":0,"name":"index_460996c0","state":"ONLINE","populationPercent":100,"type":"LOOKUP","entityType":"NODE","labelsOrTypes":null,"properties":null,"indexProvider":"token-lookup-1.0","owningConstraint":null,"lastRead":null,"readCount":0},{"id":0,"name":"airport_id","state":"ONLINE","populationPercent":100,"type":"RANGE","entityType":"NODE","labelsOrTy
+   CALL db.labels() -> [{"label":"Airport"}]
+   CALL db.relationshipTypes() -> [{"relationshipType":"ROUTE"}]
+   CALL db.propertyKeys() -> [{"propertyKey":"altitude"},{"propertyKey":"city"},{"propertyKey":"country"},{"propertyKey":"iata"},{"propertyKey":"icao"},{"propertyKey":"id"},{"propertyKey":"km"},{"propertyKey":"lat"},{"propertyKey":"listings"},{"propertyKey":"lon"},{"propertyKey":"name"}]
+   SHOW SETTINGS -> [{"name":"browser.allow_outgoing_connections","value":"true","isDynamic":false,"defaultValue":"true","description":"Configure the policy for outgoing Neo4j Browser connections."},{"name":"db.checkpoint","value":"PERIODIC","isDynamic":false,"defaultValue":"PERIODIC","description":"Configures the general policy for when checkpoints should occur."},{"name":"db.checkpoint.interval.time","value":"15m","isDynamic":false,"defaultValue":"15m","description":"Configures the time interval between checkpoints."},{"name":"db.checkpoint.interval.tx","value":"100000","isDynamic":false,"defaultValue":"100000"
+   CALL dbms.components() -> [{"name":"Neo4j Kernel","versions":["2026.10-relate"],"edition":"community"},{"name":"Cypher","versions":["5","25"],"edition":"community"},{"name":"Relate","versions":["1.5.0"],"edition":"community"}]
+
+--- m. apply the remedy, run again
+before the index                                         rows      1  wall    135.61 ms  execute    135.11  plan 0.06  parse 0.15  json      2877 B (0.04 ms to parse)  cache miss {"paths":11880}
+      EagerAggregation [1 item(s), aggregation] est=null(null) rows=1 time=0.0334 total=135.0688 loops=11880 memory_bytes=29
+        Expand [p = (:Airport)-[:ROUTE*1..2]->(x:Airport), strategy: FrontierNfa] est=2(statistic) rows=11880 time=135.0354 total=135.0354 db_hits=23761 hops=11880 neighbor_walks=11880 node_reads=1 seek_ms=0.0208 walk_ms=18.6353 | frontier_decline=path-count | kernel={"rung":"walker","hops":null} | WARN Missing index
+      notices: [Relate.Notification.Statement.MissingIndex] Missing index -> operator 1 | the equality predicate on iata filters :Airport without a range index on (:Airport {iata}) | remedy: CREATE INDEX relate_Airport__iata FOR (n:Airport) ON (n.iata)
+   applied: CREATE INDEX relate_Airport__iata FOR (n:Airport) ON (n.iata) -> {"error":null,"indexes_added":1,"elapsed_ms":24.4447}
+after the index, first run                               rows      1  wall    139.19 ms  execute    138.31  plan 0.10  parse 0.17  json      2788 B (0.05 ms to parse)  cache miss {"paths":11880}
+      EagerAggregation [1 item(s), aggregation] est=null(null) rows=1 time=0.0384 total=138.2497 loops=11880 memory_bytes=29
+        NodeIndexSeek [RANGE INDEX :Airport(iata) WHERE iata = 'ZRH', p = (:Airport)-[:ROUTE*1..2]->(x:Airport), strategy: FrontierNfa] est=1(measured) rows=11880 time=138.2113 total=138.2113 db_hits=23761 hops=11880 neighbor_walks=11880 node_reads=1 seek_ms=0.0189 walk_ms=16.8437 | frontier_decline=path-count | kernel={"rung":"walker","hops":null}
+          NodeIndexSeek [RANGE INDEX :Airport(iata) WHERE iata = 'ZRH'] est=1(measured) not run  | fused_into=1 | fused_metrics={"seek_ms":0.0189,"node_reads":1}
+          Expand [(:Airport)-[:ROUTE*1..2]->(x:Airport)] est=128(measured) not run  | fused_into=1
+after the index, second run                              rows      1  wall    138.46 ms  execute    137.93  plan 0.06  parse 0.15  json      2757 B (0.05 ms to parse)  cache miss {"paths":11880}
+      EagerAggregation [1 item(s), aggregation] est=null(null) rows=1 time=0.0334 total=137.8706 loops=11880 memory_bytes=29
+        NodeIndexSeek [RANGE INDEX :Airport(iata) WHERE iata = 'ZRH', p = (:Airport)-[:ROUTE*1..2]->(x:Airport), strategy: FrontierNfa] est=1(measured) rows=11880 time=137.8372 total=137.8372 db_hits=23761 hops=11880 neighbor_walks=11880 node_reads=1 seek_ms=0.0216 walk_ms=20.6025 | frontier_decline=path-count | kernel={"rung":"walker","hops":null}
+          NodeIndexSeek [RANGE INDEX :Airport(iata) WHERE iata = 'ZRH'] est=1(measured) not run  | fused_into=1 | fused_metrics={"seek_ms":0.0216,"node_reads":1}
+          Expand [(:Airport)-[:ROUTE*1..2]->(x:Airport)] est=128(measured) not run  | fused_into=1
+lookup alone, after the index                            rows      1  wall      1.12 ms  execute      0.16  plan 0.05  parse 0.58  json      2197 B (0.04 ms to parse)  cache miss {"name":"Zürich Airport"}
+      ProduceResults [1 item(s)] est=null(null) rows=1 time=0.0108 total=0.1055 loops=1 memory_bytes=51
+        NodeIndexSeek [RANGE INDEX a:Airport(iata) WHERE iata = 'ZRH', strategy: MorselPipeline] est=1(measured) rows=1 time=0.0947 total=0.0947 db_hits=1 node_reads=1 seek_ms=0.0283 memory_bytes=51 | kernel={"rung":"walker","hops":null} | start={"element":0,"backward":false,"reason":"index-0"}
+   SHOW INDEXES -> [{"id":0,"name":"index_1b9dcc97","state":"ONLINE","populationPercent":100,"type":"LOOKUP","entityType":"RELATIONSHIP","labelsOrTypes":null,"properties":null,"indexProvider":"token-lookup-1.0","owningConstraint":null,"lastRead":null,"readCount":0},{"id":0,"name":"index_460996c0","state":"ONLINE","populationPercent":100,"type":"LOOKUP","entityType":"NODE","labelsOrTypes":null,"properties":null,"indexProvider":"token-lookup-1.0","owningConstraint":null,"lastRead":null,"readCount":0},{"id":0,"name":"airport_id","state":"ONLINE","populationPercent":100,"type":"RANGE","entityType":"NODE","labelsOrTypes":["Airport"],"properties":["id"],"indexProvider":"range-1.0","owningConstraint":null,"lastRead":null,"readCount":0},{"id":0,"name":"relate_Airport__iata","state":"ONLINE","populationPercent":100,"type":"RANGE","entityType":"NODE","labelsOrTypes":["Airport"],"properties":["iata"],"indexProvider":
+
+--- n. the limit: a walk that does not end in time
+ZRH {1,3} count(p), limit 15 s                           STOPPED after 15000 ms (thread ended, store filled again on next run)
+first statement after the stop                           rows      1  wall       3.5 ms  execute      0.78  plan 0.70  parse 1.25  json       568 B (0.02 ms to parse)  cache miss {"airports":7698}
+   store filled again in 3119 ms

@@ -1,0 +1,187 @@
+--- a. the lighting statement with a cap: relationship and node ids of each path, first 20,001 paths
+lens GKA {1,3} LIMIT 20001                               rows   1061  wall     81.68 ms  execute     56.03  plan 1.40  parse 2.26  json     46917 B (0.57 ms to parse)  cache miss
+        paths by length {"1":4,"2":56,"3":1001}; distinct relationships per hop [4,56,836]
+lens ZRH {1,2} LIMIT 20001                               rows  11880  wall    658.23 ms  execute    622.66  plan 0.21  parse 0.23  json    556862 B (4.05 ms to parse)  cache miss
+        paths by length {"1":137,"2":11743}; distinct relationships per hop [137,11743]
+lens ZRH {1,3} LIMIT 20001                               rows  20001  wall   2321.66 ms  execute   2249.27  plan 0.08  parse 0.25  json   1157623 B (8.8 ms to parse)  cache miss
+        paths by length {"1":6,"2":261,"3":19734}; distinct relationships per hop [6,261,12685]
+lens ZRH {1,4} LIMIT 20001                               rows  20001  wall   1605.55 ms  execute   1545.79  plan 0.08  parse 0.25  json   1383507 B (5.45 ms to parse)  cache miss
+        paths by length {"1":1,"2":10,"3":317,"4":19673}; distinct relationships per hop [1,10,317,10046]
+
+--- b. a remedy that should change the time: a lookup repeated for every row
+before: other airports in the same city                  rows      5  wall     187.1 ms  execute    179.56  plan 1.16  parse 1.08  json      6448 B (0.17 ms to parse)  cache miss
+      EagerAggregation [3 item(s), keys: city, country, aggregation, ordered, limit] est=null(null) rows=5 time=2.2621 total=178.9422 loops=517 memory_bytes=629
+        NodeByLabelScan [(y:Airport), WHERE filter, strategy: MorselPipeline] est=7698(measured) rows=517 time=144.3416 total=176.6801 db_hits=2246 node_reads=2246 seek_ms=120.3225 loops=1555 | kernel={"rung":"walker","hops":null} | start={"element":0,"backward":false,"reason":"index-0"} | WARN Estimation miss; Missing index
+          Projection [1 item(s), distinct] est=null(null) rows=1555 time=0.4176 total=32.3385 loops=11880 memory_bytes=62200
+            Expand [(:Airport)-[:ROUTE*1..2]->(x:Airport), strategy: FrontierNfa] est=1(statistic) rows=11880 time=31.9209 total=31.9209 db_hits=23761 hops=11880 neighbor_walks=11880 node_reads=1 seek_ms=0.0407 walk_ms=22.8927 | frontier_decline=cost | kernel={"rung":"walker","hops":null} | WARN Missing index
+      notices: [Relate.Notification.Statement.EstimationMiss] Estimation miss -> operator 1 | estimated rows 10x or more above the actual rows | remedy: Rework the operator's input so the estimate can see the filter (add the selective predicate at the scan, or reorder the join); the estimate is a planner assumption, not a runtime fact.
+               [Relate.Notification.Statement.MissingIndex] Missing index -> operator 1 | the equality predicate on city filters :Airport without a range index on (:Airport {city}) | remedy: CREATE INDEX relate_Airport__city FOR (n:Airport) ON (n.city)
+               [Relate.Notification.Statement.MissingIndex] Missing index -> operator 3 | the equality predicate on iata filters :Airport without a range index on (:Airport {iata}) | remedy: CREATE INDEX relate_Airport__iata FOR (n:Airport) ON (n.iata)
+        {"city":"Columbus","country":"United States","airports":9}
+        {"city":"Houston","country":"United States","airports":7}
+        {"city":"London","country":"United Kingdom","airports":7}
+        {"city":"Moscow","country":"Russia","airports":7}
+        {"city":"New York","country":"United States","airports":7}
+   before the index: execute_ms of 6 runs: 149.91, 173.85, 193.45, 182.06, 180.74, 164.89
+   remedies offered: ["Rework the operator's input so the estimate can see the filter (add the selective predicate at the scan, or reorder the join); the estimate is a planner assumption, not a runtime fact.","CREATE INDEX relate_Airport__city FOR (n:Airport) ON (n.city)","CREATE INDEX relate_Airport__iata FOR (n:Airport) ON (n.iata)"]
+   EXPLAIN Rework the operator's input so the estimate can see the filter (add the selective predicate at the scan, or reorder the join); the estimate is a planner assumption, not a runtime fact. -> error="syntax error: parse error: unexpected token \"Rework\"\n  EXPLAIN Rework the operator's input so the estimate can see the filter (add the selective predicate at the scan, or reorder the j…\n          ^" indexes_added=undefined plan=null
+   EXPLAIN CREATE INDEX relate_Airport__city FOR (n:Airport) ON (n.city) -> error=null indexes_added=0 plan=CreateIndex [relate_Airport__city FOR :Airport(city)]
+   EXPLAIN CREATE INDEX relate_Airport__iata FOR (n:Airport) ON (n.iata) -> error=null indexes_added=0 plan=CreateIndex [relate_Airport__iata FOR :Airport(iata)]
+   indexes after the EXPLAINs: index_1b9dcc97, index_460996c0, airport_id
+   applied CREATE INDEX relate_Airport__city FOR (n:Airport) ON (n.city): indexes_added=1 in 29.9 ms
+after: other airports in the same city                   rows      5  wall    159.39 ms  execute    158.19  plan 0.12  parse 0.27  json      5789 B (0.08 ms to parse)  cache miss
+      EagerAggregation [3 item(s), keys: city, country, aggregation, ordered, limit] est=null(null) rows=5 time=1.1028 total=158.0236 loops=517 memory_bytes=629
+        NodeByLabelSeek [RANGE INDEX y:Airport(city), WHERE filter, strategy: MorselPipeline] est=7698(measured) rows=517 time=125.8752 total=156.9208 db_hits=2246 node_reads=2246 seek_ms=108.9845 loops=1555 | kernel={"rung":"walker","hops":null} | start={"element":0,"backward":false,"reason":"index-0"} | WARN Estimation miss
+          Projection [1 item(s), distinct] est=null(null) rows=1555 time=0.3593 total=31.0456 loops=11880 memory_bytes=62200
+            Expand [(:Airport)-[:ROUTE*1..2]->(x:Airport), strategy: FrontierNfa] est=1(statistic) rows=11880 time=30.6863 total=30.6863 db_hits=23761 hops=11880 neighbor_walks=11880 node_reads=1 seek_ms=0.0212 walk_ms=21.9663 | frontier_decline=cost | kernel={"rung":"walker","hops":null} | WARN Missing index
+      notices: [Relate.Notification.Statement.EstimationMiss] Estimation miss -> operator 1 | estimated rows 10x or more above the actual rows | remedy: Rework the operator's input so the estimate can see the filter (add the selective predicate at the scan, or reorder the join); the estimate is a planner assumption, not a runtime fact.
+               [Relate.Notification.Statement.MissingIndex] Missing index -> operator 3 | the equality predicate on iata filters :Airport without a range index on (:Airport {iata}) | remedy: CREATE INDEX relate_Airport__iata FOR (n:Airport) ON (n.iata)
+   after the index: execute_ms of 6 runs: 161.1, 153, 181.36, 174.14, 161.62, 192.74
+
+--- c. how much one statement varies from run to run (same worker, nothing else running)
+   PROFILE ZRH {1,2} count(DISTINCT x): execute_ms of 8 runs: 29.61, 34.03, 35.63, 29.22, 33.17, 28.42, 32.43, 35.56
+   plain   ZRH {1,2} count(DISTINCT x): execute_ms of 8 runs: 37.64, 33.23, 25.06, 25.98, 25.45, 28.17, 31.31, 31.7
+   PROFILE ZRH {1,2} count(p): execute_ms of 8 runs: 166.32, 158.86, 163.44, 162.72, 187.9, 189.14, 163.11, 147.06
+   plain   ZRH {1,2} count(p): execute_ms of 8 runs: 157.31, 158.74, 153.66, 164.71, 129.43, 147.07, 162.03, 163.18
+   plan_cache on a repeated statement: miss; with a parameter:
+      run 1: plan_cache=miss plan_ms=0.090 execute_ms=30.59
+      run 2: plan_cache=miss plan_ms=0.110 execute_ms=33.35
+      run 3: plan_cache=miss plan_ms=0.060 execute_ms=36.18
+
+--- d. operators in the plans of ordinary statements
+      11.5 ms  rows    1  EagerAggregation > NodeByLabelScan
+            MATCH (a:Airport) RETURN count(a) AS n
+            = {"n":7698}
+       1.1 ms  rows   43  ProduceResults > NodeByLabelScan
+            MATCH (a:Airport) WHERE a.country = 'Switzerland' RETURN a.iata AS code ORDER BY code
+            notices: Missing index @1
+       9.5 ms  rows    5  ProduceResults > NodeByLabelScan
+            MATCH (a:Airport) WHERE a.altitude > 4000 RETURN a.name AS name, a.altitude AS feet ORDER BY feet DESC LIMIT 5
+            notices: Estimation miss @1
+       9.1 ms  rows    1  EagerAggregation > NodeByLabelScan
+            MATCH (a:Airport) WHERE a.name STARTS WITH 'Z' RETURN count(a) AS n
+            = {"n":63}
+            notices: Estimation miss @1
+       0.1 ms  rows    1  ProduceResults > NodeIndexSeek
+            MATCH (a:Airport {id: 1678}) RETURN a.name AS name
+            = {"name":"Zürich Airport"}
+       0.3 ms  rows    2  ProduceResults > NodeByLabelScan
+            MATCH (a:Airport) WHERE a.id IN [1678, 1665] RETURN a.name AS name
+            notices: Estimation miss @1
+       0.4 ms  rows    1  EagerAggregation > NodeIndexSeekByRange
+            MATCH (a:Airport) WHERE a.id > 14000 RETURN count(a) AS n
+            = {"n":24}
+       2.2 ms  rows    3  ProduceResults > Expand
+            MATCH (a:Airport {iata: 'ZRH'})-[r:ROUTE]->(b:Airport) RETURN b.iata AS code, r.km AS km ORDER BY km DESC LIMIT 3
+            notices: Missing index @1
+       1.8 ms  rows    9  ProduceResults > Expand
+            MATCH (a:Airport {iata: 'ZRH'})-[r:ROUTE]->(b:Airport) WHERE r.km > 9000 RETURN b.iata AS code
+            notices: Missing index @1
+      40.6 ms  rows    1  EagerAggregation > Expand
+            MATCH (a:Airport {iata: 'ZRH'})-[:ROUTE]->(b:Airport)-[:ROUTE]->(c:Airport) WHERE c <> a RETURN count(*) AS n
+            = {"n":11607}
+            notices: Missing index @1
+       2.5 ms  rows    1  ProduceResults > Expand
+            MATCH (a:Airport {iata: 'ZRH'})-[:ROUTE]->(b:Airport) WHERE NOT (b)-[:ROUTE]->(a) RETURN b.iata AS oneWay
+            = {"oneWay":"ICN"}
+            notices: Missing index @1
+       0.9 ms  rows    1  ProduceResults > Optional(Expand) > NodeByLabelScan
+            MATCH (a:Airport {iata: 'ZRH'}) OPTIONAL MATCH (a)-[:ROUTE]->(b:Airport {country: 'Iceland'}) RETURN a.iata AS a, b.iata AS b
+            = {"a":"ZRH","b":"KEF"}
+            notices: Missing index @1, Missing index @2
+       0.3 ms  rows    1  ProduceResults > Expand
+            MATCH (a:Airport {iata: 'ZRH'}), (b:Airport {iata: 'GVA'}) RETURN a.name AS a, b.name AS b
+            = {"a":"Zürich Airport","b":"Geneva Cointrin International Airport"}
+            notices: Cartesian product @1, Missing index @1
+      11.9 ms  rows    3  ProduceResults > EagerAggregation > NodeByLabelScan
+            MATCH (a:Airport) WITH a.country AS country, count(*) AS airports WHERE airports > 300 RETURN country, airports ORDER BY airports DESC
+       0.4 ms  rows    3  ProduceResults > NodeByLabelScan > Unwind
+            UNWIND ['ZRH', 'GVA', 'BSL'] AS code MATCH (a:Airport {iata: code}) RETURN code, a.city AS city
+            notices: Estimation miss @1, Missing index @1
+       2.1 ms  rows    6  Union > EagerAggregation > Expand > EagerAggregation > Expand
+            MATCH (a:Airport {iata: 'ZRH'})-[:ROUTE]->(b) RETURN b.country AS country, count(*) AS n ORDER BY n DESC LIMIT 3 UNION MATCH (a:Airport {iata: 'GVA'})
+            notices: Missing index @2
+       1.5 ms  rows    1  ProduceResults > CallSubquery > NodeByLabelScan
+            MATCH (a:Airport {iata: 'ZRH'}) CALL (a) { MATCH (a)-[:ROUTE]->(b) RETURN count(b) AS out } RETURN a.iata AS code, out
+            = {"code":"ZRH","out":137}
+            notices: Missing index @2
+       0.9 ms  rows    1  ProduceResults > NodeByLabelScan
+            MATCH (a:Airport {iata: 'ZRH'}) RETURN COUNT { (a)-[:ROUTE]->() } AS out, EXISTS { (a)-[:ROUTE]->(:Airport {iata: 'SYD'}) } AS direct
+            = {"out":137,"direct":false}
+            notices: Missing index @1
+    1250.1 ms  rows    1  EagerAggregation > Expand
+            MATCH p = (z:Airport {iata: 'ZRH'})-[:ROUTE]->{3}(z) RETURN count(p) AS roundTripsOfThree
+            = {"roundTripsOfThree":5234}
+            notices: Missing index @1
+      17.2 ms  rows    1  EagerAggregation > Expand
+            MATCH (z:Airport {iata: 'ZRH'})-[:ROUTE]->{2}(z) RETURN count(*) AS thereAndBack
+            = {"thereAndBack":136}
+            notices: Missing index @1
+    2402.2 ms  rows    1  EagerAggregation > Expand
+            MATCH p = (a:Airport {iata: 'ZRH'})-[:ROUTE]->{1,3}(b:Airport {iata: 'GKA'}) RETURN count(p) AS paths, min(length(p)) AS fewest
+            = {"paths":3,"fewest":3}
+            notices: Missing index @1
+     117.7 ms  rows    1  EagerAggregation > Expand
+            MATCH p = (a:Airport {iata: 'ZRH'})-[:ROUTE]-{1,2}(b:Airport {iata: 'GVA'}) RETURN count(p) AS eitherDirection
+            = {"eitherDirection":300}
+            notices: Missing index @1
+      33.0 ms  rows    5  EagerAggregation > Expand
+            MATCH (a:Airport {iata: 'ZRH'})-[:ROUTE]->{1,2}(x:Airport) RETURN x.country AS country, count(DISTINCT x) AS airports ORDER BY airports DESC LIMIT 5
+            notices: Missing index @1
+       9.6 ms  rows    5  ProduceResults > Expand
+            MATCH p = ANY SHORTEST (a:Airport {iata: 'ZRH'})-[:ROUTE]->+(b:Airport {country: 'Papua New Guinea'}) RETURN b.iata AS code, length(p) AS flights ORDE
+            notices: Unbounded variable-length pattern @1, Missing index @1
+   STOPPED  MATCH p = SHORTEST 1 (a:Airport {iata: 'ZRH'})-[r:ROUTE WHERE r.km < 1500]->+(b:Airport {iata: 'IST'}) RETURN [n IN nodes(p) | n.iata] AS via
+      18.8 ms  rows    3  EagerAggregation > NodeByLabelScan
+            MATCH (a:Airport) RETURN a.country AS country, count(*) AS n ORDER BY n DESC SKIP 2 LIMIT 3
+       9.0 ms  rows    1  EagerAggregation > NodeByLabelScan
+            MATCH (a:Airport) WHERE a.iata IS NULL RETURN count(a) AS withoutCode
+            = {"withoutCode":1626}
+      31.6 ms  rows    1  EagerAggregation > NodeByLabelScan
+            MATCH (a:Airport) WHERE NOT (a)-[:ROUTE]-() RETURN count(a) AS withoutAnyRoute
+            = {"withoutAnyRoute":4484}
+      46.7 ms  rows    5  ProduceResults > EagerAggregation > Expand
+            MATCH (a:Airport)-[:ROUTE]->() WITH a, count(*) AS out ORDER BY out DESC LIMIT 5 RETURN a.iata AS code, out
+
+   28 of 29 statements ran. Operators seen:
+   CallSubquery
+        
+   EagerAggregation
+        1 item(s), aggregation
+        2 item(s), keys: country, aggregation, WHERE filter
+        2 item(s), keys: country, aggregation, ordered, limit
+        2 item(s), aggregation
+   Expand
+        (a:Airport)-[r:ROUTE]->(b:Airport), strategy: MorselPipeline
+        (a:Airport)-[r:ROUTE]->(b:Airport), WHERE filter, strategy: MorselPipeline
+        (a:Airport)-[:ROUTE]->(b:Airport)-[:ROUTE]->(c:Airport), WHERE filter, strategy: MorselPipeline
+        (a:Airport)-[:ROUTE]->(b:Airport), WHERE filter, strategy: MorselPipeline
+   NodeByLabelScan
+        (a:Airport), strategy: MorselPipeline
+        (a:Airport), WHERE filter, strategy: MorselPipeline
+   NodeIndexSeek
+        RANGE INDEX a:Airport(id) WHERE id = 1678, strategy: MorselPipeline
+   NodeIndexSeekByRange
+        RANGE INDEX a:Airport(id) WHERE id > 14000, WHERE filter, strategy: MorselPipeline
+   Optional(Expand)
+        (a)-[:ROUTE]->(b:Airport), optional, strategy: Walker
+   ProduceResults
+        1 item(s), ordered
+        2 item(s), ordered, limit
+        1 item(s)
+        2 item(s)
+   Union
+        2 parts
+   Unwind
+        AS code
+
+--- e. writes: what the envelope says, and whether EXPLAIN of a write changes the store
+   EXPLAIN CREATE -> error=null nodes_created=0 plan=Create [(:Scratch)]
+   count of :Scratch after EXPLAIN CREATE: [{"n":0}]
+   PROFILE CREATE -> stats={"nodes_created":1,"properties_set":1,"labels_added":1} plan=Create [(:Scratch)]
+   DELETE -> stats={"nodes_deleted":1}
+
+--- f. renderResult on a statement that returns nodes and relationships; a script with parameters
+   kind gram | text head: "// 1 row\n[ | (n1633:Airport {altitude: 1416, city: \"Zurich\", country: \"Switzerland\", iata: \"ZRH\", icao: \"LSZH\", id: 1678, lat: 47.464699, lon: 8.54917, name: \"Z"
+   graph: {"nodes":[{"kind":"node","id":1633,"labels":["Airport"],"properties":{"altitude":1416,"city":"Zurich","country":"Switzerland","iata":"ZRH","icao":"LSZH","id":1678,"lat":47.464699,"lon":8.54917,"name":"Zürich Airport"}},{"kind":"node","id":346,"labels":["Airport"],"properties":{"altitude":1276,"city":"Stuttgart","country":"Germany","iata":"STR","icao":"EDDS","id":350,"lat":48.689899,"lon":9.22196,"name":"Stuttgart Airport"}}],"rels":[{"kind":"relationship","id":13275,"type":"ROUTE","start_node":1633,"end_node":346,"properties":{"km":145,"listings":2}}]}
+   a script of three statements whose second fails returns 2 envelopes; errors: null | "syntax error: UndefinedVariable: variable 'nope' not defined"

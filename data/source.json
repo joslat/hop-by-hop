@@ -1,0 +1,15 @@
+{
+  "name": "OpenFlights",
+  "page": "https://openflights.org/data.php",
+  "repository": "https://github.com/jpatokal/openflights",
+  "commit": "2e38b7b630b1ad1341e36357ede6eb8b8247d544",
+  "baseUrl": "https://raw.githubusercontent.com/jpatokal/openflights/2e38b7b630b1ad1341e36357ede6eb8b8247d544/data/",
+  "licence": "Open Database License (ODbL) 1.0; contents under the Database Contents License",
+  "licenceUrl": "https://opendatacommons.org/licenses/odbl/1-0/",
+  "attribution": "Airport and route data from OpenFlights (https://openflights.org/data.php), made available under the Open Database License.",
+  "note": "OpenFlights states that its route data stopped being updated in June 2014 and is of historical value only. These are not today's flights.",
+  "files": [
+    { "name": "airports.dat", "sha256": "9387cdb38df5bd664da823f8ccb69fdd9b33a1888f5b7cca09c34a3cd9ff59f9" },
+    { "name": "routes.dat", "sha256": "bd373706238134f619c624c606dccc74c05c2582a977c489c81de501735f2390" }
+  ]
+}

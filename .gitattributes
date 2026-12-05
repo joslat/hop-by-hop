@@ -1,0 +1,9 @@
+* text=auto eol=lf
+*.rl binary
+*.wasm binary
+*.png binary
+*.jpg binary
+*.gif binary
+docs/data/flights.json linguist-generated=true
+docs/vendor/** linguist-vendored=true
+spike/results/** linguist-generated=true

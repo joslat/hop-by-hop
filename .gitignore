@@ -1,0 +1,15 @@
+node_modules/
+
+# fetched or downloaded by a script, never committed
+data/raw/
+tools/bin/
+
+# a store while it is being built
+*.building.rl
+
+# screenshots and reports of the browser check
+out/
+
+.env
+.DS_Store
+Thumbs.db
