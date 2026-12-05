@@ -234,6 +234,29 @@ try {
   await ready();
   check('filling again puts the data set back', (await page.evaluate(() => window.hopByHop.engine.run("MATCH (a:Airport {iata: 'ZRH'}) RETURN a.checked AS checked"))).envelope.rows[0].checked === null && await page.$eval('#changed', (e) => e.hidden));
 
+  // ---- Asking from the map, following the hops, and the rabbit -------------------------------------------
+  await page.click('#world');
+  const goroka = await page.evaluate(async () => { const r = await window.hopByHop.engine.run("MATCH (a:Airport {iata: 'GKA'}) RETURN id(a) AS id"); const box = document.getElementById('map').getBoundingClientRect(); const [x, y] = window.hopByHop.map.screenOf(r.envelope.rows[0].id); return [box.left + x, box.top + y]; });
+  const worldScale = await page.evaluate(() => window.hopByHop.map.view.scale);
+  const hopsBefore = await page.evaluate(() => window.hopByHop.state.rabbitHops);
+  await page.click('#follow');
+  await page.mouse.move(goroka[0], goroka[1]);
+  check('the tooltip says an airport can be pressed', /Press to ask/.test(await text('#map .tip')));
+  const picked = await runBy(() => page.mouse.click(goroka[0], goroka[1]));
+  check('pressing an airport asks from it', /\{iata: 'GKA'\}/.test(picked.statement) && picked.rowsTotal === 9 && (await page.$eval('#statement', (e) => e.value)) === picked.statement, picked.statement.split('\n')[0]);
+  const followed = await page.waitForFunction((w) => window.hopByHop.map.view.scale > w * 1.5, { timeout: 8000 }, worldScale).then(() => true, () => false);
+  check('with Follow the hops on, the view moves in on the first hops', followed, `whole map ${worldScale.toFixed(0)}, now ${(await page.evaluate(() => window.hopByHop.map.view.scale)).toFixed(0)} pixels per unit`);
+  await played();
+  const hopsAfter = await page.evaluate(() => window.hopByHop.state.rabbitHops);
+  check('the rabbit takes a hop for each hop on the map', hopsAfter - hopsBefore === 9, `${hopsAfter - hopsBefore} hops for 9`);
+  await page.click('#follow');
+  await page.click('#rabbit');
+  await page.click('#world');
+  await page.click('#replay');
+  await played();
+  check('both can be switched off, and the choice is remembered', (await page.evaluate(() => window.hopByHop.state.rabbitHops)) === hopsAfter && Math.abs((await page.evaluate(() => window.hopByHop.map.view.scale)) - worldScale) < 0.5 && (await page.evaluate(() => localStorage.getItem('hopbyhop.rabbit') + ' ' + localStorage.getItem('hopbyhop.follow'))) === 'off off');
+  await page.click('#rabbit');
+
   // ---- The address carries the question -----------------------------------------------------------------
   await runBy(() => page.click('#examples button[data-example="3"]'));
   check('after an example, the address names it', (await page.evaluate(() => location.hash)) === '#d=flights&e=3', await page.evaluate(() => location.hash));

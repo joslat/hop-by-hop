@@ -30,9 +30,10 @@ export class GraphMap {
    * @param root      an element the map fills
    * @param describe  (node, firstReachedHop | undefined) → lines of text for the tooltip
    * @param onState   called with { hop, hops, playing, done, fading } whenever the lighting moves on
+   * @param onPick    called with a node when it is pressed without a drag
    */
-  constructor(root, { describe, onState } = {}) {
-    this.root = root; this.describe = describe; this.onState = onState;
+  constructor(root, { describe, onState, onPick } = {}) {
+    this.root = root; this.describe = describe; this.onState = onState; this.onPick = onPick; this.follow = false;
     root.classList.add('map');
     this.layers = ['base', 'lit', 'motion'].map((name) => { const c = document.createElement('canvas'); c.className = `layer ${name}`; root.append(c); return c; });
     [this.base, this.lit, this.motion] = this.layers.map((c) => c.getContext('2d'));
@@ -73,14 +74,45 @@ export class GraphMap {
   /** Fits the view to what is lit; the whole world if nothing is. */
   fitLit() {
     const ids = this.model ? [...this.model.firstReached.keys()] : this.elements ? this.elements.nodes : [];
-    const points = ids.map((id) => this.pos.get(id)).filter(Boolean);
-    if (points.length < 2) { this.world(); return; }
-    let x0 = Infinity, x1 = -Infinity, y0 = Infinity, y1 = -Infinity;
-    for (const [x, y] of points) { x0 = Math.min(x0, x); x1 = Math.max(x1, x); y0 = Math.min(y0, y); y1 = Math.max(y1, y); }
-    const scale = Math.min(this.width / Math.max(x1 - x0, 0.02), this.height / Math.max(y1 - y0, 0.02)) * 0.86;
-    this.view = { scale, tx: this.width / 2 - ((x0 + x1) / 2) * scale, ty: this.height / 2 + ((y0 + y1) / 2) * scale };
-    this.moved = true; this.redraw();
+    const view = this.#viewFor(ids);
+    if (!view) { this.world(); return; }
+    this.view = view; this.moved = true; this.redraw();
   }
+
+  /** The view that holds the given nodes with a margin; null if fewer than two of them are drawn. */
+  #viewFor(ids) {
+    let n = 0, x0 = Infinity, x1 = -Infinity, y0 = Infinity, y1 = -Infinity;
+    for (const id of ids) { const p = this.pos.get(id); if (!p) continue; n++; x0 = Math.min(x0, p[0]); x1 = Math.max(x1, p[0]); y0 = Math.min(y0, p[1]); y1 = Math.max(y1, p[1]); }
+    if (n < 2) return null;
+    const scale = Math.min(this.width / Math.max(x1 - x0, 0.02), this.height / Math.max(y1 - y0, 0.02)) * 0.86;
+    return { scale, tx: this.width / 2 - ((x0 + x1) / 2) * scale, ty: this.height / 2 + ((y0 + y1) / 2) * scale };
+  }
+
+  /** Moves the view to another over a moment, redrawing as it goes; at once with reduced motion. */
+  #glide(target, duration = 450) {
+    cancelAnimationFrame(this.glideRaf);
+    this.moved = true;
+    if (reducedMotion()) { this.view = target; this.redraw(); return; }
+    const from = this.view, started = performance.now();
+    const step = (now) => {
+      const k = ease(Math.min(1, (now - started) / duration));
+      this.view = { scale: from.scale * (target.scale / from.scale) ** k, tx: from.tx + (target.tx - from.tx) * k, ty: from.ty + (target.ty - from.ty) * k };
+      this.redraw();
+      if (k < 1) this.glideRaf = requestAnimationFrame(step);
+    };
+    this.glideRaf = requestAnimationFrame(step);
+  }
+
+  /** With "follow" on, the view moves to hold everything reached up to a hop, so that the hop in flight stays in view. */
+  #followTo(hop) {
+    if (!this.follow || !this.model) return;
+    const ids = [];
+    for (const [id, first] of this.model.firstReached) if (first <= hop) ids.push(id);
+    const view = this.#viewFor(ids);
+    if (view) this.#glide(view);
+  }
+
+  setFollow(on) { this.follow = Boolean(on); }
 
   zoom(factor, cx = this.width / 2, cy = this.height / 2) {
     const v = this.view, scale = Math.max(20, Math.min(40000, v.scale * factor)), k = scale / v.scale;
@@ -275,6 +307,7 @@ export class GraphMap {
       if (this.pops.length > 400) this.pops.length = 400;
       this.shown = a.hop + 1; a.hop++; a.t = 0;
       this.#drawLit();
+      this.#followTo(Math.min(this.shown + 1, this.model.hops.length));
       if (a.hop >= this.model.hops.length) a.playing = false;
       this.#tell();
     }
@@ -294,6 +327,7 @@ export class GraphMap {
   replay() {
     if (!this.model?.hops.length) return;
     this.#stop(); this.shown = 0; this.pops = []; this.frames = []; this.#drawLit();
+    this.#followTo(1);
     this.anim = { ...this.anim, hop: 0, t: 0, playing: true, last: performance.now() };
     this.#tell(); this.anim.raf = requestAnimationFrame(this.#frame);
   }
@@ -380,7 +414,13 @@ export class GraphMap {
     const root = this.root;
     let drag = null;
     root.addEventListener('pointerdown', (e) => { if (e.button !== 0) return; drag = { x: e.clientX, y: e.clientY, tx: this.view.tx, ty: this.view.ty, moved: false }; root.setPointerCapture(e.pointerId); });
-    root.addEventListener('pointerup', (e) => { drag = null; root.releasePointerCapture?.(e.pointerId); root.classList.remove('dragging'); });
+    root.addEventListener('pointerup', (e) => {
+      const dragged = drag?.moved; drag = null; root.releasePointerCapture?.(e.pointerId); root.classList.remove('dragging');
+      // A press without a drag on a node chooses it.
+      if (dragged || e.button !== 0 || !this.onPick) return;
+      const box = root.getBoundingClientRect(), id = this.#nearest(e.clientX - box.left, e.clientY - box.top);
+      if (id !== null) this.onPick(this.nodes.get(id));
+    });
     root.addEventListener('pointermove', (e) => {
       const box = root.getBoundingClientRect(), px = e.clientX - box.left, py = e.clientY - box.top;
       if (drag) {
@@ -392,6 +432,7 @@ export class GraphMap {
         return;
       }
       const id = this.#nearest(px, py);
+      root.classList.toggle('pointing', id !== null && Boolean(this.onPick));
       if (id === null || !this.describe) { this.tip.hidden = true; return; }
       const lines = this.describe(this.nodes.get(id), this.model?.firstReached.get(id));
       this.tip.replaceChildren(...lines.map((line, i) => { const p = document.createElement(i === 0 ? 'strong' : 'span'); p.textContent = line; return p; }));

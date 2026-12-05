@@ -30,6 +30,7 @@ const state = {
   baseIndexes: null,  // the indexes the data set ships with
   indexes: null,      // the indexes in the store now
   added: new Map(),   // index name → the applied statement that created it
+  rabbitHops: 0,      // how many hops the rabbit in the header has taken
 };
 
 /** What the tooltip says about a node: its name, what it is, and when a lit path first reached it. */
@@ -41,10 +42,35 @@ function describe(node, firstReached) {
   lines.push(place || node.labels.map((l) => ':' + l).join(''));
   if (firstReached === 0) lines.push('A start of the lit paths');
   else if (firstReached !== undefined) lines.push(`First reached at hop ${firstReached}`);
+  if (state.dataset?.askFrom) lines.push(state.dataset.askFrom.hint);
   return lines;
 }
 
-const map = new GraphMap($('map'), { describe, onState: (lighting) => { state.lighting = lighting; drawLighting(); } });
+/**
+ * Pressing a node on the map asks the data set's question from it. The statement is the data set's own text
+ * with the node's code (checked against a pattern) or its whole-number id put in; it is shown in the box and run.
+ */
+function askFrom(node) {
+  const ask = state.dataset?.askFrom;
+  if (!ask || !node || !state.ready || state.busy) return;
+  const code = node.properties[ask.property], id = node.properties[ask.fallbackProperty];
+  const key = typeof code === 'string' && new RegExp(ask.pattern).test(code) ? `${ask.property}: '${code}'` : Number.isInteger(id) ? `${ask.fallbackProperty}: ${id}` : null;
+  if (key === null) return;
+  setStatement(ask.statement.replace('KEY', key));
+  run();
+}
+
+/** The rabbit in the header takes a hop each time a hop starts on the map, if that is switched on. */
+function hopRabbit() {
+  if (!$('rabbit').checked || matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+  const rabbit = document.querySelector('.logo .rabbit');
+  rabbit.classList.remove('hopping');
+  rabbit.getBoundingClientRect();          // so that the animation starts again
+  rabbit.classList.add('hopping');
+  state.rabbitHops++;
+}
+
+const map = new GraphMap($('map'), { describe, onPick: askFrom, onState: (lighting) => { state.lighting = lighting; if (lighting.playing) hopRabbit(); drawLighting(); } });
 window.hopByHop = { engine, state, map };   // for the browser check and the console
 
 // ---- Engine state -------------------------------------------------------------------------------------------
@@ -319,6 +345,16 @@ $('fit').addEventListener('click', () => map.fitLit());
 $('world').addEventListener('click', () => map.world());
 $('zoomin').addEventListener('click', () => map.zoom(1.5));
 $('zoomout').addEventListener('click', () => map.zoom(1 / 1.5));
+
+// Two switches, remembered in this browser: the view follows the hops; the rabbit hops along.
+for (const [id, fallback, apply] of [['follow', false, (on) => map.setFollow(on)], ['rabbit', true, () => {}]]) {
+  const box = $(id), key = `hopbyhop.${id}`;
+  let stored = null;
+  try { stored = localStorage.getItem(key); } catch { /* no storage: the switch still works for this visit */ }
+  box.checked = stored === null ? fallback : stored === 'on';
+  apply(box.checked);
+  box.addEventListener('change', () => { apply(box.checked); try { localStorage.setItem(key, box.checked ? 'on' : 'off'); } catch { /* as above */ } });
+}
 
 // ---- Data set and examples ----------------------------------------------------------------------------------
 

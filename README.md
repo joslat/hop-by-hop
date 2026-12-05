@@ -185,6 +185,8 @@ No key and no paid service is used anywhere. `.env.example` says so.
 - A statement runs as `EXPLAIN`, then `PROFILE`. Timings, plan, notices and rows are shown as Relate reports them.
 - The matched paths light hop by hop: play, pause, step, replay, speed, fit, zoom, drag, a tooltip on each node.
   With reduced motion nothing travels.
+- Pressing an airport on the map asks the first example's question from that airport. Two switches under the
+  map: the view follows the hops, and the rabbit in the header hops along.
 - Paths come from the result when it holds them. Otherwise the page derives a second statement, shows it, and
   runs it only if Relate's plan for it has read operators only.
 - At most <!-- fact:cap -->15,000<!-- /fact --> paths are lit. Beyond that the page lights the first ones Relate

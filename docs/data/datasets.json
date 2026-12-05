@@ -9,6 +9,14 @@
       "layout": "geographic",
       "nodeWord": "airports",
       "relationshipWord": "routes",
+      "askFrom": {
+        "about": "Pressing an airport on the map asks this from it. KEY is replaced by the airport's IATA code when it has one of three letters or digits, otherwise by its id.",
+        "property": "iata",
+        "pattern": "^[A-Z0-9]{3}$",
+        "fallbackProperty": "id",
+        "hint": "Press to ask: fewest flights from here",
+        "statement": "MATCH p = ANY SHORTEST (:Airport {KEY})-[:ROUTE]->+(x:Airport)\nRETURN length(p) AS flights, count(*) AS airports\nORDER BY flights"
+      },
       "credit": "Airport and route data from OpenFlights, made available under the Open Database License. The routes are OpenFlights' record as of June 2014, not today's flights.",
       "creditUrl": "https://openflights.org/data.php"
     }
