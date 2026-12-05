@@ -1,0 +1,30 @@
+:root {
+  color-scheme: light dark;
+  --bg: light-dark(#fbfaf7, #14161a);
+  --fg: light-dark(#1b1d21, #e9e7e1);
+  --muted: light-dark(#5d626b, #a2a7b0);
+  --line: light-dark(#d9d6cd, #343941);
+  --panel: light-dark(#ffffff, #1c1f25);
+  --accent: light-dark(#0b6bcb, #6fb3ff);
+  --mono: ui-monospace, SFMono-Regular, Consolas, "Liberation Mono", monospace;
+}
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--bg); color: var(--fg); font: 16px/1.5 system-ui, -apple-system, "Segoe UI", sans-serif; }
+.top, main, footer { max-width: 62rem; margin: 0 auto; padding: 1rem 1.25rem; }
+.top h1 { margin: 0; font-size: 1.6rem; }
+.pitch { margin: 0; color: var(--muted); }
+.notice { border: 1px solid var(--line); border-left: 4px solid var(--accent); background: var(--panel); padding: .6rem .8rem; border-radius: 6px; }
+label { display: block; margin: .75rem 0 .25rem; color: var(--muted); font-size: .9rem; }
+textarea, pre { font: 14px/1.5 var(--mono); }
+textarea { width: 100%; padding: .6rem .7rem; color: inherit; background: var(--panel); border: 1px solid var(--line); border-radius: 6px; resize: vertical; }
+.controls { display: flex; flex-wrap: wrap; gap: .6rem; align-items: center; margin: .6rem 0; }
+.controls .limit { margin: 0; }
+button { font: inherit; padding: .4rem 1rem; border-radius: 6px; border: 1px solid var(--line); background: var(--panel); color: inherit; cursor: pointer; }
+button:disabled { opacity: .5; cursor: default; }
+#run:not(:disabled) { background: var(--accent); border-color: var(--accent); color: var(--bg); }
+button:focus-visible, textarea:focus-visible, input:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+input[type="number"] { font: inherit; width: 4.5rem; padding: .2rem .4rem; color: inherit; background: var(--panel); border: 1px solid var(--line); border-radius: 6px; }
+progress { width: 100%; height: .5rem; }
+pre { margin: .5rem 0 0; padding: .7rem .8rem; background: var(--panel); border: 1px solid var(--line); border-radius: 6px; overflow: auto; white-space: pre-wrap; min-height: 3rem; }
+footer { color: var(--muted); font-size: .85rem; border-top: 1px solid var(--line); margin-top: 1.5rem; }
+footer p { margin: .25rem 0; }

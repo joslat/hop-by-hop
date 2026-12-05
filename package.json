@@ -4,12 +4,19 @@
   "private": true,
   "description": "Hop by Hop. See what your path query actually did.",
   "type": "module",
-  "engines": { "node": ">=22" },
+  "engines": {
+    "node": ">=22"
+  },
   "scripts": {
     "relate": "node tools/get-relate.mjs",
     "data:fetch": "node data/fetch-openflights.mjs",
     "data:build": "node data/build-data.mjs",
     "store:build": "node data/build-store.mjs",
+    "serve": "node tools/serve.mjs",
+    "check:engine": "node test/check-engine.mjs",
     "test": "node --test"
+  },
+  "devDependencies": {
+    "puppeteer-core": "^26.0.0"
   }
 }

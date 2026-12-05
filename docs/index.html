@@ -1,0 +1,45 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Hop by Hop</title>
+  <meta name="description" content="Hop by Hop. See what your path query actually did.">
+  <link rel="icon" href="data:,">
+  <link rel="stylesheet" href="css/site.css">
+</head>
+<body>
+  <header class="top">
+    <h1>Hop by Hop</h1>
+    <p class="pitch">See what your path query actually did.</p>
+  </header>
+
+  <main>
+    <p class="notice">This page is being built. So far it runs a statement on Relate in this tab and prints
+      Relate's timings, rows, plan and notices as text. The map and the panels come next.</p>
+
+    <p id="status" role="status" aria-live="polite">Starting…</p>
+    <progress id="fill" hidden></progress>
+
+    <label for="statement">Statement</label>
+    <textarea id="statement" rows="5" spellcheck="false">MATCH p = ANY SHORTEST (:Airport {iata: 'ZRH'})-[:ROUTE]->+(x:Airport)
+RETURN length(p) AS flights, count(*) AS airports
+ORDER BY flights</textarea>
+
+    <div class="controls">
+      <button id="run" type="button" disabled>Run</button>
+      <button id="stop" type="button" disabled>Stop</button>
+      <label class="limit">Stop after <input id="limit" type="number" min="1" max="120" value="20"> seconds</label>
+    </div>
+
+    <pre id="out" aria-live="polite"></pre>
+  </main>
+
+  <footer>
+    <p id="credit"></p>
+    <p>Runs on Relate's WebAssembly build. Not affiliated with or endorsed by Neo4j.</p>
+  </footer>
+
+  <script type="module" src="js/main.js"></script>
+</body>
+</html>

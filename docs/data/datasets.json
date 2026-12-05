@@ -1,0 +1,13 @@
+{
+  "datasets": [
+    {
+      "name": "flights",
+      "title": "Airports and routes (OpenFlights)",
+      "data": "data/flights.json",
+      "load": "data/flights.load.json",
+      "layout": "geographic",
+      "credit": "Airport and route data from OpenFlights, made available under the Open Database License. The routes are OpenFlights' record as of June 2014, not today's flights.",
+      "creditUrl": "https://openflights.org/data.php"
+    }
+  ]
+}
