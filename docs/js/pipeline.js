@@ -36,9 +36,9 @@ async function classifyRemedies(engine, notifications) {
  *   status: 'error' (Relate refused the statement; message is its text), 'explained' (Explain only),
  *           'ok', 'stopped' (limit, Stop or a trap; `explain` is still there), 'too-large', 'failed'
  */
-export async function runStatement(engine, text, { limitMs = 20000, explainOnly = false, cap = CAP, onStage } = {}) {
+export async function runStatement(engine, text, { limitMs = 20000, explainOnly = false, cap = CAP, repeat = 1, label = null, onStage } = {}) {
   const statement = bare(text);
-  const record = { id: nextRun++, at: new Date().toISOString(), statement, status: 'running', explain: null, profile: null, rowsTotal: 0, jsonLength: 0, wallMs: null, rendered: null, remedies: new Map(), stopped: null, message: null, lens: null };
+  const record = { id: nextRun++, at: new Date().toISOString(), statement, label, status: 'running', explain: null, profile: null, rowsTotal: 0, jsonLength: 0, wallMs: null, rendered: null, remedies: new Map(), stopped: null, message: null, lens: null, repeats: null, indexes: null };
 
   const explained = await engine.run('EXPLAIN ' + statement, { limitMs: 10000, keepRows: 0 });
   if (explained.status !== 'ok') { record.status = explained.status; record.stopped = explained; record.message = explained.message ?? null; return record; }
@@ -54,6 +54,7 @@ export async function runStatement(engine, text, { limitMs = 20000, explainOnly 
     record.status = 'stopped'; record.stopped = profiled;
     onStage?.('lighting', record);
     record.lens = await light(engine, record, null, cap);
+    record.indexes = await indexesOf(engine);
     return record;
   }
   if (profiled.status === 'too-large') { record.status = 'too-large'; record.jsonLength = profiled.jsonLength; record.wallMs = profiled.wallMs; return record; }
@@ -67,9 +68,27 @@ export async function runStatement(engine, text, { limitMs = 20000, explainOnly 
   // A notice that only the profiled run carries (an estimate that missed, for example) may bring a new remedy.
   for (const [remedy, kind] of await classifyRemedies(engine, profiled.envelope.notifications.filter((n) => !record.remedies.has(n.remedy)))) record.remedies.set(remedy, kind);
   record.status = 'ok';
+  // Run again, to see how much the time varies: only Relate's execute time of each run is kept.
+  if (repeat > 1) {
+    record.repeats = [profiled.envelope.execute_ms];
+    for (let i = 1; i < repeat; i++) {
+      onStage?.('repeating', record);
+      const again = await engine.run('PROFILE ' + statement, { limitMs, keepRows: 0 });
+      if (again.status !== 'ok' || again.envelope.error) break;
+      record.repeats.push(again.envelope.execute_ms);
+    }
+  }
   onStage?.('lighting', record);
   record.lens = await light(engine, record, profiled, cap);
+  record.indexes = await indexesOf(engine);
   return record;
+}
+
+/** The names of the indexes in the store, without the two lookup indexes every store has. Null if Relate cannot say. */
+export async function indexesOf(engine) {
+  const r = await engine.run('SHOW INDEXES', { limitMs: 5000 });
+  if (r.status !== 'ok' || r.envelope.error) return null;
+  return r.envelope.rows.filter((row) => row.type !== 'LOOKUP').map((row) => row.name).sort();
 }
 
 /** The ids of the nodes and relationships in the rows the page kept, for a statement that binds no path. */

@@ -1,18 +1,21 @@
 // Wires the page: starts Relate on a worker, fills the store, draws the graph as read back from the store, runs
-// a statement (EXPLAIN, PROFILE, then the lens) and hands the run record to the map and the panels.
+// a statement (EXPLAIN, PROFILE, then the lens) and hands the run record to the map and the panels. Every run is
+// kept, so that two can be put side by side; a notice's remedy is applied with a before and an after.
 import { Engine } from './engine.js';
 import { number } from './format.js';
 import { hopModel } from './hops.js';
 import { GraphMap, hopColor } from './map.js';
-import { runStatement } from './pipeline.js';
-import { el, renderHops, renderNotices, renderPlan, renderResult, renderTimings } from './views.js';
+import { indexesOf, runStatement } from './pipeline.js';
+import { remedyOutcome } from './runs.js';
+import { el, renderCompare, renderHops, renderNotices, renderPlan, renderResult, renderRuns, renderTimings } from './views.js';
 
 const $ = (id) => document.getElementById(id);
+const REPEATS = 5;
 
 const engine = new Engine();
 const state = {
-  ready: false,       // the store is filled and no statement is running
-  busy: false,        // a statement is running
+  ready: false,       // the store is filled
+  busy: false,        // a statement, or a sequence of them, is running
   dataset: null,      // the entry of data/datasets.json in use
   tables: null,       // the data file's tables, as sent to the store
   examples: [],
@@ -21,9 +24,14 @@ const state = {
   runs: [],           // every run record of this visit, oldest first
   selected: null,     // the operator number marked in the plan
   lighting: { hop: 0, hops: 0, playing: false, done: true, fading: false },
+  pinA: null, pinB: null,   // the ids of the two runs put side by side
+  outcome: null,      // what applying a remedy did: { a, b, remedy, text, ... } for the runs it compared
+  baseIndexes: null,  // the indexes the data set ships with
+  indexes: null,      // the indexes in the store now
+  added: new Map(),   // index name → the applied statement that created it
 };
 
-/** What the tooltip says about a node: its name, what it is, a few of its properties, and when a path first reached it. */
+/** What the tooltip says about a node: its name, what it is, and when a lit path first reached it. */
 function describe(node, firstReached) {
   if (!node) return [];
   const p = node.properties;
@@ -41,10 +49,10 @@ window.hopByHop = { engine, state, map };   // for the browser check and the con
 // ---- Engine state -------------------------------------------------------------------------------------------
 
 function setControls() {
-  $('run').disabled = !state.ready || state.busy;
-  $('explain').disabled = !state.ready || state.busy;
+  const idle = state.ready && !state.busy;
+  $('run').disabled = !idle; $('explain').disabled = !idle; $('repeat').disabled = !idle;
   $('stop').disabled = !state.busy;
-  for (const button of document.querySelectorAll('#examples button')) button.disabled = !state.ready || state.busy;
+  for (const button of document.querySelectorAll('#examples button, #notices .apply, #indexes button')) button.disabled = !idle;
 }
 
 engine.addEventListener('state', ({ detail }) => {
@@ -62,6 +70,7 @@ engine.addEventListener('state', ({ detail }) => {
       + (detail.reapplied ? ` ${number(detail.reapplied)} applied ${detail.reapplied === 1 ? 'statement was' : 'statements were'} run again.` : '');
     $('changed').hidden = true;
     readGraph();
+    refreshIndexes();
   } else if (detail.state === 'broken') { fill.hidden = true; status.textContent = `Relate could not be started: ${detail.message}`; }
   setControls();
 });
@@ -80,6 +89,19 @@ function readGraph() {
   return state.graph;
 }
 
+/** Asks Relate which indexes the store has, and shows them; one added here can be removed again. */
+async function refreshIndexes() {
+  const names = await indexesOf(engine);
+  if (names === null) return;
+  state.indexes = names;
+  if (state.baseIndexes === null) state.baseIndexes = names.filter((n) => !state.added.has(n));
+  const box = $('indexes');
+  const extra = names.filter((n) => !state.baseIndexes.includes(n));
+  box.replaceChildren(`Indexes in the store, as Relate lists them: ${state.baseIndexes.length ? state.baseIndexes.join(', ') : 'none'}.`,
+    ...(extra.length ? [' Added here: ', ...extra.flatMap((name) => [el('code', { text: name }), ' ', el('button', { type: 'button', 'data-index': name, text: 'Remove', onclick: () => removeIndex(name) }), ' '])] : []));
+  setControls();
+}
+
 // ---- Panels and lighting ------------------------------------------------------------------------------------
 
 function selectOperator(id) {
@@ -92,13 +114,23 @@ function drawHops() {
   renderHops($('hops'), state.current, { nodeWord: state.dataset?.nodeWord ?? 'nodes', colorOf: hopColor, current: state.lighting.hops ? state.lighting.hop : null, onHop: (hop) => map.showUpTo(hop) });
 }
 
+const runById = (id) => state.runs.find((r) => r.id === id) ?? null;
+
+function drawRuns() {
+  renderRuns($('runs'), state.runs, { current: state.current?.id ?? null, a: state.pinA, b: state.pinB, onShow: showRun, onPin: pin });
+  const a = runById(state.pinA), b = runById(state.pinB);
+  renderCompare($('compare'), a, b, state.outcome && a && b && state.outcome.a === a.id && state.outcome.b === b.id ? state.outcome : null);
+}
+
 function draw() {
   const record = state.current;
   renderTimings($('timings'), record);
   renderPlan($('plan'), record, { selected: state.selected, onSelect: (id) => { state.selected = id; draw(); } });
-  renderNotices($('notices'), record, { onSelect: selectOperator });
+  renderNotices($('notices'), record, { onSelect: selectOperator, onApply: applyRemedy });
   drawHops();
   renderResult($('result'), record);
+  drawRuns();
+  setControls();
 }
 
 /** The controls under the map and the line that says where the lighting is. */
@@ -123,22 +155,46 @@ function light(record) {
   else map.clearLit();
 }
 
+/** Shows an earlier run again: its panels and its paths. Nothing is run. */
+function showRun(id) {
+  const record = runById(id);
+  if (!record || state.busy) return;
+  state.current = record; state.selected = null;
+  $('statement').value = record.statement;
+  draw();
+  light(record);
+  say(`Showing run ${record.id} again. Nothing was run.`);
+}
+
+/** Puts a run on one side of the comparison; choosing the same run again takes it off. */
+function pin(slot, id) {
+  const key = slot === 'a' ? 'pinA' : 'pinB', other = slot === 'a' ? 'pinB' : 'pinA';
+  state[key] = state[key] === id ? null : id;
+  if (state[other] === state[key]) state[other] = null;
+  drawRuns();
+}
+
 function say(text) { $('runstate').textContent = text; }
 
 // ---- Running ------------------------------------------------------------------------------------------------
 
-async function run({ explainOnly = false } = {}) {
+/** Runs the statement in the box and shows the run. Returns its record. `held`: the caller keeps the page busy. */
+async function run({ explainOnly = false, repeat = 1, label = null, held = false } = {}) {
   const text = $('statement').value;
-  if (!text.trim() || !state.ready || state.busy) return;
+  if (!text.trim() || !state.ready || (state.busy && !held)) return null;
   const limitMs = Math.min(120, Math.max(1, Number($('limit').value) || 20)) * 1000;
   state.busy = true; state.selected = null; setControls();
   map.clearLit();
   const started = performance.now();
-  const ticker = setInterval(() => say(`Running… ${((performance.now() - started) / 1000).toFixed(1)} s. Stop ends it.`), 100);
+  let stage = '';
+  const ticker = setInterval(() => say(`Running${stage}… ${((performance.now() - started) / 1000).toFixed(1)} s. Stop ends it.`), 100);
   say('Asking Relate to explain the statement…');
   let record;
   try {
-    record = await runStatement(engine, text, { limitMs, explainOnly, onStage: (stage, partial) => { state.current = partial; draw(); } });
+    record = await runStatement(engine, text, { limitMs, explainOnly, repeat, label, onStage: (name, partial) => {
+      stage = name === 'repeating' ? `, run ${partial.repeats.length + 1} of ${repeat}` : name === 'lighting' ? ', asking for the paths to light' : '';
+      state.current = partial; draw();
+    } });
     // A statement that changed the store: read the graph again, and say that the store is no longer the data set.
     const changed = Object.values(record.profile?.stats ?? {}).some((v) => v);
     if (changed) { $('changed').hidden = false; readGraph(); }
@@ -146,22 +202,67 @@ async function run({ explainOnly = false } = {}) {
     else if (record.lens) await state.graph;
   } finally {
     clearInterval(ticker);
-    state.busy = false;
+    if (!held) state.busy = false;
   }
   state.current = record;
   state.runs.push(record);
   draw();
   light(record);
-  say(record.status === 'ok' ? `Run ${record.id} finished: ${number(record.rowsTotal)} ${record.rowsTotal === 1 ? 'row' : 'rows'}.`
+  say(record.status === 'ok' ? `Run ${record.id} finished: ${number(record.rowsTotal)} ${record.rowsTotal === 1 ? 'row' : 'rows'}${record.repeats?.length > 1 ? `, run ${record.repeats.length} times` : ''}.`
     : record.status === 'explained' ? `Run ${record.id}: explained, not run.`
     : record.status === 'error' ? `Run ${record.id}: Relate refused the statement.`
     : record.status === 'stopped' ? `Run ${record.id} was stopped, and the store was filled again.`
     : `Run ${record.id} did not finish.`);
-  setControls();
+  return record;
+}
+
+/**
+ * Applies a notice's remedy with a before and an after: the statement on screen is run five times, the remedy
+ * is run, the statement is run five times again, and the two runs are put side by side. What is said about the
+ * outcome is built from those numbers.
+ */
+async function applyRemedy(remedy) {
+  if (!state.ready || state.busy || !state.current) return;
+  $('statement').value = state.current.statement;
+  state.busy = true; setControls();
+  try {
+    const before = await run({ repeat: REPEATS, label: 'before the remedy', held: true });
+    if (before?.status !== 'ok') { say('The remedy was not applied: the statement did not run to its end before it.'); return; }
+    say(`Applying: ${remedy}`);
+    const known = new Set(await indexesOf(engine) ?? []);
+    const applied = await engine.apply(remedy);
+    if (applied.status !== 'ok' || applied.envelope.error) { say(`Relate did not apply the remedy: ${applied.envelope?.error ?? applied.message ?? applied.status}`); return; }
+    for (const name of (await indexesOf(engine)) ?? []) if (!known.has(name)) state.added.set(name, remedy);
+    const after = await run({ repeat: REPEATS, label: 'after the remedy', held: true });
+    if (!after) return;
+    state.pinA = before.id; state.pinB = after.id;
+    state.outcome = { a: before.id, b: after.id, remedy, ...remedyOutcome(before, after) };
+    await refreshIndexes();
+    drawRuns();
+    say(`The remedy was applied. Runs ${before.id} and ${after.id} are side by side under Runs.`);
+    $('compare').scrollIntoView({ block: 'nearest', behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
+  } finally {
+    state.busy = false; setControls();
+  }
+}
+
+/** Removes an index that a remedy added here, and forgets the remedy so that a refill does not bring it back. */
+async function removeIndex(name) {
+  if (!state.ready || state.busy) return;
+  state.busy = true; setControls();
+  try {
+    const dropped = await engine.run(`DROP INDEX ${name}`, { keepRows: 0 });
+    if (dropped.status === 'ok' && !dropped.envelope.error) { engine.unapply(state.added.get(name)); state.added.delete(name); say(`The index ${name} was removed.`); }
+    else say(`Relate did not remove the index: ${dropped.envelope?.error ?? dropped.status}`);
+    await refreshIndexes();
+  } finally {
+    state.busy = false; setControls();
+  }
 }
 
 $('run').addEventListener('click', () => run());
 $('explain').addEventListener('click', () => run({ explainOnly: true }));
+$('repeat').addEventListener('click', () => run({ repeat: REPEATS }));
 $('stop').addEventListener('click', () => engine.stop());
 $('refill').addEventListener('click', () => { if (!state.busy) { map.clearLit(); engine.refill(); } });
 $('statement').addEventListener('keydown', (event) => { if (event.key === 'Enter' && (event.ctrlKey || event.metaKey)) { event.preventDefault(); run(); } });

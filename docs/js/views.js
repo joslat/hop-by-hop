@@ -2,6 +2,7 @@
 // record and draws only what Relate reported; field names are Relate's, unchanged.
 import { cell, ms, number } from './format.js';
 import { planModel } from './planmodel.js';
+import { differences, firstLine, heaviest, median, show } from './runs.js';
 
 /** Makes an element. `props`: class, text, and any attribute; on<event> adds a listener. */
 export function el(tag, props = {}, ...children) {
@@ -41,11 +42,20 @@ export function renderTimings(box, record) {
       el('dt', { text: 'plan_cache' }), el('dd', { text: String(e.plan_cache) })),
     el('p', { class: 'muted small', text: 'This run, in this browser. Another run will differ; a first run after the store is filled is often slower.' }),
   );
+  if (record.repeats?.length > 1) {
+    // Every repeated run as a dot on one scale that starts at zero, so that distances are honest.
+    const top = Math.max(...record.repeats) * 1.08, mid = median(record.repeats);
+    box.append(
+      el('div', { class: 'dots', id: 'repeats', role: 'img', 'aria-label': `execute_ms of ${record.repeats.length} runs` },
+        record.repeats.map((v) => el('i', { style: `left: ${(100 * v / top).toFixed(2)}%`, title: ms(v) })),
+        el('b', { style: `left: ${(100 * mid / top).toFixed(2)}%`, title: `median ${ms(mid)}` })),
+      el('p', { class: 'small', id: 'repeats-text', text: `execute_ms of ${record.repeats.length} runs of this statement: ${record.repeats.map((v) => ms(v).replace(' ms', '')).join(', ')} ms. Median ${ms(mid)} (the bar). The scale starts at zero.` }));
+  }
 }
 
 // ---- Plan ---------------------------------------------------------------------------------------------------
 
-function operatorCard(op, selected, onSelect) {
+function operatorCard(op, selected, onSelect, idPrefix) {
   const head = el('header', {},
     el('span', { class: 'op-id', text: `#${op.id}` }),
     el('h3', { text: op.operator }),
@@ -66,7 +76,7 @@ function operatorCard(op, selected, onSelect) {
   if (op.fusedMetrics) how.push(['fused_metrics', op.fusedMetrics]);
   if (op.bodyOf !== null) how.push(['body_of', op.bodyOf]);
   if (op.identifiers.length) how.push(['identifiers', op.identifiers.join(', ')]);
-  return el('article', { class: `op${op.mostTime ? ' is-most' : ''}${op.fusedInto !== null ? ' is-fused' : ''}${selected ? ' is-selected' : ''}`, id: `op-${op.id}`, style: `--depth: ${op.depth}`, tabindex: '0', 'aria-label': `Operator ${op.id}, ${op.operator}`, onclick: () => onSelect?.(op.id) },
+  return el('article', { class: `op${op.mostTime ? ' is-most' : ''}${op.fusedInto !== null ? ' is-fused' : ''}${selected ? ' is-selected' : ''}`, id: `${idPrefix}-${op.id}`, style: `--depth: ${op.depth}`, tabindex: '0', 'aria-label': `Operator ${op.id}, ${op.operator}`, onclick: () => onSelect?.(op.id) },
     head,
     el('code', { class: 'details', text: op.details }),
     numbers,
@@ -78,14 +88,14 @@ function operatorCard(op, selected, onSelect) {
 }
 
 /** One card per operator, in Relate's order, indented by depth. `record.profile` if it ran, else `record.explain`. */
-export function renderPlan(box, record, { selected = null, onSelect } = {}) {
+export function renderPlan(box, record, { selected = null, onSelect, idPrefix = 'op' } = {}) {
   box.replaceChildren();
   const envelope = record?.profile ?? record?.explain;
   if (!envelope?.plan) { box.append(el('p', { class: 'muted', text: record?.status === 'error' ? 'Relate refused the statement, so there is no plan.' : 'No plan yet.' })); return null; }
   const model = planModel(envelope.plan);
   box.append(
     el('p', { class: 'muted small', text: model.profiled ? 'The plan with what happened in this run, as Relate reports it.' : record?.status === 'stopped' ? 'The plan as Relate explained it before the run. The run was stopped, so there are no actual numbers.' : 'The plan as Relate explains it. The statement was not run.' }),
-    el('div', { class: 'ops' }, model.operators.map((op) => operatorCard(op, op.id === selected, onSelect))),
+    el('div', { class: 'ops' }, model.operators.map((op) => operatorCard(op, op.id === selected, onSelect, idPrefix))),
     el('details', { class: 'raw' }, el('summary', { text: 'The plan as JSON' }), el('pre', { text: JSON.stringify(envelope.plan, null, 1) })));
   return model;
 }
@@ -112,6 +122,53 @@ export function renderNotices(box, record, { onSelect, onApply } = {}) {
           onApply && el('button', { type: 'button', class: 'apply', text: 'Apply', onclick: () => onApply(n.remedy) }))
         : el('div', { class: 'remedy advice' }, el('p', { class: 'small', text: 'Remedy: advice in words.' }), el('p', { text: n.remedy }))));
   })));
+}
+
+// ---- Runs, and two runs side by side ------------------------------------------------------------------------
+
+/** Every run of this visit as a card. A card shows its run again; A and B put two runs side by side. */
+export function renderRuns(box, runs, { current = null, a = null, b = null, onShow, onPin } = {}) {
+  box.replaceChildren();
+  if (!runs.length) { box.append(el('p', { class: 'muted', text: 'Every run is kept here, so that two of them can be put side by side.' })); return; }
+  const pin = (slot, run, on) => el('button', { type: 'button', class: `pin${on ? ' is-on' : ''}`, 'aria-pressed': String(on), 'aria-label': `Use run ${run.id} as ${slot.toUpperCase()} in the comparison`, 'data-pin': slot, text: slot.toUpperCase(), onclick: () => onPin?.(slot, run.id) });
+  box.append(el('ol', { class: 'runs' }, runs.map((r) => {
+    const heavy = heaviest(r);
+    const time = r.repeats?.length > 1 ? `${ms(median(r.repeats))}, median of ${r.repeats.length}` : r.profile ? ms(r.profile.execute_ms)
+      : r.status === 'stopped' ? `stopped after ${(r.stopped.afterMs / 1000).toFixed(1)} s` : r.status === 'explained' ? 'explained only' : r.status === 'error' ? 'refused' : r.status;
+    return el('li', { class: `run${r.id === current ? ' is-current' : ''}`, 'data-run': r.id },
+      el('button', { type: 'button', class: 'run-show', title: r.statement, onclick: () => onShow?.(r.id) },
+        el('span', { class: 'run-id', text: `Run ${r.id}` }),
+        el('span', { class: 'run-line', text: firstLine(r.statement) }),
+        el('span', { class: 'run-facts', text: [time, r.status === 'ok' ? `${number(r.rowsTotal)} ${r.rowsTotal === 1 ? 'row' : 'rows'}` : null, heavy?.kernel ? `kernel ${heavy.kernel}` : null, r.label].filter(Boolean).join(' · ') })),
+      el('span', { class: 'pins' }, pin('a', r, r.id === a), pin('b', r, r.id === b)));
+  })));
+}
+
+/** Two runs side by side: their facts label by label with what differs marked, their times on one scale, their plans. */
+export function renderCompare(box, a, b, outcome = null) {
+  box.replaceChildren();
+  if (!a || !b) { box.hidden = true; return; }
+  box.hidden = false;
+  const scale = Math.max(a.profile?.elapsed_ms ?? 0, b.profile?.elapsed_ms ?? 0);
+  const bar = (r) => el('div', { class: 'cmpbar' }, el('span', { style: `width: ${scale > 0 && r.profile ? Math.max(0.5, 100 * r.profile.elapsed_ms / scale).toFixed(1) : 0}%` }), el('small', { text: r.profile ? ms(r.profile.elapsed_ms) : '—' }));
+  const planA = el('div', { class: 'cmp-plan' }), planB = el('div', { class: 'cmp-plan' });
+  box.append(...[
+    el('h3', { text: `Run ${a.id} (A) and run ${b.id} (B), side by side` }),
+    outcome && el('p', { class: 'outcome', id: 'outcome', text: outcome.text }),
+    el('div', { class: 'tablewrap' }, el('table', { id: 'compare-table' },
+      el('thead', {}, el('tr', {}, el('th', { scope: 'col', text: '' }), el('th', { scope: 'col', text: `A · run ${a.id}${a.label ? ` · ${a.label}` : ''}` }), el('th', { scope: 'col', text: `B · run ${b.id}${b.label ? ` · ${b.label}` : ''}` }))),
+      el('tbody', {},
+        el('tr', {}, el('th', { scope: 'row', text: 'statement' }), el('td', {}, el('code', { text: a.statement })), el('td', {}, el('code', { text: b.statement }))),
+        el('tr', {}, el('th', { scope: 'row', text: 'elapsed_ms, on one scale' }), el('td', {}, bar(a)), el('td', {}, bar(b))),
+        differences(a, b).map((row) => el('tr', { class: row.differs ? 'differs' : '', 'data-label': row.label },
+          el('th', { scope: 'row' }, row.label, row.differs && el('span', { class: 'tag', text: 'differs' })),
+          el('td', { text: show(row.label, row.a) }), el('td', { text: show(row.label, row.b) })))))),
+    el('div', { class: 'cmp-plans' },
+      el('div', {}, el('h4', { text: `Plan of A · run ${a.id}` }), planA),
+      el('div', {}, el('h4', { text: `Plan of B · run ${b.id}` }), planB)),
+  ].filter(Boolean));
+  renderPlan(planA, a, { idPrefix: 'a-op' });
+  renderPlan(planB, b, { idPrefix: 'b-op' });
 }
 
 // ---- Hops ---------------------------------------------------------------------------------------------------

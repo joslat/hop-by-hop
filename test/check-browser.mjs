@@ -157,6 +157,47 @@ try {
   check('paths in a result are shown as paths', six.rowsTotal === 12 && six.profile.columnTypes[0] === 'PATH' && /^path: 2 relationships/.test(await text('#result tbody td')), `${six.rowsTotal} rows, ${six.rendered?.kind} rendering`);
   check('paths in a result are lit as they are, with no second statement', six.lens.source === 'result' && six.lens.paths === 12 && !six.lens.statement && JSON.stringify(six.hops.rows) === '[[1,12,12,12,0],[2,12,1,1,12]]', JSON.stringify(six.hops.rows));
 
+  // ---- Runs, two of them side by side, and a remedy ----------------------------------------------------
+  const runCount = () => page.evaluate(() => window.hopByHop.state.runs.length);
+  check('every run of the visit has a card', await count('#runs .run') === await runCount(), `${await runCount()} runs`);
+  const three = await runBy(() => page.click('#examples button[data-example="3"]'));
+  const four = await runBy(() => page.click('#examples button[data-example="4"]'));
+  await page.click(`#runs .run[data-run="${three.id}"] .pin[data-pin="a"]`);
+  await page.click(`#runs .run[data-run="${four.id}"] .pin[data-pin="b"]`);
+  const row = (label) => page.$eval(`#compare-table tr[data-label="${label}"]`, (tr) => ({ differs: tr.classList.contains('differs'), a: tr.children[1].textContent, b: tr.children[2].textContent })).catch(() => null);
+  const rowsReturned = await row('rows returned'), executeRow = await row('execute_ms');
+  check('two runs side by side: the same answer, a different time, and both plans', !(await page.$eval('#compare', (e) => e.hidden)) && rowsReturned && !rowsReturned.differs && executeRow?.differs && await count('#a-op-1') === 1 && await count('#b-op-1') === 1,
+    `count(*) ${three.profile.execute_ms.toFixed(1)} ms, count(p) ${four.profile.execute_ms.toFixed(1)} ms, both ${three.profile.rows[0].paths} paths`);
+  await page.click(`#runs .run[data-run="${five.id}"] .pin[data-pin="b"]`);
+  const rung = await row('kernel.rung'), visits = await row('frontier.edge_visits'), hopsRow = await row('hops');
+  check('the plan says how each ran: what differs between counting paths and counting airports is marked', rung?.differs && rung.a === 'walker' && rung.b === 'frontier-nfa' && visits?.b === '32,940' && visits.a === '—' && hopsRow?.a === '11,880', JSON.stringify({ rung, visits, hopsRow }));
+  const before3 = await runCount();
+  await page.click(`#runs .run[data-run="${first.id}"] .run-show`);
+  check('choosing a run shows it again without running anything', (await page.evaluate(() => window.hopByHop.state.current.id)) === first.id && await runCount() === before3 && (await hopTable()).length === 7 && /Nothing was run/.test(await text('#runstate')));
+  await played();
+  const repeated = await runBy(() => page.click('#repeat'), 120000);
+  check('Run 5 times shows each execute time and their median', repeated.repeats?.length === 5 && await count('#repeats i') === 5 && /Median/.test(await text('#repeats-text')), repeated.repeats?.map((v) => v.toFixed(1)).join(', '));
+  await played();
+
+  const beforeApply = await runCount();
+  await page.click('#notices .apply');
+  await page.waitForFunction((n) => { const s = window.hopByHop.state; return s.outcome !== null && s.runs.length >= n + 2 && !s.busy; }, { timeout: 180000 }, beforeApply);
+  const remedy = await page.evaluate(() => {
+    const s = window.hopByHop.state, brief = (r) => ({ id: r.id, label: r.label, repeats: r.repeats, notices: r.profile.notifications.map((n) => n.title), operators: [r.profile.plan.root.operator, ...r.profile.plan.root.children.map((c) => c.operator)] });
+    return { before: brief(s.runs.at(-2)), after: brief(s.runs.at(-1)), outcome: s.outcome, pinA: s.pinA, pinB: s.pinB, indexes: s.indexes };
+  });
+  check('Apply runs the statement five times before the remedy and five times after', remedy.before.repeats?.length === 5 && remedy.after.repeats?.length === 5 && remedy.before.label === 'before the remedy' && remedy.after.label === 'after the remedy',
+    `before ${remedy.before.repeats?.map((v) => v.toFixed(0)).join(', ')} ms; after ${remedy.after.repeats?.map((v) => v.toFixed(0)).join(', ')} ms`);
+  check('after the remedy the notice is gone and the plan seeks the index', remedy.before.notices.includes('Missing index') && !remedy.after.notices.includes('Missing index') && remedy.after.operators.includes('NodeIndexSeek') && !remedy.before.operators.includes('NodeIndexSeek'), `${remedy.before.operators.join(' > ')} became ${remedy.after.operators.join(' > ')}`);
+  check('the two runs are side by side with a sentence built from their numbers', remedy.pinA === remedy.before.id && remedy.pinB === remedy.after.id && remedy.outcome.planChanged === true && /median of 5 runs before and 5 after/.test(await text('#outcome')) && (await text('#outcome')) === remedy.outcome.text, remedy.outcome.text);
+  check('the index is listed as added here, with a way to remove it', remedy.indexes.includes('relate_Airport__iata') && /Added here: relate_Airport__iata/.test(await text('#indexes')) && await count('#indexes button[data-index="relate_Airport__iata"]') === 1, await text('#indexes'));
+  await page.screenshot({ path: path.join(shots, 'wide-after-remedy.png'), fullPage: true });
+  await page.click('#indexes button[data-index="relate_Airport__iata"]');
+  await page.waitForFunction(() => !window.hopByHop.state.busy && !/relate_Airport__iata/.test(document.getElementById('indexes').textContent), { timeout: 30000 });
+  const restored = await runBy(() => page.click('#examples button[data-example="1"]'));
+  check('Remove takes the index out again, and Relate\'s notice returns', restored.profile.notifications.some((n) => n.title === 'Missing index') && !restored.indexes.includes('relate_Airport__iata'), restored.indexes.join(', '));
+  await played();
+
   // ---- What is not lit, and why --------------------------------------------------------------------------
   await type('MATCH (a:Airport) RETURN a.country AS country, count(*) AS airports ORDER BY airports DESC LIMIT 3');
   const flat = await runBy(() => page.click('#run'));

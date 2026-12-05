@@ -139,6 +139,9 @@ export class Engine extends EventTarget {
     return result;
   }
 
+  /** Forgets an applied statement, so that it is not run again after a restart (its effect is undone by the caller). */
+  unapply(statement) { this.applied = this.applied.filter((s) => s !== statement); }
+
   /** Every node and relationship in the store, read back for the drawing. */
   snapshot() {
     const task = async () => { await this.ready; return this.#request('snapshot'); };
