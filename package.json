@@ -13,8 +13,8 @@
     "data:build": "node data/build-data.mjs",
     "store:build": "node data/build-store.mjs",
     "serve": "node tools/serve.mjs",
-    "check:engine": "node test/check-engine.mjs",
-    "test": "node --test"
+    "check:browser": "node test/check-browser.mjs",
+    "test": "node --test \"test/**/*.test.mjs\""
   },
   "devDependencies": {
     "puppeteer-core": "^26.0.0"

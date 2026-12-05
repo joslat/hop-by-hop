@@ -12,6 +12,7 @@ import { isWasmTrap } from '../vendor/relate-wasm/trap.js';
 const BATCH = 5000;                        // rows per load statement run
 const KEEP_ROWS = 500;                     // rows of a result sent to the page unless the caller asks for more
 const MAX_PARSE_LENGTH = 32 * 1024 * 1024; // an envelope longer than this is not parsed
+const MAX_RENDER_LENGTH = 512 * 1024;      // an envelope longer than this is not passed to Relate's renderer
 
 let db = null;
 
@@ -61,7 +62,7 @@ const handlers = {
   },
 
   /** Runs one statement as given and returns Relate's envelope, with the rows beyond `keepRows` left out. */
-  run({ statement, params, keepRows = KEEP_ROWS }) {
+  run({ statement, params, keepRows = KEEP_ROWS, render = false }) {
     const started = performance.now();
     const text = execute(statement, params);
     const wallMs = performance.now() - started;
@@ -69,7 +70,12 @@ const handlers = {
     const envelope = JSON.parse(text);
     const rowsTotal = Array.isArray(envelope.rows) ? envelope.rows.length : 0;
     if (rowsTotal > keepRows) envelope.rows = envelope.rows.slice(0, keepRows);
-    return { envelope, rowsTotal, jsonLength: text.length, wallMs };
+    // Relate's own rendering of the same envelope (a table, or Gram text for graph values), for small results.
+    let rendered = null;
+    if (render && !envelope.error && text.length <= MAX_RENDER_LENGTH) {
+      try { const view = JSON.parse(renderResult([text])); rendered = { kind: view.kind, text: view.text }; } catch { rendered = null; }
+    }
+    return { envelope, rowsTotal, jsonLength: text.length, wallMs, rendered };
   },
 
   /** Runs a script of statements; Relate stops after the first error. Also returns Relate's own rendering. */

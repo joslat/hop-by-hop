@@ -1,0 +1,1252 @@
+{
+ "opening": {
+  "columns": [
+   "flights",
+   "airports"
+  ],
+  "columnTypes": [
+   "INTEGER",
+   "INTEGER"
+  ],
+  "rows": [
+   {
+    "flights": 1,
+    "airports": 137
+   },
+   {
+    "flights": 2,
+    "airports": 1418
+   },
+   {
+    "flights": 3,
+    "airports": 1237
+   },
+   {
+    "flights": 4,
+    "airports": 300
+   },
+   {
+    "flights": 5,
+    "airports": 56
+   },
+   {
+    "flights": 6,
+    "airports": 16
+   },
+   {
+    "flights": 7,
+    "airports": 2
+   }
+  ],
+  "notifications": [
+   {
+    "code": "Neo.ClientNotification.Statement.UnboundedVariableLengthPattern",
+    "gql_status": "03N91",
+    "severity": "INFORMATION",
+    "category": "PERFORMANCE",
+    "title": "Unbounded variable-length pattern",
+    "description": "the variable-length pattern p = (:Airport)-[:ROUTE*1..]->(x:Airport) has no upper bound",
+    "remedy": "Bound the expansion (`[:R*1..5]`) where arbitrary length is not required, or add a selective endpoint/label predicate and a `LIMIT`.",
+    "operator_id": 1
+   },
+   {
+    "code": "Relate.Notification.Statement.MissingIndex",
+    "gql_status": "03C91",
+    "severity": "INFORMATION",
+    "category": "PERFORMANCE",
+    "title": "Missing index",
+    "description": "the equality predicate on iata filters :Airport without a range index on (:Airport {iata})",
+    "remedy": "CREATE INDEX relate_Airport__iata FOR (n:Airport) ON (n.iata)",
+    "operator_id": 1
+   }
+  ],
+  "plan": {
+   "schema": "relate.plan/v1",
+   "profiled": true,
+   "statement": "MATCH p = ANY SHORTEST (:Airport {iata: 'ZRH'})-[:ROUTE]->+(x:Airport) RETURN length(p) AS flights, count(*) AS airports ORDER BY flights",
+   "root": {
+    "operator": "EagerAggregation",
+    "details": "2 item(s), keys: flights, aggregation, ordered",
+    "identifiers": [],
+    "estimated_rows": null,
+    "estimate_provenance": null,
+    "actual": {
+     "rows": 7,
+     "time_ms": 2.0041,
+     "total_time_ms": 66.4777,
+     "db_hits": 0,
+     "seek_ms": 0,
+     "walk_ms": 0,
+     "loops": 3166,
+     "memory_bytes": 441,
+     "expression_built_bytes": 0,
+     "hops": 0,
+     "neighbor_walks": 0,
+     "node_reads": 0,
+     "batched": false,
+     "zone_skips": 0,
+     "frontier": {
+      "edge_visits": 0,
+      "levels": 0,
+      "endpoints": 0,
+      "cells": 0,
+      "memo_hits": 0,
+      "memo_misses": 0,
+      "representative_proofs": 0,
+      "search_proven": 0,
+      "search_disproven": 0,
+      "declined_exhausted": 0,
+      "budget_fraction": 0
+     },
+     "frontier_decline": null,
+     "start": null,
+     "kernel": null
+    },
+    "fused_into": null,
+    "fused_metrics": null,
+    "body_of": null,
+    "children": [
+     {
+      "operator": "Expand",
+      "details": "p = (:Airport)-[:ROUTE*1..]->(x:Airport), strategy: FrontierNfa",
+      "identifiers": [],
+      "estimated_rows": 2,
+      "estimate_provenance": "statistic",
+      "actual": {
+       "rows": 3166,
+       "time_ms": 64.4736,
+       "total_time_ms": 64.4736,
+       "db_hits": 1,
+       "seek_ms": 4.8353,
+       "walk_ms": 0,
+       "loops": null,
+       "memory_bytes": 0,
+       "expression_built_bytes": 48,
+       "hops": 0,
+       "neighbor_walks": 0,
+       "node_reads": 1,
+       "batched": false,
+       "zone_skips": 0,
+       "frontier": {
+        "edge_visits": 0,
+        "levels": 0,
+        "endpoints": 0,
+        "cells": 0,
+        "memo_hits": 0,
+        "memo_misses": 0,
+        "representative_proofs": 0,
+        "search_proven": 0,
+        "search_disproven": 0,
+        "declined_exhausted": 0,
+        "budget_fraction": 0
+       },
+       "frontier_decline": "path-count",
+       "start": null,
+       "kernel": {
+        "rung": "walker",
+        "hops": null
+       }
+      },
+      "fused_into": null,
+      "fused_metrics": null,
+      "body_of": null,
+      "children": [],
+      "warnings": [
+       {
+        "code": "Neo.ClientNotification.Statement.UnboundedVariableLengthPattern",
+        "gql_status": "03N91",
+        "severity": "INFORMATION",
+        "category": "PERFORMANCE",
+        "title": "Unbounded variable-length pattern",
+        "description": "the variable-length pattern p = (:Airport)-[:ROUTE*1..]->(x:Airport) has no upper bound",
+        "remedy": "Bound the expansion (`[:R*1..5]`) where arbitrary length is not required, or add a selective endpoint/label predicate and a `LIMIT`."
+       },
+       {
+        "code": "Relate.Notification.Statement.MissingIndex",
+        "gql_status": "03C91",
+        "severity": "INFORMATION",
+        "category": "PERFORMANCE",
+        "title": "Missing index",
+        "description": "the equality predicate on iata filters :Airport without a range index on (:Airport {iata})",
+        "remedy": "CREATE INDEX relate_Airport__iata FOR (n:Airport) ON (n.iata)"
+       }
+      ]
+     }
+    ],
+    "warnings": []
+   }
+  },
+  "error": null
+ },
+ "openingExplained": {
+  "columns": [],
+  "columnTypes": [],
+  "rows": [],
+  "notifications": [
+   {
+    "code": "Neo.ClientNotification.Statement.UnboundedVariableLengthPattern",
+    "gql_status": "03N91",
+    "severity": "INFORMATION",
+    "category": "PERFORMANCE",
+    "title": "Unbounded variable-length pattern",
+    "description": "the variable-length pattern p = (:Airport)-[:ROUTE*1..]->(x:Airport) has no upper bound",
+    "remedy": "Bound the expansion (`[:R*1..5]`) where arbitrary length is not required, or add a selective endpoint/label predicate and a `LIMIT`.",
+    "operator_id": 1
+   },
+   {
+    "code": "Relate.Notification.Statement.MissingIndex",
+    "gql_status": "03C91",
+    "severity": "INFORMATION",
+    "category": "PERFORMANCE",
+    "title": "Missing index",
+    "description": "the equality predicate on iata filters :Airport without a range index on (:Airport {iata})",
+    "remedy": "CREATE INDEX relate_Airport__iata FOR (n:Airport) ON (n.iata)",
+    "operator_id": 1
+   }
+  ],
+  "plan": {
+   "schema": "relate.plan/v1",
+   "profiled": false,
+   "statement": "MATCH p = ANY SHORTEST (:Airport {iata: 'ZRH'})-[:ROUTE]->+(x:Airport) RETURN length(p) AS flights, count(*) AS airports ORDER BY flights",
+   "root": {
+    "operator": "EagerAggregation",
+    "details": "2 item(s), keys: flights, aggregation, ordered",
+    "identifiers": [],
+    "estimated_rows": null,
+    "estimate_provenance": null,
+    "actual": null,
+    "fused_into": null,
+    "fused_metrics": null,
+    "body_of": null,
+    "children": [
+     {
+      "operator": "Expand",
+      "details": "p = (:Airport)-[:ROUTE*1..]->(x:Airport), strategy: FrontierNfa",
+      "identifiers": [],
+      "estimated_rows": 2,
+      "estimate_provenance": "statistic",
+      "actual": null,
+      "fused_into": null,
+      "fused_metrics": null,
+      "body_of": null,
+      "children": [],
+      "warnings": [
+       {
+        "code": "Neo.ClientNotification.Statement.UnboundedVariableLengthPattern",
+        "gql_status": "03N91",
+        "severity": "INFORMATION",
+        "category": "PERFORMANCE",
+        "title": "Unbounded variable-length pattern",
+        "description": "the variable-length pattern p = (:Airport)-[:ROUTE*1..]->(x:Airport) has no upper bound",
+        "remedy": "Bound the expansion (`[:R*1..5]`) where arbitrary length is not required, or add a selective endpoint/label predicate and a `LIMIT`."
+       },
+       {
+        "code": "Relate.Notification.Statement.MissingIndex",
+        "gql_status": "03C91",
+        "severity": "INFORMATION",
+        "category": "PERFORMANCE",
+        "title": "Missing index",
+        "description": "the equality predicate on iata filters :Airport without a range index on (:Airport {iata})",
+        "remedy": "CREATE INDEX relate_Airport__iata FOR (n:Airport) ON (n.iata)"
+       }
+      ]
+     }
+    ],
+    "warnings": []
+   }
+  },
+  "error": null
+ },
+ "frontier": {
+  "columns": [
+   "airports"
+  ],
+  "columnTypes": [
+   "INTEGER"
+  ],
+  "rows": [
+   {
+    "airports": 2792
+   }
+  ],
+  "notifications": [
+   {
+    "code": "Relate.Notification.Statement.MissingIndex",
+    "gql_status": "03C91",
+    "severity": "INFORMATION",
+    "category": "PERFORMANCE",
+    "title": "Missing index",
+    "description": "the equality predicate on iata filters :Airport without a range index on (:Airport {iata})",
+    "remedy": "CREATE INDEX relate_Airport__iata FOR (n:Airport) ON (n.iata)",
+    "operator_id": 1
+   }
+  ],
+  "plan": {
+   "schema": "relate.plan/v1",
+   "profiled": true,
+   "statement": "MATCH (:Airport {iata: 'ZRH'})-[:ROUTE]->{1,3}(x:Airport) RETURN count(DISTINCT x) AS airports",
+   "root": {
+    "operator": "EagerAggregation",
+    "details": "1 item(s), aggregation",
+    "identifiers": [],
+    "estimated_rows": null,
+    "estimate_provenance": null,
+    "actual": {
+     "rows": 1,
+     "time_ms": 0.1195,
+     "total_time_ms": 24.4093,
+     "db_hits": 0,
+     "seek_ms": 0,
+     "walk_ms": 0,
+     "loops": 2792,
+     "memory_bytes": 32,
+     "expression_built_bytes": 0,
+     "hops": 0,
+     "neighbor_walks": 0,
+     "node_reads": 0,
+     "batched": false,
+     "zone_skips": 0,
+     "frontier": {
+      "edge_visits": 0,
+      "levels": 0,
+      "endpoints": 0,
+      "cells": 0,
+      "memo_hits": 0,
+      "memo_misses": 0,
+      "representative_proofs": 0,
+      "search_proven": 0,
+      "search_disproven": 0,
+      "declined_exhausted": 0,
+      "budget_fraction": 0
+     },
+     "frontier_decline": null,
+     "start": null,
+     "kernel": null
+    },
+    "fused_into": null,
+    "fused_metrics": null,
+    "body_of": null,
+    "children": [
+     {
+      "operator": "Expand",
+      "details": "(:Airport)-[:ROUTE*1..3]->(x:Airport), strategy: FrontierNfa",
+      "identifiers": [],
+      "estimated_rows": 2,
+      "estimate_provenance": "statistic",
+      "actual": {
+       "rows": 2792,
+       "time_ms": 24.2898,
+       "total_time_ms": 24.2898,
+       "db_hits": 32941,
+       "seek_ms": 0.0599,
+       "walk_ms": 0,
+       "loops": null,
+       "memory_bytes": 0,
+       "expression_built_bytes": 24,
+       "hops": 0,
+       "neighbor_walks": 32940,
+       "node_reads": 1,
+       "batched": false,
+       "zone_skips": 0,
+       "frontier": {
+        "edge_visits": 32940,
+        "levels": 4,
+        "endpoints": 2792,
+        "cells": 2792,
+        "memo_hits": 0,
+        "memo_misses": 1,
+        "representative_proofs": 2791,
+        "search_proven": 1,
+        "search_disproven": 0,
+        "declined_exhausted": 0,
+        "budget_fraction": 0.000211
+       },
+       "frontier_decline": null,
+       "memo": {
+        "probes": 1768,
+        "hits": 0,
+        "inserts": 1768,
+        "refused": 0,
+        "bytes": 2064,
+        "disabled_count": 0
+       },
+       "start": {
+        "element": 0,
+        "backward": false,
+        "reason": "index-0"
+       },
+       "kernel": {
+        "rung": "frontier-nfa",
+        "hops": null
+       }
+      },
+      "fused_into": null,
+      "fused_metrics": null,
+      "body_of": null,
+      "children": [],
+      "warnings": [
+       {
+        "code": "Relate.Notification.Statement.MissingIndex",
+        "gql_status": "03C91",
+        "severity": "INFORMATION",
+        "category": "PERFORMANCE",
+        "title": "Missing index",
+        "description": "the equality predicate on iata filters :Airport without a range index on (:Airport {iata})",
+        "remedy": "CREATE INDEX relate_Airport__iata FOR (n:Airport) ON (n.iata)"
+       }
+      ]
+     }
+    ],
+    "warnings": []
+   }
+  },
+  "error": null
+ },
+ "walker": {
+  "columns": [
+   "paths"
+  ],
+  "columnTypes": [
+   "INTEGER"
+  ],
+  "rows": [
+   {
+    "paths": 11880
+   }
+  ],
+  "notifications": [
+   {
+    "code": "Relate.Notification.Statement.MissingIndex",
+    "gql_status": "03C91",
+    "severity": "INFORMATION",
+    "category": "PERFORMANCE",
+    "title": "Missing index",
+    "description": "the equality predicate on iata filters :Airport without a range index on (:Airport {iata})",
+    "remedy": "CREATE INDEX relate_Airport__iata FOR (n:Airport) ON (n.iata)",
+    "operator_id": 1
+   }
+  ],
+  "plan": {
+   "schema": "relate.plan/v1",
+   "profiled": true,
+   "statement": "MATCH (:Airport {iata: 'ZRH'})-[:ROUTE]->{1,2}(x:Airport) RETURN count(*) AS paths",
+   "root": {
+    "operator": "EagerAggregation",
+    "details": "1 item(s), aggregation",
+    "identifiers": [],
+    "estimated_rows": null,
+    "estimate_provenance": null,
+    "actual": {
+     "rows": 1,
+     "time_ms": 0.0304,
+     "total_time_ms": 34.7125,
+     "db_hits": 0,
+     "seek_ms": 0,
+     "walk_ms": 0,
+     "loops": 11880,
+     "memory_bytes": 29,
+     "expression_built_bytes": 0,
+     "hops": 0,
+     "neighbor_walks": 0,
+     "node_reads": 0,
+     "batched": false,
+     "zone_skips": 0,
+     "frontier": {
+      "edge_visits": 0,
+      "levels": 0,
+      "endpoints": 0,
+      "cells": 0,
+      "memo_hits": 0,
+      "memo_misses": 0,
+      "representative_proofs": 0,
+      "search_proven": 0,
+      "search_disproven": 0,
+      "declined_exhausted": 0,
+      "budget_fraction": 0
+     },
+     "frontier_decline": null,
+     "start": null,
+     "kernel": null
+    },
+    "fused_into": null,
+    "fused_metrics": null,
+    "body_of": null,
+    "children": [
+     {
+      "operator": "Expand",
+      "details": "(:Airport)-[:ROUTE*1..2]->(x:Airport), strategy: FrontierNfa",
+      "identifiers": [],
+      "estimated_rows": 2,
+      "estimate_provenance": "statistic",
+      "actual": {
+       "rows": 11880,
+       "time_ms": 34.6821,
+       "total_time_ms": 34.6821,
+       "db_hits": 23761,
+       "seek_ms": 0.0246,
+       "walk_ms": 26.2152,
+       "loops": null,
+       "memory_bytes": 0,
+       "expression_built_bytes": 48,
+       "hops": 11880,
+       "neighbor_walks": 11880,
+       "node_reads": 1,
+       "batched": false,
+       "zone_skips": 0,
+       "frontier": {
+        "edge_visits": 0,
+        "levels": 0,
+        "endpoints": 0,
+        "cells": 0,
+        "memo_hits": 0,
+        "memo_misses": 0,
+        "representative_proofs": 0,
+        "search_proven": 0,
+        "search_disproven": 0,
+        "declined_exhausted": 0,
+        "budget_fraction": 0
+       },
+       "frontier_decline": "path-count",
+       "start": null,
+       "kernel": {
+        "rung": "walker",
+        "hops": null
+       }
+      },
+      "fused_into": null,
+      "fused_metrics": null,
+      "body_of": null,
+      "children": [],
+      "warnings": [
+       {
+        "code": "Relate.Notification.Statement.MissingIndex",
+        "gql_status": "03C91",
+        "severity": "INFORMATION",
+        "category": "PERFORMANCE",
+        "title": "Missing index",
+        "description": "the equality predicate on iata filters :Airport without a range index on (:Airport {iata})",
+        "remedy": "CREATE INDEX relate_Airport__iata FOR (n:Airport) ON (n.iata)"
+       }
+      ]
+     }
+    ],
+    "warnings": []
+   }
+  },
+  "error": null
+ },
+ "twoNotices": {
+  "columns": [
+   "n"
+  ],
+  "columnTypes": [
+   "INTEGER"
+  ],
+  "rows": [
+   {
+    "n": 691
+   }
+  ],
+  "notifications": [
+   {
+    "code": "Relate.Notification.Statement.EstimationMiss",
+    "gql_status": "03C93",
+    "severity": "INFORMATION",
+    "category": "PERFORMANCE",
+    "title": "Estimation miss",
+    "description": "estimated rows 10x or more above the actual rows",
+    "remedy": "Rework the operator's input so the estimate can see the filter (add the selective predicate at the scan, or reorder the join); the estimate is a planner assumption, not a runtime fact.",
+    "operator_id": 1
+   },
+   {
+    "code": "Relate.Notification.Statement.MissingIndex",
+    "gql_status": "03C91",
+    "severity": "INFORMATION",
+    "category": "PERFORMANCE",
+    "title": "Missing index",
+    "description": "the equality predicate on city filters :Airport without a range index on (:Airport {city})",
+    "remedy": "CREATE INDEX relate_Airport__city FOR (n:Airport) ON (n.city)",
+    "operator_id": 1
+   },
+   {
+    "code": "Relate.Notification.Statement.MissingIndex",
+    "gql_status": "03C91",
+    "severity": "INFORMATION",
+    "category": "PERFORMANCE",
+    "title": "Missing index",
+    "description": "the equality predicate on iata filters :Airport without a range index on (:Airport {iata})",
+    "remedy": "CREATE INDEX relate_Airport__iata FOR (n:Airport) ON (n.iata)",
+    "operator_id": 3
+   }
+  ],
+  "plan": {
+   "schema": "relate.plan/v1",
+   "profiled": true,
+   "statement": "MATCH (:Airport {iata: 'ZRH'})-[:ROUTE]->{1,2}(x:Airport) WITH DISTINCT x MATCH (y:Airport {city: x.city}) WHERE y <> x RETURN count(*) AS n",
+   "root": {
+    "operator": "EagerAggregation",
+    "details": "1 item(s), aggregation",
+    "identifiers": [],
+    "estimated_rows": null,
+    "estimate_provenance": null,
+    "actual": {
+     "rows": 1,
+     "time_ms": 0.0354,
+     "total_time_ms": 73.3881,
+     "db_hits": 0,
+     "seek_ms": 0,
+     "walk_ms": 0,
+     "loops": 691,
+     "memory_bytes": 25,
+     "expression_built_bytes": 0,
+     "hops": 0,
+     "neighbor_walks": 0,
+     "node_reads": 0,
+     "batched": false,
+     "zone_skips": 0,
+     "frontier": {
+      "edge_visits": 0,
+      "levels": 0,
+      "endpoints": 0,
+      "cells": 0,
+      "memo_hits": 0,
+      "memo_misses": 0,
+      "representative_proofs": 0,
+      "search_proven": 0,
+      "search_disproven": 0,
+      "declined_exhausted": 0,
+      "budget_fraction": 0
+     },
+     "frontier_decline": null,
+     "start": null,
+     "kernel": null
+    },
+    "fused_into": null,
+    "fused_metrics": null,
+    "body_of": null,
+    "children": [
+     {
+      "operator": "NodeByLabelScan",
+      "details": "(y:Airport), WHERE filter, strategy: MorselPipeline",
+      "identifiers": [],
+      "estimated_rows": 7698,
+      "estimate_provenance": "measured",
+      "actual": {
+       "rows": 691,
+       "time_ms": 38.8279,
+       "total_time_ms": 73.3527,
+       "db_hits": 2246,
+       "seek_ms": 21.8994,
+       "walk_ms": 0,
+       "loops": 1555,
+       "memory_bytes": 0,
+       "expression_built_bytes": 91224,
+       "hops": 0,
+       "neighbor_walks": 0,
+       "node_reads": 2246,
+       "batched": false,
+       "zone_skips": 0,
+       "frontier": {
+        "edge_visits": 0,
+        "levels": 0,
+        "endpoints": 0,
+        "cells": 0,
+        "memo_hits": 0,
+        "memo_misses": 0,
+        "representative_proofs": 0,
+        "search_proven": 0,
+        "search_disproven": 0,
+        "declined_exhausted": 0,
+        "budget_fraction": 0
+       },
+       "frontier_decline": null,
+       "start": {
+        "element": 0,
+        "backward": false,
+        "reason": "index-0"
+       },
+       "kernel": {
+        "rung": "walker",
+        "hops": null
+       }
+      },
+      "fused_into": null,
+      "fused_metrics": null,
+      "body_of": null,
+      "children": [
+       {
+        "operator": "Projection",
+        "details": "1 item(s), distinct",
+        "identifiers": [],
+        "estimated_rows": null,
+        "estimate_provenance": null,
+        "actual": {
+         "rows": 1555,
+         "time_ms": 0.5724,
+         "total_time_ms": 34.5248,
+         "db_hits": 0,
+         "seek_ms": 0,
+         "walk_ms": 0,
+         "loops": 11880,
+         "memory_bytes": 62200,
+         "expression_built_bytes": 0,
+         "hops": 0,
+         "neighbor_walks": 0,
+         "node_reads": 0,
+         "batched": false,
+         "zone_skips": 0,
+         "frontier": {
+          "edge_visits": 0,
+          "levels": 0,
+          "endpoints": 0,
+          "cells": 0,
+          "memo_hits": 0,
+          "memo_misses": 0,
+          "representative_proofs": 0,
+          "search_proven": 0,
+          "search_disproven": 0,
+          "declined_exhausted": 0,
+          "budget_fraction": 0
+         },
+         "frontier_decline": null,
+         "start": null,
+         "kernel": null
+        },
+        "fused_into": null,
+        "fused_metrics": null,
+        "body_of": null,
+        "children": [
+         {
+          "operator": "Expand",
+          "details": "(:Airport)-[:ROUTE*1..2]->(x:Airport), strategy: FrontierNfa",
+          "identifiers": [],
+          "estimated_rows": 2,
+          "estimate_provenance": "statistic",
+          "actual": {
+           "rows": 11880,
+           "time_ms": 33.9524,
+           "total_time_ms": 33.9524,
+           "db_hits": 23761,
+           "seek_ms": 0.03,
+           "walk_ms": 24.2747,
+           "loops": null,
+           "memory_bytes": 0,
+           "expression_built_bytes": 48,
+           "hops": 11880,
+           "neighbor_walks": 11880,
+           "node_reads": 1,
+           "batched": false,
+           "zone_skips": 0,
+           "frontier": {
+            "edge_visits": 0,
+            "levels": 0,
+            "endpoints": 0,
+            "cells": 0,
+            "memo_hits": 0,
+            "memo_misses": 0,
+            "representative_proofs": 0,
+            "search_proven": 0,
+            "search_disproven": 0,
+            "declined_exhausted": 0,
+            "budget_fraction": 0
+           },
+           "frontier_decline": "cost",
+           "start": null,
+           "kernel": {
+            "rung": "walker",
+            "hops": null
+           }
+          },
+          "fused_into": null,
+          "fused_metrics": null,
+          "body_of": null,
+          "children": [],
+          "warnings": [
+           {
+            "code": "Relate.Notification.Statement.MissingIndex",
+            "gql_status": "03C91",
+            "severity": "INFORMATION",
+            "category": "PERFORMANCE",
+            "title": "Missing index",
+            "description": "the equality predicate on iata filters :Airport without a range index on (:Airport {iata})",
+            "remedy": "CREATE INDEX relate_Airport__iata FOR (n:Airport) ON (n.iata)"
+           }
+          ]
+         }
+        ],
+        "warnings": []
+       }
+      ],
+      "warnings": [
+       {
+        "code": "Relate.Notification.Statement.EstimationMiss",
+        "gql_status": "03C93",
+        "severity": "INFORMATION",
+        "category": "PERFORMANCE",
+        "title": "Estimation miss",
+        "description": "estimated rows 10x or more above the actual rows",
+        "remedy": "Rework the operator's input so the estimate can see the filter (add the selective predicate at the scan, or reorder the join); the estimate is a planner assumption, not a runtime fact."
+       },
+       {
+        "code": "Relate.Notification.Statement.MissingIndex",
+        "gql_status": "03C91",
+        "severity": "INFORMATION",
+        "category": "PERFORMANCE",
+        "title": "Missing index",
+        "description": "the equality predicate on city filters :Airport without a range index on (:Airport {city})",
+        "remedy": "CREATE INDEX relate_Airport__city FOR (n:Airport) ON (n.city)"
+       }
+      ]
+     }
+    ],
+    "warnings": []
+   }
+  },
+  "error": null
+ },
+ "union": {
+  "columns": [
+   "country"
+  ],
+  "columnTypes": [
+   "STRING"
+  ],
+  "rows": [
+   {
+    "country": "Qatar"
+   },
+   {
+    "country": "Tunisia"
+   },
+   {
+    "country": "Russia"
+   }
+  ],
+  "notifications": [
+   {
+    "code": "Relate.Notification.Statement.MissingIndex",
+    "gql_status": "03C91",
+    "severity": "INFORMATION",
+    "category": "PERFORMANCE",
+    "title": "Missing index",
+    "description": "the equality predicate on iata filters :Airport without a range index on (:Airport {iata})",
+    "remedy": "CREATE INDEX relate_Airport__iata FOR (n:Airport) ON (n.iata)",
+    "operator_id": 2
+   }
+  ],
+  "plan": {
+   "schema": "relate.plan/v1",
+   "profiled": true,
+   "statement": "MATCH (:Airport {iata: 'ZRH'})-[:ROUTE]->(b) RETURN b.country AS country LIMIT 2 UNION MATCH (:Airport {iata: 'GVA'})-[:ROUTE]->(b) RETURN b.country AS country LIMIT 2",
+   "root": {
+    "operator": "Union",
+    "details": "2 parts",
+    "identifiers": [],
+    "estimated_rows": null,
+    "estimate_provenance": null,
+    "actual": null,
+    "fused_into": null,
+    "fused_metrics": null,
+    "body_of": null,
+    "children": [
+     {
+      "operator": "ProduceResults",
+      "details": "1 item(s), limit",
+      "identifiers": [],
+      "estimated_rows": null,
+      "estimate_provenance": null,
+      "actual": {
+       "rows": 2,
+       "time_ms": 0.189,
+       "total_time_ms": 1.9162,
+       "db_hits": 0,
+       "seek_ms": 0,
+       "walk_ms": 0,
+       "loops": 2,
+       "memory_bytes": 90,
+       "expression_built_bytes": 0,
+       "hops": 0,
+       "neighbor_walks": 0,
+       "node_reads": 0,
+       "batched": false,
+       "zone_skips": 0,
+       "frontier": {
+        "edge_visits": 0,
+        "levels": 0,
+        "endpoints": 0,
+        "cells": 0,
+        "memo_hits": 0,
+        "memo_misses": 0,
+        "representative_proofs": 0,
+        "search_proven": 0,
+        "search_disproven": 0,
+        "declined_exhausted": 0,
+        "budget_fraction": 0
+       },
+       "frontier_decline": null,
+       "start": null,
+       "kernel": null
+      },
+      "fused_into": null,
+      "fused_metrics": null,
+      "body_of": null,
+      "children": [
+       {
+        "operator": "Expand",
+        "details": "(:Airport)-[:ROUTE]->(b), strategy: MorselPipeline",
+        "identifiers": [],
+        "estimated_rows": 2,
+        "estimate_provenance": "statistic",
+        "actual": {
+         "rows": 2,
+         "time_ms": 1.7272,
+         "total_time_ms": 1.7272,
+         "db_hits": 3,
+         "seek_ms": 0.0299,
+         "walk_ms": 0,
+         "loops": null,
+         "memory_bytes": 80,
+         "expression_built_bytes": 24,
+         "hops": 0,
+         "neighbor_walks": 2,
+         "node_reads": 1,
+         "batched": false,
+         "zone_skips": 0,
+         "frontier": {
+          "edge_visits": 0,
+          "levels": 0,
+          "endpoints": 0,
+          "cells": 0,
+          "memo_hits": 0,
+          "memo_misses": 0,
+          "representative_proofs": 0,
+          "search_proven": 0,
+          "search_disproven": 0,
+          "declined_exhausted": 0,
+          "budget_fraction": 0
+         },
+         "frontier_decline": null,
+         "start": {
+          "element": 0,
+          "backward": false,
+          "reason": "index-0"
+         },
+         "kernel": {
+          "rung": "chain",
+          "hops": 1
+         }
+        },
+        "fused_into": null,
+        "fused_metrics": null,
+        "body_of": null,
+        "children": [],
+        "warnings": [
+         {
+          "code": "Relate.Notification.Statement.MissingIndex",
+          "gql_status": "03C91",
+          "severity": "INFORMATION",
+          "category": "PERFORMANCE",
+          "title": "Missing index",
+          "description": "the equality predicate on iata filters :Airport without a range index on (:Airport {iata})",
+          "remedy": "CREATE INDEX relate_Airport__iata FOR (n:Airport) ON (n.iata)"
+         }
+        ]
+       }
+      ],
+      "warnings": []
+     },
+     {
+      "operator": "ProduceResults",
+      "details": "1 item(s), limit",
+      "identifiers": [],
+      "estimated_rows": null,
+      "estimate_provenance": null,
+      "actual": {
+       "rows": 2,
+       "time_ms": 0.0129,
+       "total_time_ms": 0.1126,
+       "db_hits": 0,
+       "seek_ms": 0,
+       "walk_ms": 0,
+       "loops": 2,
+       "memory_bytes": 89,
+       "expression_built_bytes": 0,
+       "hops": 0,
+       "neighbor_walks": 0,
+       "node_reads": 0,
+       "batched": false,
+       "zone_skips": 0,
+       "frontier": {
+        "edge_visits": 0,
+        "levels": 0,
+        "endpoints": 0,
+        "cells": 0,
+        "memo_hits": 0,
+        "memo_misses": 0,
+        "representative_proofs": 0,
+        "search_proven": 0,
+        "search_disproven": 0,
+        "declined_exhausted": 0,
+        "budget_fraction": 0
+       },
+       "frontier_decline": null,
+       "start": null,
+       "kernel": null
+      },
+      "fused_into": null,
+      "fused_metrics": null,
+      "body_of": null,
+      "children": [
+       {
+        "operator": "Expand",
+        "details": "(:Airport)-[:ROUTE]->(b), strategy: MorselPipeline",
+        "identifiers": [],
+        "estimated_rows": 2,
+        "estimate_provenance": "statistic",
+        "actual": {
+         "rows": 2,
+         "time_ms": 0.0997,
+         "total_time_ms": 0.0997,
+         "db_hits": 3,
+         "seek_ms": 0.0254,
+         "walk_ms": 0,
+         "loops": null,
+         "memory_bytes": 80,
+         "expression_built_bytes": 24,
+         "hops": 0,
+         "neighbor_walks": 2,
+         "node_reads": 1,
+         "batched": false,
+         "zone_skips": 0,
+         "frontier": {
+          "edge_visits": 0,
+          "levels": 0,
+          "endpoints": 0,
+          "cells": 0,
+          "memo_hits": 0,
+          "memo_misses": 0,
+          "representative_proofs": 0,
+          "search_proven": 0,
+          "search_disproven": 0,
+          "declined_exhausted": 0,
+          "budget_fraction": 0
+         },
+         "frontier_decline": null,
+         "start": {
+          "element": 0,
+          "backward": false,
+          "reason": "index-0"
+         },
+         "kernel": {
+          "rung": "chain",
+          "hops": 1
+         }
+        },
+        "fused_into": null,
+        "fused_metrics": null,
+        "body_of": null,
+        "children": [],
+        "warnings": []
+       }
+      ],
+      "warnings": []
+     }
+    ],
+    "warnings": []
+   }
+  },
+  "error": null
+ },
+ "createExplained": {
+  "columns": [],
+  "columnTypes": [],
+  "rows": [],
+  "notifications": [],
+  "plan": {
+   "schema": "relate.plan/v1",
+   "profiled": false,
+   "statement": "CREATE (:Scratch {n: 1})",
+   "root": {
+    "operator": "Create",
+    "details": "(:Scratch)",
+    "identifiers": [],
+    "estimated_rows": null,
+    "estimate_provenance": null,
+    "actual": null,
+    "fused_into": null,
+    "fused_metrics": null,
+    "body_of": null,
+    "children": [],
+    "warnings": []
+   }
+  },
+  "error": null
+ },
+ "indexExplained": {
+  "columns": [],
+  "columnTypes": [],
+  "rows": [],
+  "notifications": [],
+  "plan": {
+   "schema": "relate.plan/v1",
+   "profiled": false,
+   "statement": "CREATE INDEX relate_Airport__iata FOR (n:Airport) ON (n.iata)",
+   "root": {
+    "operator": "CreateIndex",
+    "details": "relate_Airport__iata FOR :Airport(iata)",
+    "identifiers": [],
+    "estimated_rows": null,
+    "estimate_provenance": null,
+    "actual": null,
+    "fused_into": null,
+    "fused_metrics": null,
+    "body_of": null,
+    "children": [],
+    "warnings": []
+   }
+  },
+  "error": null
+ },
+ "fused": {
+  "columns": [
+   "paths"
+  ],
+  "columnTypes": [
+   "INTEGER"
+  ],
+  "rows": [
+   {
+    "paths": 11880
+   }
+  ],
+  "notifications": [],
+  "plan": {
+   "schema": "relate.plan/v1",
+   "profiled": true,
+   "statement": "MATCH p = (:Airport {iata: 'ZRH'})-[:ROUTE]->{1,2}(x:Airport) RETURN count(p) AS paths",
+   "root": {
+    "operator": "EagerAggregation",
+    "details": "1 item(s), aggregation",
+    "identifiers": [],
+    "estimated_rows": null,
+    "estimate_provenance": null,
+    "actual": {
+     "rows": 1,
+     "time_ms": 0.0625,
+     "total_time_ms": 561.1457,
+     "db_hits": 0,
+     "seek_ms": 0,
+     "walk_ms": 0,
+     "loops": 11880,
+     "memory_bytes": 29,
+     "expression_built_bytes": 0,
+     "hops": 0,
+     "neighbor_walks": 0,
+     "node_reads": 0,
+     "batched": false,
+     "zone_skips": 0,
+     "frontier": {
+      "edge_visits": 0,
+      "levels": 0,
+      "endpoints": 0,
+      "cells": 0,
+      "memo_hits": 0,
+      "memo_misses": 0,
+      "representative_proofs": 0,
+      "search_proven": 0,
+      "search_disproven": 0,
+      "declined_exhausted": 0,
+      "budget_fraction": 0
+     },
+     "frontier_decline": null,
+     "start": null,
+     "kernel": null
+    },
+    "fused_into": null,
+    "fused_metrics": null,
+    "body_of": null,
+    "children": [
+     {
+      "operator": "NodeIndexSeek",
+      "details": "RANGE INDEX :Airport(iata) WHERE iata = 'ZRH', p = (:Airport)-[:ROUTE*1..2]->(x:Airport), strategy: FrontierNfa",
+      "identifiers": [],
+      "estimated_rows": 1,
+      "estimate_provenance": "measured",
+      "actual": {
+       "rows": 11880,
+       "time_ms": 561.0832,
+       "total_time_ms": 561.0832,
+       "db_hits": 23761,
+       "seek_ms": 0.0306,
+       "walk_ms": 26.3321,
+       "loops": null,
+       "memory_bytes": 0,
+       "expression_built_bytes": 48,
+       "hops": 11880,
+       "neighbor_walks": 11880,
+       "node_reads": 1,
+       "batched": false,
+       "zone_skips": 0,
+       "frontier": {
+        "edge_visits": 0,
+        "levels": 0,
+        "endpoints": 0,
+        "cells": 0,
+        "memo_hits": 0,
+        "memo_misses": 0,
+        "representative_proofs": 0,
+        "search_proven": 0,
+        "search_disproven": 0,
+        "declined_exhausted": 0,
+        "budget_fraction": 0
+       },
+       "frontier_decline": "path-count",
+       "start": null,
+       "kernel": {
+        "rung": "walker",
+        "hops": null
+       }
+      },
+      "fused_into": null,
+      "fused_metrics": null,
+      "body_of": null,
+      "children": [
+       {
+        "operator": "NodeIndexSeek",
+        "details": "RANGE INDEX :Airport(iata) WHERE iata = 'ZRH'",
+        "identifiers": [],
+        "estimated_rows": 1,
+        "estimate_provenance": "measured",
+        "actual": null,
+        "fused_into": 1,
+        "fused_metrics": {
+         "seek_ms": 0.0306,
+         "node_reads": 1
+        },
+        "body_of": null,
+        "children": [],
+        "warnings": []
+       },
+       {
+        "operator": "Expand",
+        "details": "(:Airport)-[:ROUTE*1..2]->(x:Airport)",
+        "identifiers": [],
+        "estimated_rows": 128,
+        "estimate_provenance": "measured",
+        "actual": null,
+        "fused_into": 1,
+        "fused_metrics": null,
+        "body_of": null,
+        "children": [],
+        "warnings": []
+       }
+      ],
+      "warnings": []
+     }
+    ],
+    "warnings": []
+   }
+  },
+  "error": null
+ }
+}

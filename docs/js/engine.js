@@ -96,7 +96,7 @@ export class Engine extends EventTarget {
    * Runs one statement. Never rejects for something the statement did: the result says what happened.
    * A statement's own error is in result.envelope.error, as Relate reports it.
    */
-  run(statement, { params = null, limitMs = DEFAULT_LIMIT_MS, keepRows } = {}) {
+  run(statement, { params = null, limitMs = DEFAULT_LIMIT_MS, keepRows, render = false } = {}) {
     const task = async () => {
       await this.ready;
       const started = performance.now();
@@ -111,7 +111,7 @@ export class Engine extends EventTarget {
         };
         const timer = limitMs > 0 ? setTimeout(() => stop('limit'), limitMs) : null;
         this.current = { stop };
-        this.#request('run', { statement, params, keepRows }).then(
+        this.#request('run', { statement, params, keepRows, render }).then(
           (r) => settle(r.tooLarge ? { status: 'too-large', jsonLength: r.jsonLength, wallMs: r.wallMs } : { status: 'ok', ...r }),
           (error) => {
             if (settled) return;                       // the worker was ended by stop(): already reported

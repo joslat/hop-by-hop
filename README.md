@@ -7,10 +7,10 @@ hop at a time, and Relate's own plan, timings and advice sit beside it. It runs 
 WebAssembly build, with nothing to install and no key.
 
 > **Status, 5 December 2026: being built.** In the repository today: the data, the store, the measurements the
-> design rests on, the design, and the base of the page: Relate running on a worker in the tab, with a
-> statement box that prints Relate's timings, rows, plan and notices as text. The map, the hop-by-hop lighting
-> and the panels are not built yet, and there is no public link. This README says only what can be run now; it
-> is rewritten when the page exists.
+> design rests on, the design, and the first part of the page: Relate running on a worker in the tab, nine
+> examples and a statement box, and panels for Relate's timings, plan, notices and rows. The map, the
+> hop-by-hop lighting and the comparison of two runs are not built yet, and there is no public link. This
+> README says only what can be run now; it is rewritten when the page is whole.
 
 ## Use case
 
@@ -67,10 +67,11 @@ To open the page as it stands, on your own machine:
 node tools/serve.mjs               # serves docs/ at http://127.0.0.1:8080/
 ```
 
-To check it in a headless Chrome (needs `npm install` once, and an installed Chrome or Edge):
+To check it (needs `npm install` once, and an installed Chrome or Edge for the second command):
 
 ```sh
-node test/check-engine.mjs
+npm test                           # unit tests of the modules that need no browser
+node test/check-browser.mjs        # opens the page in headless Chrome and checks what a visitor sees
 ```
 
 To rebuild the data file and the store from the source:
@@ -99,9 +100,9 @@ No key and no paid service is used. `.env.example` says so.
 ## What was run, and what was not
 
 Run on 5 December 2026 on one Windows 11 laptop, Node 22.22, Relate 1.5.0: the three build scripts, the query
-above on the store, the five scripts in `spike/` (their output is in `spike/results/`), and
-`test/check-engine.mjs` in headless Chrome 158 (13 of 13 checks). Not run yet: Firefox, Safari, a phone, Linux,
-macOS, and the page served from GitHub Pages.
+above on the store, the five scripts in `spike/` (their output is in `spike/results/`), the unit tests, and
+`test/check-browser.mjs` in headless Chrome 158. Not run yet: Firefox, Safari, a phone, Linux, macOS, and the
+page served from GitHub Pages.
 
 ## Data, licences and credits
 

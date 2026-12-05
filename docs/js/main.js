@@ -1,90 +1,120 @@
-// The page so far: it starts Relate on a worker, fills the store with the flights data, and runs a statement
-// with PROFILE, printing Relate's timings, the first rows and the plan as text. The map and the panels of the
-// design are not built yet; this is the base they will stand on.
+// Wires the page: starts Relate on a worker, fills the store, runs a statement (EXPLAIN, then PROFILE) and
+// hands the run record to the panels. The map and the hop-by-hop lighting are not built yet.
 import { Engine } from './engine.js';
+import { number } from './format.js';
+import { runStatement } from './pipeline.js';
+import { el, renderNotices, renderPlan, renderResult, renderTimings } from './views.js';
 
 const $ = (id) => document.getElementById(id);
-const fmt = new Intl.NumberFormat('en-GB');
-const ms = (x) => (x == null ? 'not reported' : x < 10 ? `${x.toFixed(2)} ms` : `${Math.round(x)} ms`);
 
 const engine = new Engine();
-const state = { ready: false, dataset: null, last: null };
+const state = {
+  ready: false,       // the store is filled and no statement is running
+  busy: false,        // a statement is running
+  dataset: null,      // the entry of data/datasets.json in use
+  examples: [],
+  current: null,      // the run record on screen
+  runs: [],           // every run record of this visit, oldest first
+  selected: null,     // the operator number marked in the plan
+};
 window.hopByHop = { engine, state };   // for the browser check and the console
+
+// ---- Engine state -------------------------------------------------------------------------------------------
+
+function setControls() {
+  $('run').disabled = !state.ready || state.busy;
+  $('explain').disabled = !state.ready || state.busy;
+  $('stop').disabled = !state.busy;
+  for (const button of document.querySelectorAll('#examples button')) button.disabled = !state.ready || state.busy;
+}
 
 engine.addEventListener('state', ({ detail }) => {
   const status = $('status'), fill = $('fill');
   state.ready = detail.state === 'ready';
-  $('run').disabled = !state.ready;
   if (detail.state === 'booting') status.textContent = 'Starting Relate in this tab…';
-  else if (detail.state === 'filling') { status.textContent = `Filling the store… ${detail.step ?? ''}`; fill.hidden = false; fill.max = detail.total; fill.value = detail.done; }
+  else if (detail.state === 'filling') { status.textContent = `Filling the store${detail.step ? `: ${detail.step}` : ''}…`; fill.hidden = false; fill.max = detail.total; fill.value = detail.done; }
   else if (detail.state === 'ready') {
     fill.hidden = true;
     const relate = detail.components.find((c) => c.name === 'Relate');
-    status.textContent = `Relate ${relate ? relate.versions.join(', ') : ''} is running in this tab. ${fmt.format(detail.counts.nodes)} airports and ${fmt.format(detail.counts.relationships)} routes, filled in ${(detail.fillMs / 1000).toFixed(1)} s.`
-      + (detail.reapplied ? ` ${detail.reapplied} applied statement(s) were run again.` : '');
+    const d = state.dataset;
+    status.textContent = `Relate ${relate ? relate.versions.join(', ') : ''} is running in this tab: ${number(detail.counts.nodes)} ${d?.nodeWord ?? 'nodes'} and ${number(detail.counts.relationships)} ${d?.relationshipWord ?? 'relationships'}, filled in ${(detail.fillMs / 1000).toFixed(1)} s.`
+      + (detail.reapplied ? ` ${number(detail.reapplied)} applied ${detail.reapplied === 1 ? 'statement was' : 'statements were'} run again.` : '');
   } else if (detail.state === 'broken') { fill.hidden = true; status.textContent = `Relate could not be started: ${detail.message}`; }
+  setControls();
 });
 
-/** A plan as indented text: operator, details, estimated and actual rows, own time. */
-function outline(node, depth = 0, lines = [], counter = { n: 0 }) {
-  const id = counter.n++;
-  const a = node.actual;
-  lines.push(`${'  '.repeat(depth)}#${id} ${node.operator}  [${node.details}]  estimated ${node.estimated_rows ?? 'none'}${a ? `, actual ${fmt.format(a.rows)} rows, ${ms(a.time_ms)}` : ', not run'}${a?.kernel?.rung ? `, kernel ${a.kernel.rung}` : ''}${a?.frontier_decline ? `, frontier_decline ${a.frontier_decline}` : ''}${node.fused_into != null ? `, fused into #${node.fused_into}` : ''}`);
-  for (const child of node.children || []) outline(child, depth + 1, lines, counter);
-  return lines;
+// ---- Panels -------------------------------------------------------------------------------------------------
+
+function selectOperator(id) {
+  state.selected = id;
+  draw();
+  document.getElementById(`op-${id}`)?.scrollIntoView({ block: 'nearest', behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
 }
 
-async function loadDataset(name) {
-  const list = await (await fetch('data/datasets.json')).json();
-  const entry = list.datasets.find((d) => d.name === name);
-  const [data, load] = await Promise.all([fetch(entry.data).then((r) => r.json()), fetch(entry.load).then((r) => r.json())]);
-  state.dataset = entry;
-  $('credit').textContent = entry.credit;
-  return { steps: load.steps, tables: data };
+function draw() {
+  const record = state.current;
+  renderTimings($('timings'), record);
+  renderPlan($('plan'), record, { selected: state.selected, onSelect: (id) => { state.selected = id; draw(); } });
+  renderNotices($('notices'), record, { onSelect: selectOperator });
+  renderResult($('result'), record);
 }
 
-async function run() {
-  const statement = $('statement').value.trim().replace(/^(PROFILE|EXPLAIN)\s+/i, '');
-  if (!statement) return;
-  const limitMs = Math.max(1, Number($('limit').value) || 20) * 1000;
-  const out = $('out');
-  $('run').disabled = true; $('stop').disabled = false;
-  out.textContent = 'Running…';
-  const result = await engine.run('PROFILE ' + statement, { limitMs });
-  $('stop').disabled = true; $('run').disabled = !state.ready;
-  state.last = result;
-  if (result.status === 'stopped') {
-    out.textContent = result.reason === 'limit'
-      ? `Stopped after ${(result.afterMs / 1000).toFixed(1)} s: the statement passed the limit of ${result.limitMs / 1000} s. The store is being filled again.`
-      : result.reason === 'trap' ? `Relate stopped with an error it cannot recover from (${result.message}). The store is being filled again.`
-      : `Stopped by you after ${(result.afterMs / 1000).toFixed(1)} s. The store is being filled again.`;
-    return;
+function say(text) { $('runstate').textContent = text; }
+
+// ---- Running ------------------------------------------------------------------------------------------------
+
+async function run({ explainOnly = false } = {}) {
+  const text = $('statement').value;
+  if (!text.trim() || !state.ready || state.busy) return;
+  const limitMs = Math.min(120, Math.max(1, Number($('limit').value) || 20)) * 1000;
+  state.busy = true; state.selected = null; setControls();
+  const started = performance.now();
+  const ticker = setInterval(() => say(`Running… ${((performance.now() - started) / 1000).toFixed(1)} s. Stop ends it.`), 100);
+  say('Asking Relate to explain the statement…');
+  let record;
+  try {
+    record = await runStatement(engine, text, { limitMs, explainOnly, onStage: (stage, partial) => { if (stage === 'explained') { state.current = partial; draw(); } } });
+  } finally {
+    clearInterval(ticker);
+    state.busy = false;
   }
-  if (result.status === 'too-large') { out.textContent = `The result is ${fmt.format(result.jsonLength)} characters of JSON, too large to show.`; return; }
-  if (result.status === 'failed') { out.textContent = `The statement could not be run: ${result.message}`; return; }
-  const e = result.envelope;
-  if (e.error) { out.textContent = String(e.error); return; }
-  const lines = [
-    `This run, in this browser: parse ${ms(e.parse_ms)}, plan ${ms(e.plan_ms)}, execute ${ms(e.execute_ms)}, in all ${ms(e.elapsed_ms)}. plan_cache: ${e.plan_cache}.`,
-    `${fmt.format(result.rowsTotal)} row(s)${result.rowsTotal > e.rows.length ? `, the first ${fmt.format(e.rows.length)} kept` : ''}.`,
-    '',
-    ...e.rows.slice(0, 20).map((row) => JSON.stringify(row)),
-    ...(e.rows.length > 20 ? [`… ${fmt.format(e.rows.length - 20)} more`] : []),
-    '',
-    'Plan, as Relate reports it:',
-    ...(e.plan ? outline(e.plan.root) : ['(no plan)']),
-    '',
-    ...(e.notifications?.length ? ['Notices:', ...e.notifications.map((n) => `  ${n.title} (operator #${n.operator_id}): ${n.description}\n    remedy: ${n.remedy}`)] : ['No notices.']),
-  ];
-  out.textContent = lines.join('\n');
+  state.current = record;
+  state.runs.push(record);
+  draw();
+  say(record.status === 'ok' ? `Run ${record.id} finished: ${number(record.rowsTotal)} ${record.rowsTotal === 1 ? 'row' : 'rows'}.`
+    : record.status === 'explained' ? `Run ${record.id}: explained, not run.`
+    : record.status === 'error' ? `Run ${record.id}: Relate refused the statement.`
+    : record.status === 'stopped' ? `Run ${record.id} was stopped. The store is being filled again.`
+    : `Run ${record.id} did not finish.`);
+  setControls();
 }
 
-$('run').addEventListener('click', run);
+$('run').addEventListener('click', () => run());
+$('explain').addEventListener('click', () => run({ explainOnly: true }));
 $('stop').addEventListener('click', () => engine.stop());
 $('statement').addEventListener('keydown', (event) => { if (event.key === 'Enter' && (event.ctrlKey || event.metaKey)) { event.preventDefault(); run(); } });
 
-try {
-  await engine.start(await loadDataset('flights'));
-} catch (error) {
-  $('status').textContent = `The data could not be loaded: ${error.message}`;
+// ---- Data set and examples ----------------------------------------------------------------------------------
+
+function drawExamples() {
+  $('examples').replaceChildren(...state.examples.map((x) => el('li', {},
+    el('button', { type: 'button', 'data-example': x.n, disabled: true, onclick: () => { $('statement').value = x.statement; $('example-note').textContent = x.shows; run(); } },
+      el('span', { class: 'n', text: x.n }), el('span', { text: x.title })))));
 }
+
+async function open(name) {
+  const json = (path) => fetch(path).then((r) => { if (!r.ok) throw new Error(`${path}: HTTP ${r.status}`); return r.json(); });
+  const list = await json('data/datasets.json');
+  const entry = list.datasets.find((d) => d.name === name);
+  if (!entry) throw new Error(`There is no data set named ${name}.`);
+  state.dataset = entry;
+  $('credit').replaceChildren(entry.credit, ' ', el('a', { href: entry.creditUrl, rel: 'noopener', text: 'Source' }));
+  const [data, load, examples] = await Promise.all([json(entry.data), json(entry.load), json(entry.examples)]);
+  state.examples = examples.examples;
+  drawExamples();
+  if (!$('statement').value.trim()) { $('statement').value = state.examples[0].statement; $('example-note').textContent = state.examples[0].shows; }
+  await engine.start({ steps: load.steps, tables: data });
+}
+
+draw();
+try { await open('flights'); } catch (error) { $('status').textContent = `The data could not be loaded: ${error.message}`; }

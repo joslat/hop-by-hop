@@ -10,34 +10,57 @@
 </head>
 <body>
   <header class="top">
-    <h1>Hop by Hop</h1>
-    <p class="pitch">See what your path query actually did.</p>
+    <div class="brand">
+      <h1>Hop by Hop</h1>
+      <p class="pitch">See what your path query actually did.</p>
+    </div>
+    <div class="engine">
+      <p id="status" role="status" aria-live="polite">Starting…</p>
+      <progress id="fill" hidden></progress>
+    </div>
   </header>
 
-  <main>
-    <p class="notice">This page is being built. So far it runs a statement on Relate in this tab and prints
-      Relate's timings, rows, plan and notices as text. The map and the panels come next.</p>
+  <main class="app">
+    <section class="col ask" aria-labelledby="ask-title">
+      <h2 id="ask-title">Ask</h2>
+      <ol id="examples" class="examples" aria-label="Examples"></ol>
+      <label for="statement">Statement</label>
+      <textarea id="statement" rows="7" spellcheck="false" autocapitalize="off" autocomplete="off"></textarea>
+      <p id="example-note" class="muted small"></p>
+      <div class="controls">
+        <button id="run" type="button" class="primary" disabled title="Ctrl+Enter">Run</button>
+        <button id="explain" type="button" disabled>Explain only</button>
+        <button id="stop" type="button" disabled>Stop</button>
+      </div>
+      <label class="limit" for="limit">Stop a run after <input id="limit" type="number" min="1" max="120" value="20"> seconds</label>
+      <p id="runstate" class="small" role="status" aria-live="polite"></p>
+    </section>
 
-    <p id="status" role="status" aria-live="polite">Starting…</p>
-    <progress id="fill" hidden></progress>
+    <section class="col graph" aria-labelledby="graph-title">
+      <h2 id="graph-title">Graph</h2>
+      <div class="placeholder">
+        <p><strong>The map is being built.</strong> Here the airports and routes will be drawn from the store,
+          and a query's paths will light one hop at a time.</p>
+        <p class="muted small">Until then the page shows what Relate reports about a run: the timings, the plan,
+          the notices and the rows.</p>
+      </div>
+      <h2>Result</h2>
+      <div id="result" class="panel"></div>
+    </section>
 
-    <label for="statement">Statement</label>
-    <textarea id="statement" rows="5" spellcheck="false">MATCH p = ANY SHORTEST (:Airport {iata: 'ZRH'})-[:ROUTE]->+(x:Airport)
-RETURN length(p) AS flights, count(*) AS airports
-ORDER BY flights</textarea>
-
-    <div class="controls">
-      <button id="run" type="button" disabled>Run</button>
-      <button id="stop" type="button" disabled>Stop</button>
-      <label class="limit">Stop after <input id="limit" type="number" min="1" max="120" value="20"> seconds</label>
-    </div>
-
-    <pre id="out" aria-live="polite"></pre>
+    <section class="col report" aria-labelledby="report-title">
+      <h2 id="report-title">Timings</h2>
+      <div id="timings" class="panel"></div>
+      <h2>Plan</h2>
+      <div id="plan" class="panel"></div>
+      <h2>Notices</h2>
+      <div id="notices" class="panel"></div>
+    </section>
   </main>
 
   <footer>
     <p id="credit"></p>
-    <p>Runs on Relate's WebAssembly build. Not affiliated with or endorsed by Neo4j.</p>
+    <p>Runs on Relate's WebAssembly build, in this tab. Nothing is sent to a server. Not affiliated with or endorsed by Neo4j.</p>
   </footer>
 
   <script type="module" src="js/main.js"></script>
