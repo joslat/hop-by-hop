@@ -40,12 +40,25 @@
 
     <section class="col graph" aria-labelledby="graph-title">
       <h2 id="graph-title">Graph</h2>
-      <div class="placeholder">
-        <p><strong>The map is being built.</strong> Here the airports and routes will be drawn from the store,
-          and a query's paths will light one hop at a time.</p>
-        <p class="muted small">Until then the page shows what Relate reports about a run: the timings, the plan,
-          the notices and the rows.</p>
+      <div id="map" role="img" aria-label="The graph as the store holds it, with the paths of the last run lit hop by hop. The table under it says the same in numbers."></div>
+      <div class="mapbar">
+        <button id="play" type="button" disabled>Play</button>
+        <button id="prev" type="button" disabled aria-label="Previous hop">◀ Hop</button>
+        <button id="next" type="button" disabled aria-label="Next hop">Hop ▶</button>
+        <button id="replay" type="button" disabled>Replay</button>
+        <label class="inline" for="speed">Speed <select id="speed"><option value="0.5">half</option><option value="1" selected>normal</option><option value="2">double</option></select></label>
+        <span class="gap"></span>
+        <button id="fit" type="button" disabled>Fit to what is lit</button>
+        <button id="world" type="button">Whole map</button>
+        <button id="zoomin" type="button" aria-label="Zoom in">+</button>
+        <button id="zoomout" type="button" aria-label="Zoom out">−</button>
       </div>
+      <p id="hopstate" class="small" role="status" aria-live="polite"></p>
+      <p class="muted small">Drawn from the store: every node a dot, every relationship a faint line; the grid is every
+        30 degrees. A lit line's colour is its hop, from the strongest for hop 1; hops 5 and later share one colour.
+        Its brightness is the number of lit paths that cross it at that hop, on a logarithmic scale. A ring marks
+        where the lit paths start. A hop of more than 6,000 relationships fades in whole instead of travelling.
+        Drag to move; hold Ctrl and scroll to zoom.</p>
       <h2>Hops</h2>
       <div id="hops" class="panel"></div>
       <h2>Result</h2>

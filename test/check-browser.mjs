@@ -63,6 +63,10 @@ try {
   // ---- The engine starts and the store fills -----------------------------------------------------------
   const opened = Date.now();
   await page.goto(url, { waitUntil: 'load' });
+  // Before the store is ready, the batches Relate has confirmed are already on the map.
+  await page.waitForFunction(() => window.hopByHop?.map.fill?.routesTo > 0 && !window.hopByHop.state.ready, { timeout: 120000 });
+  const filling = await page.evaluate(() => ({ airports: window.hopByHop.map.fill.nodesTo, routes: window.hopByHop.map.fill.routesTo, ready: window.hopByHop.state.ready }));
+  check('while the store fills, the batches Relate has confirmed are drawn', filling.airports === 7698 && filling.routes > 0 && filling.routes < 36906 && !filling.ready, `${filling.airports} airports and ${filling.routes} of 36,906 routes drawn before the store was ready`);
   await ready();
   const info = await page.evaluate(() => window.hopByHop.engine.info);
   console.log(`      ${await browser.version()}; ready ${Date.now() - opened} ms after opening; boot ${info.bootMs.toFixed(0)} ms, fill ${info.fillMs.toFixed(0)} ms`);
@@ -96,7 +100,40 @@ try {
   // One of the 1,418 two-flight paths ends at Zurich itself (out and back), so at hop 2 one airport fewer is new.
   check('the hop table equals the statement\'s own answer, hop for hop', JSON.stringify(await hopTable()) === JSON.stringify(answer.map((n, i) => [i + 1, n, n, i === 1 ? n - 1 : n, n])), JSON.stringify(await hopTable()));
   check('the statement the lighting ran is shown', /^MATCH p = ANY SHORTEST/.test(await text('#lens-statement pre')) && /LIMIT 15001$/.test(await text('#lens-statement pre')) && /3,166 paths that p matched/.test(await text('#lit-summary')));
+
+  // ---- The map ------------------------------------------------------------------------------------------
+  /** Waits until the lighting has played to its end and returns the map's own account of it. */
+  const played = async () => { await page.waitForFunction(() => { const s = window.hopByHop.map.stats(); return !s.playing && s.shown === s.hops; }, { timeout: 60000 }); return page.evaluate(() => window.hopByHop.map.stats()); };
+  const drawn = await played();
+  check('the map draws every airport and route the store holds', drawn.nodes === 7698 && drawn.relationships === 36906, `${drawn.nodes} dots, ${drawn.relationships} arcs, base layer drawn in ${drawn.baseMs.toFixed(0)} ms`);
+  check('the seven hops of the opening example play to the end', drawn.hops === 7 && drawn.shown === 7 && /Lit: all 7 hops/.test(await text('#hopstate')), await text('#hopstate'));
+  check('while they play, the map keeps 30 frames a second', drawn.frames.count > 30 && drawn.frames.median <= 34, `${drawn.frames.count} frames, median ${drawn.frames.median?.toFixed(1)} ms, 95th percentile ${drawn.frames.p95?.toFixed(1)} ms, longest ${drawn.frames.max?.toFixed(1)} ms`);
+  check('each hop has its colour in the table', await count('#hop-table .swatch') === 7);
+  await page.click('#hop-table tbody tr[data-hop="3"]');
+  check('choosing a hop in the table shows the map up to that hop', (await page.evaluate(() => window.hopByHop.map.stats().shown)) === 3 && /hops 1 to 3 of 7/.test(await text('#hopstate')) && await count('#hop-table tr.is-current[data-hop="3"]') === 1, await text('#hopstate'));
+  await page.click('#next');
+  check('Hop ▶ lights the next hop', (await page.evaluate(() => window.hopByHop.map.stats().shown)) === 4);
+  // Pointing at Zurich: its name, and that the lit paths start there.
+  const zurich = await page.evaluate(async () => { const r = await window.hopByHop.engine.run("MATCH (a:Airport {iata: 'ZRH'}) RETURN id(a) AS id"); const box = document.getElementById('map').getBoundingClientRect(); const [x, y] = window.hopByHop.map.screenOf(r.envelope.rows[0].id); return [box.left + x, box.top + y]; });
+  await page.mouse.move(zurich[0] + 1, zurich[1] + 1);
+  check('pointing at an airport names it and says when a path reached it', /Zürich Airport/.test(await text('#map .tip')) && /A start of the lit paths/.test(await text('#map .tip')), (await text('#map .tip')).slice(0, 80));
+  await page.mouse.move(5, 5);
+  check('the tooltip goes when the pointer leaves the map', await page.$eval('#map .tip', (e) => e.hidden && getComputedStyle(e).display === 'none'));
+  check('the hop table fits its panel', await page.$eval('#hops .tablewrap', (e) => e.scrollWidth <= e.clientWidth + 1));
+  await page.click('#replay');
+  await played();
   await page.screenshot({ path: path.join(shots, 'wide-opening-example.png'), fullPage: true });
+  const swatch = () => page.$eval('#hop-table .swatch', (e) => getComputedStyle(e).backgroundColor);
+  const darkSwatch = await swatch();
+  await page.emulateMediaFeatures([{ name: 'prefers-color-scheme', value: 'light' }]);
+  await page.waitForFunction((was) => getComputedStyle(document.querySelector('#hop-table .swatch')).backgroundColor !== was, { timeout: 5000 }, darkSwatch).catch(() => {});
+  const lightSwatch = await swatch();
+  check('in the light scheme the hop colours change with the map', lightSwatch === 'rgb(14, 61, 126)' && darkSwatch === 'rgb(204, 227, 253)', `hop 1: ${darkSwatch} dark, ${lightSwatch} light`);
+  await page.screenshot({ path: path.join(shots, 'wide-opening-example-light.png'), fullPage: true });
+  await page.emulateMediaFeatures([{ name: 'prefers-color-scheme', value: 'dark' }]);
+  await page.click('#fit');
+  await page.screenshot({ path: path.join(shots, 'map-fit-to-lit.png'), clip: await page.$eval('#map', (e) => { const b = e.getBoundingClientRect(); return { x: b.left, y: b.top + window.scrollY, width: b.width, height: b.height }; }) });
+  await page.click('#world');
 
   // ---- The same statement on the committed store, by the command line -----------------------------------
   let binary = null;
@@ -113,6 +150,9 @@ try {
   const two0 = await runBy(() => page.click('#examples button[data-example="2"]'));
   check('a pattern without a name is named by the page, and all 11,880 paths are lit', two0.lens.inserted === true && two0.lens.pathVariable === 'hop_path' && two0.lens.paths === 11880 && JSON.stringify(two0.hops.rows.map((r) => r[1])) === '[137,11743]' && /RETURN kept 1 row/.test(await text('#lit-summary')),
     `hops ${JSON.stringify(two0.hops.rows)}; lens ${two0.lens.executeMs?.toFixed(0)} ms against ${two0.profile.execute_ms.toFixed(0)} ms for the statement`);
+  const big = await played();
+  check('a hop of 11,743 relationships fades in and the map keeps its frame rate', big.shown === 2 && big.frames.median <= 34, `${big.frames.count} frames, median ${big.frames.median?.toFixed(1)} ms, 95th percentile ${big.frames.p95?.toFixed(1)} ms, longest ${big.frames.max?.toFixed(1)} ms`);
+  await page.screenshot({ path: path.join(shots, 'map-two-flights.png'), clip: await page.$eval('#map', (e) => { const b = e.getBoundingClientRect(); return { x: b.left, y: b.top + window.scrollY, width: b.width, height: b.height }; }) });
   const six = await runBy(() => page.click('#examples button[data-example="6"]'));
   check('paths in a result are shown as paths', six.rowsTotal === 12 && six.profile.columnTypes[0] === 'PATH' && /^path: 2 relationships/.test(await text('#result tbody td')), `${six.rowsTotal} rows, ${six.rendered?.kind} rendering`);
   check('paths in a result are lit as they are, with no second statement', six.lens.source === 'result' && six.lens.paths === 12 && !six.lens.statement && JSON.stringify(six.hops.rows) === '[[1,12,12,12,0],[2,12,1,1,12]]', JSON.stringify(six.hops.rows));
@@ -162,6 +202,15 @@ try {
   check('an applied remedy is applied again after a restart', applied.envelope?.stats.indexes_added === 1 && indexes.envelope.rows.some((r) => r.name === 'relate_Airport__iata'), indexes.envelope.rows.map((r) => r.name).join(', '));
   const snap = await page.evaluate(async () => { const s = await window.hopByHop.engine.snapshot(); return { nodes: s.nodes.length, rels: s.rels.length, ms: s.ms, node: s.nodes[0] }; });
   check('the graph can be read back from the store', snap.nodes === 7698 && snap.rels === 36906 && typeof snap.node.properties.lat === 'number', `${snap.nodes} nodes, ${snap.rels} relationships in ${snap.ms.toFixed(0)} ms`);
+
+  // ---- Reduced motion ----------------------------------------------------------------------------------
+  await page.emulateMediaFeatures([{ name: 'prefers-reduced-motion', value: 'reduce' }]);
+  await runBy(() => page.click('#examples button[data-example="1"]'));
+  const still = await page.evaluate(() => window.hopByHop.map.stats());
+  check('with reduced motion nothing travels: the lit paths are shown whole, and the stepper still works', still.shown === 7 && !still.playing && still.frames.count === 0, `${still.shown} of ${still.hops} hops shown, ${still.frames.count} animation frames`);
+  await page.click('#prev');
+  check('◀ Hop steps back', (await page.evaluate(() => window.hopByHop.map.stats().shown)) === 6);
+  await page.emulateMediaFeatures([{ name: 'prefers-reduced-motion', value: 'no-preference' }]);
 
   // ---- A narrow screen ----------------------------------------------------------------------------------
   await page.setViewport({ width: 390, height: 844 });

@@ -7,10 +7,11 @@ hop at a time, and Relate's own plan, timings and advice sit beside it. It runs 
 WebAssembly build, with nothing to install and no key.
 
 > **Status, 5 December 2026: being built.** In the repository today: the data, the store, the measurements the
-> design rests on, the design, and the first part of the page: Relate running on a worker in the tab, nine
-> examples and a statement box, and panels for Relate's timings, plan, notices and rows. The map, the
-> hop-by-hop lighting and the comparison of two runs are not built yet, and there is no public link. This
-> README says only what can be run now; it is rewritten when the page is whole.
+> design rests on, the design, and the page's core: Relate running on a worker in the tab, nine examples and a
+> statement box, the map drawn from the store with a query's paths lighting hop by hop, and panels for Relate's
+> timings, plan, notices and rows. Not built yet: comparing two runs, applying a remedy in one click, a second
+> data set, and a link that carries a query. There is no public link yet. This README says only what can be run
+> now; it is rewritten when the page is whole.
 
 ## Use case
 

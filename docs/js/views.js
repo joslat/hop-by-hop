@@ -120,7 +120,7 @@ export function renderNotices(box, record, { onSelect, onApply } = {}) {
  * What is lit, hop by hop: a table that says in numbers what the map shows, and the statement the lighting ran.
  * `record.lens` says where the paths came from; `record.hops` is the hop model of those paths.
  */
-export function renderHops(box, record, { nodeWord = 'nodes', current = null, onHop } = {}) {
+export function renderHops(box, record, { nodeWord = 'nodes', current = null, onHop, colorOf } = {}) {
   box.replaceChildren();
   const lens = record?.lens;
   if (!lens) {
@@ -149,9 +149,11 @@ export function renderHops(box, record, { nodeWord = 'nodes', current = null, on
     if (model?.hops.length) {
       parts.push(el('div', { class: 'tablewrap' }, el('table', { id: 'hop-table' },
         el('caption', { class: 'small muted', text: 'One row per hop. This table says in numbers what the map shows.' }),
-        el('thead', {}, el('tr', {}, ['hop', 'relationships lit', `${nodeWord} reached`, 'reached for the first time', 'paths that end here'].map((h) => el('th', { scope: 'col', class: 'num', text: h })))),
+        el('thead', {}, el('tr', {}, ['hop', 'relationships lit', `${nodeWord} reached`, 'reached for the first time', 'paths ending here'].map((h) => el('th', { scope: 'col', class: 'num', text: h })))),
         el('tbody', {}, model.hops.map((h) => el('tr', { class: current === h.hop ? 'is-current' : '', 'data-hop': h.hop, onclick: () => onHop?.(h.hop) },
-          [h.hop, h.relationships, h.reached, h.newlyReached, h.pathsEnding].map((v, i) => el(i === 0 ? 'th' : 'td', { class: 'num', scope: i === 0 ? 'row' : null, text: number(v) }))))))));
+          [h.hop, h.relationships, h.reached, h.newlyReached, h.pathsEnding].map((v, i) => (i === 0
+            ? el('th', { class: 'num', scope: 'row' }, colorOf && el('i', { class: 'swatch', style: `background: ${colorOf(h.hop)}`, 'aria-hidden': 'true' }), number(v))
+            : el('td', { class: 'num', text: number(v) })))))))));
     } else if (model) parts.push(el('p', { class: 'small', text: `${number(model.zeroLength)} ${model.zeroLength === 1 ? 'path has' : 'paths have'} no relationship: only the start ${model.zeroLength === 1 ? 'node is' : 'nodes are'} lit.` }));
   }
   if (lens.statement) {

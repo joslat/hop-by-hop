@@ -67,7 +67,7 @@ export class Engine extends EventTarget {
     this.#emit('booting');
     const boot = await this.#request('boot');
     this.#emit('filling', { done: 0, total: 1 });
-    const fill = await this.#request('load', this.dataset, (p) => this.#emit('filling', { done: p.done, total: p.total, step: p.step }));
+    const fill = await this.#request('load', this.dataset, (p) => this.#emit('filling', { done: p.done, total: p.total, step: p.step, to: p.to }));
     for (const statement of this.applied) await this.#request('run', { statement, keepRows: 0 });
     this.booted = boot;
     this.filled = fill;

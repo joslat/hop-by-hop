@@ -1,0 +1,415 @@
+// The map: the graph as read back from the store, and a query's paths lighting one hop at a time.
+//
+// Three canvases lie on top of each other. Base: every relationship, faint, and every node, as a dot. Lit: the
+// hops that have completed. Motion: the hop in flight. A relationship is drawn lit only if the hop model holds
+// it, and nothing is drawn that is not a node or a relationship of the store, except a graticule every 30
+// degrees and the outline of the projection.
+import { project, projectedArc, X_MAX, Y_MAX } from './projection.js';
+
+// One hue, five steps for each colour scheme, chosen with the dataviz validator as an ordinal ramp against the
+// map's surface: hop 1 stands furthest from the surface, later hops recede. Hops 5 and later share the last step.
+const RAMP = {
+  light: ['#0e3d7e', '#1757ac', '#2370cd', '#338ced', '#6aabf1'],
+  dark: ['#cce3fd', '#9dc8f7', '#6aabf1', '#338ced', '#2370cd'],
+};
+const CHROME = {
+  light: { surface: '#ffffff', grid: '#e7e7e7', ink: '#191919', faint: '#666666' },
+  dark: { surface: '#14171c', grid: '#2a2f37', ink: '#efefef', faint: '#9c9c9c' },
+};
+export const HOP_STEPS = RAMP.light.length;
+const scheme = () => (matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light');
+/** The colour of a hop (1 is the first) in the current colour scheme. */
+export const hopColor = (hop) => RAMP[scheme()][Math.min(Math.max(hop, 1), HOP_STEPS) - 1];
+
+const FADE_ABOVE = 6000;      // a hop with more steps than this fades in whole instead of travelling
+const reducedMotion = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
+const ease = (t) => (t < 0.5 ? 2 * t * t : 1 - (-2 * t + 2) ** 2 / 2);
+
+export class GraphMap {
+  /**
+   * @param root      an element the map fills
+   * @param describe  (node, firstReachedHop | undefined) → lines of text for the tooltip
+   * @param onState   called with { hop, hops, playing, done, fading } whenever the lighting moves on
+   */
+  constructor(root, { describe, onState } = {}) {
+    this.root = root; this.describe = describe; this.onState = onState;
+    root.classList.add('map');
+    this.layers = ['base', 'lit', 'motion'].map((name) => { const c = document.createElement('canvas'); c.className = `layer ${name}`; root.append(c); return c; });
+    [this.base, this.lit, this.motion] = this.layers.map((c) => c.getContext('2d'));
+    this.tip = document.createElement('div'); this.tip.className = 'tip'; this.tip.hidden = true; this.tip.setAttribute('role', 'tooltip'); root.append(this.tip);
+    this.pos = new Map(); this.arcs = new Map(); this.nodes = new Map(); this.connected = new Set();
+    this.view = { scale: 1, tx: 0, ty: 0 }; this.moved = false;
+    this.model = null; this.elements = null; this.shown = 0; this.maxPaths = 1;
+    this.anim = { hop: 0, t: 0, playing: false, raf: 0, last: 0, speed: 1 };
+    this.pops = []; this.frames = []; this.baseMs = 0; this.fill = null;
+    new ResizeObserver(() => this.#resize()).observe(root);
+    matchMedia('(prefers-color-scheme: dark)').addEventListener('change', () => this.redraw());
+    this.#pointer();
+    this.#resize();
+  }
+
+  // ---- Size and view ----------------------------------------------------------------------------------------
+
+  #resize() {
+    const width = Math.max(200, this.root.clientWidth);
+    const height = Math.round(Math.min(640, Math.max(200, width / (X_MAX / Y_MAX))));
+    if (width === this.width && height === this.height) return;
+    this.width = width; this.height = height;
+    const dpr = Math.min(2, window.devicePixelRatio || 1);
+    this.root.style.height = `${height}px`;
+    for (const c of this.layers) { c.width = Math.round(width * dpr); c.height = Math.round(height * dpr); c.getContext('2d').setTransform(dpr, 0, 0, dpr, 0, 0); }
+    if (!this.moved) this.#fitWorld();
+    this.redraw();
+  }
+
+  #fitWorld() {
+    const scale = Math.min(this.width / (2 * X_MAX), this.height / (2 * Y_MAX)) * 0.97;
+    this.view = { scale, tx: this.width / 2, ty: this.height / 2 };
+  }
+
+  /** The whole world again. */
+  world() { this.moved = false; this.#fitWorld(); this.redraw(); }
+
+  /** Fits the view to what is lit; the whole world if nothing is. */
+  fitLit() {
+    const ids = this.model ? [...this.model.firstReached.keys()] : this.elements ? this.elements.nodes : [];
+    const points = ids.map((id) => this.pos.get(id)).filter(Boolean);
+    if (points.length < 2) { this.world(); return; }
+    let x0 = Infinity, x1 = -Infinity, y0 = Infinity, y1 = -Infinity;
+    for (const [x, y] of points) { x0 = Math.min(x0, x); x1 = Math.max(x1, x); y0 = Math.min(y0, y); y1 = Math.max(y1, y); }
+    const scale = Math.min(this.width / Math.max(x1 - x0, 0.02), this.height / Math.max(y1 - y0, 0.02)) * 0.86;
+    this.view = { scale, tx: this.width / 2 - ((x0 + x1) / 2) * scale, ty: this.height / 2 + ((y0 + y1) / 2) * scale };
+    this.moved = true; this.redraw();
+  }
+
+  zoom(factor, cx = this.width / 2, cy = this.height / 2) {
+    const v = this.view, scale = Math.max(20, Math.min(40000, v.scale * factor)), k = scale / v.scale;
+    this.view = { scale, tx: cx - (cx - v.tx) * k, ty: cy - (cy - v.ty) * k };
+    this.moved = true; this.redraw();
+  }
+
+  #sx(x) { return x * this.view.scale + this.view.tx; }
+  #sy(y) { return this.view.ty - y * this.view.scale; }
+
+  // ---- The graph --------------------------------------------------------------------------------------------
+
+  /**
+   * Draws the graph as the store holds it. `graph`: { nodes: Map id → { id, labels, properties }, rels: [{ id, start, end }] }.
+   * Returns how many nodes have no position (no lat and lon) and are therefore not drawn.
+   */
+  setGraph(graph) {
+    this.fill = null;
+    this.nodes = graph.nodes; this.pos = new Map(); this.arcs = new Map(); this.connected = new Set();
+    for (const node of graph.nodes.values()) {
+      const { lat, lon } = node.properties;
+      if (typeof lat === 'number' && typeof lon === 'number') this.pos.set(node.id, project(lon, lat));
+    }
+    for (const rel of graph.rels) {
+      const a = graph.nodes.get(rel.start)?.properties, b = graph.nodes.get(rel.end)?.properties;
+      if (!this.pos.has(rel.start) || !this.pos.has(rel.end)) continue;
+      this.arcs.set(rel.id, { pieces: projectedArc(a.lon, a.lat, b.lon, b.lat), start: rel.start, end: rel.end });
+      this.connected.add(rel.start); this.connected.add(rel.end);
+    }
+    this.grid = null;
+    this.redraw();
+    return graph.nodes.size - this.pos.size;
+  }
+
+  #trace(ctx, pieces) {
+    for (const p of pieces) { ctx.moveTo(this.#sx(p[0]), this.#sy(p[1])); for (let i = 2; i < p.length; i += 2) ctx.lineTo(this.#sx(p[i]), this.#sy(p[i + 1])); }
+  }
+
+  /** Traces the first fraction `f` of an arc, from its start, or from its end when `backwards`. Returns the head's place. */
+  #tracePart(ctx, pieces, f, backwards) {
+    let total = 0; for (const p of pieces) total += p.length / 2 - 1;
+    let left = f * total, hx = 0, hy = 0;
+    for (let k = 0; k < pieces.length && left > 0; k++) {
+      const p = pieces[backwards ? pieces.length - 1 - k : k], n = p.length / 2;
+      const at = (i) => { const j = backwards ? n - 1 - i : i; return [this.#sx(p[j * 2]), this.#sy(p[j * 2 + 1])]; };
+      let [x, y] = at(0); ctx.moveTo(x, y); hx = x; hy = y;
+      for (let i = 1; i < n && left > 0; i++) {
+        const [nx, ny] = at(i);
+        if (left >= 1) { ctx.lineTo(nx, ny); hx = nx; hy = ny; left -= 1; }
+        else { hx = x + (nx - x) * left; hy = y + (ny - y) * left; ctx.lineTo(hx, hy); left = 0; }
+        x = nx; y = ny;
+      }
+    }
+    return [hx, hy];
+  }
+
+  #clear(ctx) { ctx.clearRect(0, 0, this.width, this.height); }
+
+  #drawBase() {
+    const started = performance.now();
+    const ctx = this.base, c = CHROME[scheme()];
+    ctx.globalAlpha = 1; ctx.fillStyle = c.surface; ctx.fillRect(0, 0, this.width, this.height);
+    // The outline of the projection and a graticule every 30 degrees: the only marks that are not data.
+    ctx.strokeStyle = c.grid; ctx.lineWidth = 1; ctx.beginPath();
+    for (let lon = -180; lon <= 180; lon += 30) for (let lat = -90; lat <= 90; lat += 5) { const [x, y] = project(lon, lat); if (lat === -90) ctx.moveTo(this.#sx(x), this.#sy(y)); else ctx.lineTo(this.#sx(x), this.#sy(y)); }
+    for (let lat = -90; lat <= 90; lat += 30) { const [x0, y] = project(-180, lat), [x1] = project(180, lat); ctx.moveTo(this.#sx(x0), this.#sy(y)); ctx.lineTo(this.#sx(x1), this.#sy(y)); }
+    ctx.stroke();
+    // Every relationship, faint. Stroked in batches so that where many cross, the place is darker.
+    ctx.strokeStyle = c.faint; ctx.lineWidth = 0.5; ctx.globalAlpha = 0.07;
+    let n = 0; ctx.beginPath();
+    for (const arc of this.arcs.values()) { this.#trace(ctx, arc.pieces); if (++n % 1500 === 0) { ctx.stroke(); ctx.beginPath(); } }
+    ctx.stroke();
+    // Every node: one with a relationship as a dot, one without as a fainter, smaller dot.
+    ctx.fillStyle = c.faint;
+    for (const [id, [x, y]] of this.pos) {
+      const has = this.connected.has(id), r = has ? 1.1 : 0.7;
+      ctx.globalAlpha = has ? 0.75 : 0.3;
+      ctx.fillRect(this.#sx(x) - r, this.#sy(y) - r, r * 2, r * 2);
+    }
+    ctx.globalAlpha = 1;
+    this.baseMs = performance.now() - started;
+  }
+
+  // ---- What is lit ------------------------------------------------------------------------------------------
+
+  /** Brightness is data: the opacity of a lit relationship follows the number of lit paths that cross it at that hop, on a logarithmic scale. */
+  #alpha(paths) { return this.maxPaths <= 1 ? 0.8 : 0.28 + 0.72 * Math.log1p(paths) / Math.log1p(this.maxPaths); }
+
+  /** Strokes the steps of one hop, whole, in three brightness groups. */
+  #strokeHop(ctx, hop, multiply = 1) {
+    ctx.strokeStyle = hopColor(hop.hop); ctx.lineWidth = 1;
+    const groups = [[], [], []];
+    for (const step of hop.steps) { const a = this.#alpha(step.paths); groups[a < 0.5 ? 0 : a < 0.75 ? 1 : 2].push(step); }
+    [0.4, 0.65, 0.95].forEach((alpha, g) => {
+      if (!groups[g].length) return;
+      ctx.globalAlpha = alpha * multiply; ctx.beginPath();
+      for (const step of groups[g]) { const arc = this.arcs.get(step.rel); if (arc) this.#trace(ctx, arc.pieces); }
+      ctx.stroke();
+    });
+    ctx.globalAlpha = 1;
+  }
+
+  #dot(ctx, id, radius, color, alpha = 1) {
+    const p = this.pos.get(id); if (!p) return;
+    ctx.globalAlpha = alpha; ctx.fillStyle = color; ctx.beginPath(); ctx.arc(this.#sx(p[0]), this.#sy(p[1]), radius, 0, Math.PI * 2); ctx.fill(); ctx.globalAlpha = 1;
+  }
+
+  #drawLit() {
+    const ctx = this.lit, c = CHROME[scheme()];
+    this.#clear(ctx);
+    if (this.elements) {                               // nodes and relationships with no hop order: one colour
+      ctx.strokeStyle = hopColor(1); ctx.lineWidth = 1.2; ctx.globalAlpha = 0.9; ctx.beginPath();
+      for (const id of this.elements.rels) { const arc = this.arcs.get(id); if (arc) this.#trace(ctx, arc.pieces); }
+      ctx.stroke(); ctx.globalAlpha = 1;
+      for (const id of this.elements.nodes) this.#dot(ctx, id, 3, hopColor(1));
+      return;
+    }
+    if (!this.model) return;
+    // Later hops first, so that an earlier hop is drawn over a later one.
+    for (let i = this.shown - 1; i >= 0; i--) this.#strokeHop(ctx, this.model.hops[i]);
+    for (const [id, hop] of this.model.firstReached) if (hop >= 1 && hop <= this.shown) this.#dot(ctx, id, 1.8, hopColor(hop));
+    // A start node: a ring in the text ink, so that it is not mistaken for a hop.
+    ctx.strokeStyle = c.ink; ctx.lineWidth = 1.5;
+    for (const id of this.model.starts) { const p = this.pos.get(id); if (!p) continue; ctx.beginPath(); ctx.arc(this.#sx(p[0]), this.#sy(p[1]), 4.5, 0, Math.PI * 2); ctx.stroke(); }
+  }
+
+  #drawMotion(now) {
+    const ctx = this.motion;
+    this.#clear(ctx);
+    const hop = this.model?.hops[this.anim.hop];
+    if (this.anim.playing && hop) {
+      const f = ease(Math.min(1, this.anim.t));
+      if (hop.steps.length > FADE_ABOVE) this.#strokeHop(ctx, hop, f);
+      else {
+        ctx.strokeStyle = hopColor(hop.hop); ctx.lineWidth = 1.2; ctx.globalAlpha = 0.9; ctx.beginPath();
+        const heads = [];
+        for (const step of hop.steps) { const arc = this.arcs.get(step.rel); if (!arc) continue; const head = this.#tracePart(ctx, arc.pieces, f, step.from !== arc.start); if (hop.steps.length <= 1500) heads.push(head); }
+        ctx.stroke(); ctx.globalAlpha = 1;
+        ctx.fillStyle = hopColor(hop.hop);
+        for (const [x, y] of heads) { ctx.beginPath(); ctx.arc(x, y, 1.8, 0, Math.PI * 2); ctx.fill(); }
+      }
+    }
+    // A node that has just been reached is drawn larger for a moment.
+    this.pops = this.pops.filter((p) => now - p.at < 350);
+    for (const p of this.pops) { const k = 1 - (now - p.at) / 350; this.#dot(ctx, p.id, 1.8 + 4 * k, hopColor(p.hop), 0.25 + 0.5 * k); }
+  }
+
+  redraw() {
+    if (!this.width) return;
+    this.grid = null;
+    this.#drawBase();
+    if (this.fill) this.#drawFillRange(0, this.fill.nodesTo, 0, this.fill.routesTo);
+    this.#drawLit();
+    this.#drawMotion(performance.now());
+  }
+
+  // ---- The lighting -----------------------------------------------------------------------------------------
+
+  #tell() {
+    const hops = this.model?.hops.length ?? 0;
+    this.onState?.({ hop: this.shown, hops, playing: this.anim.playing, done: this.shown >= hops, fading: this.anim.playing && (this.model?.hops[this.anim.hop]?.steps.length ?? 0) > FADE_ABOVE });
+  }
+
+  #stop() { this.anim.playing = false; cancelAnimationFrame(this.anim.raf); }
+
+  /** Sets what is lit from a hop model, and plays it from the start (or shows it whole, with reduced motion). */
+  setPaths(model) {
+    this.#stop();
+    this.model = model; this.elements = null; this.pops = []; this.frames = [];
+    this.maxPaths = Math.max(1, ...model.hops.flatMap((h) => h.steps.map((s) => s.paths)));
+    if (reducedMotion() || !model.hops.length) { this.shown = model.hops.length; this.#drawLit(); this.#drawMotion(performance.now()); this.#tell(); }
+    else this.replay();
+  }
+
+  /** Lights nodes and relationships together, with no hop order. */
+  setElements(elements) { this.#stop(); this.model = null; this.elements = elements; this.shown = 0; this.#drawLit(); this.#drawMotion(performance.now()); this.#tell(); }
+
+  clearLit() { this.#stop(); this.model = null; this.elements = null; this.shown = 0; this.pops = []; this.#drawLit(); this.#drawMotion(performance.now()); this.#tell(); }
+
+  #duration(hop) { return (700 + 900 * Math.min(1, hop.steps.length / 3000)) / this.anim.speed; }
+
+  #frame = (now) => {
+    const a = this.anim;
+    if (!a.playing) return;
+    const dt = now - a.last; a.last = now;
+    if (dt > 0 && dt < 1000) this.frames.push(dt);
+    const hop = this.model.hops[a.hop];
+    a.t += dt / this.#duration(hop);
+    if (a.t >= 1) {
+      // The hop is complete: it joins the lit layer, and the nodes it reached for the first time are marked.
+      for (const [id, first] of this.model.firstReached) if (first === hop.hop) this.pops.push({ id, hop: hop.hop, at: now });
+      if (this.pops.length > 400) this.pops.length = 400;
+      this.shown = a.hop + 1; a.hop++; a.t = 0;
+      this.#drawLit();
+      if (a.hop >= this.model.hops.length) a.playing = false;
+      this.#tell();
+    }
+    this.#drawMotion(now);
+    if (a.playing || this.pops.length) a.raf = requestAnimationFrame(this.#frame);
+  };
+
+  play() {
+    if (!this.model?.hops.length || this.anim.playing) return;
+    if (this.shown >= this.model.hops.length) { this.replay(); return; }
+    this.anim = { ...this.anim, hop: this.shown, t: 0, playing: true, last: performance.now() };
+    this.#tell(); this.anim.raf = requestAnimationFrame(this.#frame);
+  }
+
+  pause() { this.#stop(); this.#drawMotion(performance.now()); this.#tell(); }
+
+  replay() {
+    if (!this.model?.hops.length) return;
+    this.#stop(); this.shown = 0; this.pops = []; this.frames = []; this.#drawLit();
+    this.anim = { ...this.anim, hop: 0, t: 0, playing: true, last: performance.now() };
+    this.#tell(); this.anim.raf = requestAnimationFrame(this.#frame);
+  }
+
+  /** Shows hops 1 to `count` complete, with nothing in flight. */
+  showUpTo(count) {
+    if (!this.model) return;
+    this.#stop(); this.shown = Math.max(0, Math.min(this.model.hops.length, count)); this.pops = [];
+    this.#drawLit(); this.#drawMotion(performance.now()); this.#tell();
+  }
+
+  step(by) { this.showUpTo(this.shown + by); }
+  setSpeed(speed) { this.anim.speed = speed; }
+
+  // ---- The store being filled -------------------------------------------------------------------------------
+
+  /**
+   * While the store fills, each batch is drawn as Relate confirms it, from the rows that were sent. When the
+   * store is ready the whole drawing is replaced by what is read back from the store.
+   */
+  fillBegin(tables) {
+    this.#stop(); this.model = null; this.elements = null; this.shown = 0; this.pos = new Map(); this.arcs = new Map(); this.connected = new Set(); this.nodes = new Map();
+    const col = (t, name) => t?.columns.indexOf(name) ?? -1;
+    const a = tables.airports, r = tables.routes;
+    if (!a || col(a, 'lat') < 0 || col(a, 'lon') < 0 || !r) { this.fill = null; this.redraw(); return; }
+    const [id, lat, lon] = [col(a, 'id'), col(a, 'lat'), col(a, 'lon')];
+    this.fill = { airports: a.rows.map((row) => project(row[lon], row[lat])), byId: new Map(a.rows.map((row) => [row[id], [row[lon], row[lat]]])), routes: r.rows, src: col(r, 'src'), dst: col(r, 'dst'), nodesTo: 0, routesTo: 0 };
+    this.redraw();
+  }
+
+  /** A batch was confirmed: rows up to `to` of the step's table are now in the store. Draws the new rows. */
+  fillBatch(step, to) {
+    const f = this.fill;
+    if (!f || reducedMotion() || typeof to !== 'number') return;
+    if (step === 'airports') { this.#drawFillRange(f.nodesTo, to, 0, 0); f.nodesTo = to; }
+    else if (step === 'routes') { this.#drawFillRange(0, 0, f.routesTo, to); f.routesTo = to; }
+  }
+
+  /** Draws airports [nodeFrom, nodeTo) and routes [routeFrom, routeTo) of the rows being filled, in the base layer's style. */
+  #drawFillRange(nodeFrom, nodeTo, routeFrom, routeTo) {
+    const f = this.fill; if (!f) return;
+    const ctx = this.base, c = CHROME[scheme()];
+    if (routeTo > routeFrom) {
+      ctx.strokeStyle = c.faint; ctx.lineWidth = 0.5; ctx.globalAlpha = 0.07; ctx.beginPath();
+      for (let i = routeFrom; i < routeTo; i++) {
+        const a = f.byId.get(f.routes[i][f.src]), b = f.byId.get(f.routes[i][f.dst]);
+        if (a && b) this.#trace(ctx, projectedArc(a[0], a[1], b[0], b[1]));
+        if ((i - routeFrom) % 1500 === 1499) { ctx.stroke(); ctx.beginPath(); }
+      }
+      ctx.stroke();
+    }
+    ctx.fillStyle = c.faint; ctx.globalAlpha = 0.5;
+    for (let i = nodeFrom; i < nodeTo; i++) { const [x, y] = f.airports[i]; ctx.fillRect(this.#sx(x) - 0.9, this.#sy(y) - 0.9, 1.8, 1.8); }
+    ctx.globalAlpha = 1;
+  }
+
+  /** Where a node is on the map, in pixels from the map's top left corner; null if it is not drawn. */
+  screenOf(id) { const p = this.pos.get(id); return p ? [this.#sx(p[0]), this.#sy(p[1])] : null; }
+
+  // ---- Pointing ---------------------------------------------------------------------------------------------
+
+  #nearest(px, py) {
+    if (!this.grid) {                                   // nodes by 16-pixel cell, rebuilt when the view changes
+      this.grid = new Map();
+      for (const [id, [x, y]] of this.pos) { const key = `${Math.floor(this.#sx(x) / 16)},${Math.floor(this.#sy(y) / 16)}`; (this.grid.get(key) ?? this.grid.set(key, []).get(key)).push(id); }
+    }
+    // Among the nodes within 10 pixels: a start of the lit paths first, then a lit node, then any node; the
+    // nearest within each. At the scale of the whole map many airports share a few pixels, and the lit one is
+    // the one the reader is looking at.
+    const first = this.model?.firstReached, lit = this.elements ? new Set(this.elements.nodes) : null;
+    let best = null, bestRank = 3, bestD = 100;
+    const cx = Math.floor(px / 16), cy = Math.floor(py / 16);
+    for (let gx = cx - 1; gx <= cx + 1; gx++) for (let gy = cy - 1; gy <= cy + 1; gy++) for (const id of this.grid.get(`${gx},${gy}`) ?? []) {
+      const [x, y] = this.pos.get(id), d = (this.#sx(x) - px) ** 2 + (this.#sy(y) - py) ** 2;
+      if (d >= 100) continue;
+      const hop = first?.get(id);
+      const rank = hop === 0 ? 0 : (hop !== undefined && hop <= this.shown) || lit?.has(id) ? 1 : 2;
+      if (rank < bestRank || (rank === bestRank && d < bestD)) { bestRank = rank; bestD = d; best = id; }
+    }
+    return best;
+  }
+
+  #pointer() {
+    const root = this.root;
+    let drag = null;
+    root.addEventListener('pointerdown', (e) => { if (e.button !== 0) return; drag = { x: e.clientX, y: e.clientY, tx: this.view.tx, ty: this.view.ty, moved: false }; root.setPointerCapture(e.pointerId); });
+    root.addEventListener('pointerup', (e) => { drag = null; root.releasePointerCapture?.(e.pointerId); root.classList.remove('dragging'); });
+    root.addEventListener('pointermove', (e) => {
+      const box = root.getBoundingClientRect(), px = e.clientX - box.left, py = e.clientY - box.top;
+      if (drag) {
+        const dx = e.clientX - drag.x, dy = e.clientY - drag.y;
+        if (!drag.moved && Math.hypot(dx, dy) < 4) return;
+        drag.moved = true; root.classList.add('dragging'); this.tip.hidden = true;
+        this.view = { ...this.view, tx: drag.tx + dx, ty: drag.ty + dy }; this.moved = true;
+        cancelAnimationFrame(this.panRaf); this.panRaf = requestAnimationFrame(() => this.redraw());
+        return;
+      }
+      const id = this.#nearest(px, py);
+      if (id === null || !this.describe) { this.tip.hidden = true; return; }
+      const lines = this.describe(this.nodes.get(id), this.model?.firstReached.get(id));
+      this.tip.replaceChildren(...lines.map((line, i) => { const p = document.createElement(i === 0 ? 'strong' : 'span'); p.textContent = line; return p; }));
+      this.tip.hidden = false;
+      const w = this.tip.offsetWidth, h = this.tip.offsetHeight;
+      this.tip.style.left = `${Math.max(4, Math.min(this.width - w - 4, px + 12))}px`;
+      this.tip.style.top = `${Math.max(4, Math.min(this.height - h - 4, py + 12))}px`;
+    });
+    root.addEventListener('pointerleave', () => { this.tip.hidden = true; });
+    // The wheel zooms only with Ctrl or Cmd held, so that the page can still be scrolled over the map.
+    root.addEventListener('wheel', (e) => { if (!e.ctrlKey && !e.metaKey) return; e.preventDefault(); const box = root.getBoundingClientRect(); this.zoom(e.deltaY < 0 ? 1.25 : 0.8, e.clientX - box.left, e.clientY - box.top); }, { passive: false });
+  }
+
+  /** What the map holds and how it ran, for the browser check. Frame times are of the last play. */
+  stats() {
+    const sorted = [...this.frames].sort((a, b) => a - b);
+    const at = (q) => (sorted.length ? sorted[Math.min(sorted.length - 1, Math.floor(q * sorted.length))] : null);
+    return { nodes: this.pos.size, relationships: this.arcs.size, baseMs: this.baseMs, shown: this.shown, hops: this.model?.hops.length ?? 0, playing: this.anim.playing,
+      frames: { count: sorted.length, median: at(0.5), p95: at(0.95), max: sorted.at(-1) ?? null } };
+  }
+}
