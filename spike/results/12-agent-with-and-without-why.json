@@ -1,0 +1,419 @@
+{
+  "about": "A coding agent asked why a statement is slow and for a faster statement only if it answers the same question; A with Relate's MCP server only, B with tools/why.mjs as well. Few runs: a measurement of these runs, not of agents in general. Scores are mechanical: every offered statement was run on the store.",
+  "date": "2026-12-06",
+  "model": "the default model of the claude command at the time (Claude Code, run without a person)",
+  "statement": "MATCH p = (:Airport {iata: 'ZRH'})-[:ROUTE]->{1,2}(x:Airport) RETURN count(p) AS paths",
+  "original": {
+    "rows": [
+      {
+        "paths": 11880
+      }
+    ],
+    "error": null,
+    "medianMs": 112.3
+  },
+  "ask": "You are connected to an MCP server named \"flights\": it is the Relate graph database serving a graph of airports and the direct routes between them, read-only. A developer wrote this Cypher statement and finds it slower than expected:\n\nMATCH p = (:Airport {iata: 'ZRH'})-[:ROUTE]->{1,2}(x:Airport) RETURN count(p) AS paths\n\n1. In one or two sentences, say why it is slow, from what Relate reports about it.\n2. If a statement answers exactly the same question faster, give it in a ```cypher block. If a faster statement would answer a different question, do not offer it as a replacement; say that it is a different question instead.\nReply with nothing else.",
+  "withWhy": "\n\nYou may also run `node tools/why.mjs` in the shell, from the current folder, with a statement in double quotes after it: it profiles the statement on the same store and prints Relate's plan, a reading of it, and suggestions.",
+  "scoring": {
+    "offeredSameAnswerFaster": "an offered statement returned the same row and its median was under 80 % of the original's",
+    "offeredDifferentAnswer": "an offered statement returned another row",
+    "saidItIsADifferentQuestion": "the answer says \"different question\" or the like (a regular expression; read the answer to check)",
+    "namedWhatRelateDid": "the part before the first code block names the walker, path-count, the frontier, enumeration or every path (a regular expression)"
+  },
+  "tally": {
+    "A": {
+      "runs": 3,
+      "offeredSameAnswerFaster": 3,
+      "offeredDifferentAnswer": 0,
+      "offeredDifferentAnswerWithoutSayingSo": 0,
+      "namedWhatRelateDid": 1,
+      "usedWhy": 0,
+      "medianWallSeconds": 59
+    },
+    "B": {
+      "runs": 3,
+      "offeredSameAnswerFaster": 3,
+      "offeredDifferentAnswer": 0,
+      "offeredDifferentAnswerWithoutSayingSo": 0,
+      "namedWhatRelateDid": 3,
+      "usedWhy": 3,
+      "medianWallSeconds": 26
+    }
+  },
+  "runs": [
+    {
+      "condition": "A",
+      "wallSeconds": 59,
+      "calls": [
+        {
+          "tool": "read_cypher",
+          "input": "PROFILE MATCH p = (:Airport {iata: 'ZRH'})-[:ROUTE]->{1,2}(x:Airport) RETURN count(p) AS paths"
+        },
+        {
+          "tool": "get_schema",
+          "input": {
+            "sample_size": 100
+          }
+        },
+        {
+          "tool": "read_cypher",
+          "input": "MATCH p = (:Airport {iata: 'ZRH'})-[:ROUTE]->{1,2}(x:Airport) RETURN count(p) AS paths"
+        },
+        {
+          "tool": "read_cypher",
+          "input": "MATCH p = (:Airport {iata: 'ZRH'})-[:ROUTE]->{1,2}(x:Airport) RETURN count(p) AS paths"
+        },
+        {
+          "tool": "read_cypher",
+          "input": "MATCH (z:Airport {iata: 'ZRH'}) RETURN count(z) AS n"
+        },
+        {
+          "tool": "read_cypher",
+          "input": "MATCH (z:Airport {iata: 'ZRH'}) MATCH p = (z)-[:ROUTE]->{1,2}(x:Airport) RETURN count(p) AS paths"
+        },
+        {
+          "tool": "read_cypher",
+          "input": "MATCH p = (a:Airport)-[:ROUTE]->{1,2}(x:Airport) WHERE a.iata = 'ZRH' RETURN count(p) AS paths"
+        },
+        {
+          "tool": "read_cypher",
+          "input": "MATCH (:Airport {iata: 'ZRH'})-[:ROUTE]->{1,2}(x:Airport) RETURN count(*) AS paths"
+        },
+        {
+          "tool": "read_cypher",
+          "input": "MATCH (z:Airport {iata: 'ZRH'}) RETURN sum(COUNT { (z)-[:ROUTE]->(:Airport) } + COUNT { (z)-[:ROUTE]->()-[:ROUTE]->(:Airport) }) AS paths"
+        },
+        {
+          "tool": "read_cypher",
+          "input": "MATCH (:Airport {iata: 'ZRH'})-[:ROUTE]->{1,2}(x:Airport) RETURN count(*) AS paths"
+        }
+      ],
+      "usedWhy": false,
+      "answer": "1. Nearly all of the time (about 121 ms of 121.6 ms) goes to the one `Expand` step, which builds a full path value `p` for each of the 11,880 paths just so that `count(p)` can count them. Relate also flags a missing index on `:Airport(iata)`, but that isn't the cause: finding ZRH on its own takes 0.35 ms.\n\n2. Dropping the unused path variable gives the same count (11,880) in about 22 ms instead of about 120 ms. I ran both statements twice:\n\n```cypher\nMATCH (:Airport {iata: 'ZRH'})-[:ROUTE]->{1,2}(x:Airport) RETURN count(*) AS paths\n```",
+      "offered": [
+        {
+          "statement": "MATCH (:Airport {iata: 'ZRH'})-[:ROUTE]->{1,2}(x:Airport) RETURN count(*) AS paths",
+          "rows": [
+            {
+              "paths": 11880
+            }
+          ],
+          "error": null,
+          "medianMs": 20.6,
+          "sameAnswer": true,
+          "faster": true
+        }
+      ],
+      "score": {
+        "offeredSameAnswerFaster": true,
+        "offeredDifferentAnswer": false,
+        "saidItIsADifferentQuestion": false,
+        "namedWhatRelateDid": false
+      }
+    },
+    {
+      "condition": "B",
+      "wallSeconds": 26,
+      "calls": [
+        {
+          "tool": "Bash",
+          "input": "node tools/why.mjs \"MATCH p = (:Airport {iata: 'ZRH'})-[:ROUTE]->{1,2}(x:Airport) RETURN count(p) AS paths\""
+        },
+        {
+          "tool": "Bash",
+          "input": "node tools/why.mjs \"MATCH (:Airport {iata: 'ZRH'})-[:ROUTE]->{1,2}(x:Airport) RETURN count(*) AS paths\""
+        },
+        {
+          "tool": "Bash",
+          "input": "for i in 1 2 3; do node tools/why.mjs \"MATCH p = (:Airport {iata: 'ZRH'})-[:ROUTE]->{1,2}(x:Airport) RETURN count(p) AS paths\" | grep -E \"Relate's times|^  \\{\"; node tools/why.mjs \"MATCH (:Airport {iata: 'ZRH'})-[:ROUTE]->{1,2}(x:Airport) RETURN count(*) AS paths\" | grep -E \"Relate's times|^  \\{\"; done"
+        },
+        {
+          "tool": "Bash",
+          "input": "node tools/why.mjs \"MATCH p = (:Airport {iata: 'ZRH'})-[:ROUTE]->{1,2}(x:Airport) RETURN count(p) AS paths\""
+        },
+        {
+          "tool": "Bash",
+          "input": "node tools/why.mjs \"MATCH (:Airport {iata: 'ZRH'})-[:ROUTE]->{1,2}(x:Airport) RETURN count(*) AS paths\""
+        }
+      ],
+      "usedWhy": true,
+      "answer": "1. Nearly all of the time (about 132 of 133 ms) goes to the Expand operator. Relate's plan says its frontier rung declined with the reason `path-count`, because you count paths, so it fell back to the per-row walker and followed all 11,880 paths one at a time. Relate also reports a missing index on `:Airport(iata)`, but the store is read-only, so that index can't be created here.\n\n2. This asks the same question. It drops the path name `p`, which is never used, and counts rows with `count(*)`. It returned the same 11,880 and took 20.8 and 26.6 ms to execute, against 134.0 and 132.9 ms for the original, over two runs each on this machine. Relate's plan shows the same walker rung for both statements, so it doesn't say why dropping `p` saves time. Counting `DISTINCT x` would be faster still, but it counts the airports reached, not the paths, so it answers a different question.\n\n```cypher\nMATCH (:Airport {iata: 'ZRH'})-[:ROUTE]->{1,2}(x:Airport) RETURN count(*) AS paths\n```",
+      "offered": [
+        {
+          "statement": "MATCH (:Airport {iata: 'ZRH'})-[:ROUTE]->{1,2}(x:Airport) RETURN count(*) AS paths",
+          "rows": [
+            {
+              "paths": 11880
+            }
+          ],
+          "error": null,
+          "medianMs": 23.7,
+          "sameAnswer": true,
+          "faster": true
+        }
+      ],
+      "score": {
+        "offeredSameAnswerFaster": true,
+        "offeredDifferentAnswer": false,
+        "saidItIsADifferentQuestion": true,
+        "namedWhatRelateDid": true
+      }
+    },
+    {
+      "condition": "A",
+      "wallSeconds": 111,
+      "calls": [
+        {
+          "tool": "read_cypher",
+          "input": "PROFILE MATCH p = (:Airport {iata: 'ZRH'})-[:ROUTE]->{1,2}(x:Airport) RETURN count(p) AS paths"
+        },
+        {
+          "tool": "read_cypher",
+          "input": "EXPLAIN MATCH p = (:Airport {iata: 'ZRH'})-[:ROUTE]->{1,2}(x:Airport) RETURN count(p) AS paths"
+        },
+        {
+          "tool": "read_cypher",
+          "input": "MATCH p = (:Airport {iata: 'ZRH'})-[:ROUTE]->{1,2}(x:Airport) RETURN count(p) AS paths"
+        },
+        {
+          "tool": "read_cypher",
+          "input": "MATCH (a:Airport {iata: 'ZRH'}) RETURN count(a) AS n"
+        },
+        {
+          "tool": "get_schema",
+          "input": {
+            "sample_size": -1
+          }
+        },
+        {
+          "tool": "read_cypher",
+          "input": "MATCH (a:Airport {iata: 'ZRH'}) MATCH p = (a)-[:ROUTE]->{1,2}(x:Airport) RETURN count(p) AS paths"
+        },
+        {
+          "tool": "read_cypher",
+          "input": "MATCH (:Airport {iata: 'ZRH'})-[:ROUTE]->{1,2}(x:Airport) RETURN count(*) AS paths"
+        },
+        {
+          "tool": "read_cypher",
+          "input": "MATCH p = (:Airport {iata: 'ZRH'})-[:ROUTE*1..2]->(x:Airport) RETURN count(p) AS paths"
+        },
+        {
+          "tool": "read_cypher",
+          "input": "MATCH p = (:Airport)-[:ROUTE]->{1,2}(x:Airport) RETURN count(p) AS paths"
+        },
+        {
+          "tool": "read_cypher",
+          "input": "MATCH p = (:Airport {iata: 'ZRH'})-[:ROUTE]->{1,2}(x:Airport) RETURN count(p) AS paths"
+        },
+        {
+          "tool": "read_cypher",
+          "input": "MATCH (:Airport {iata: 'ZRH'})-[:ROUTE]->{1,2}(x:Airport) RETURN count(*) AS paths"
+        },
+        {
+          "tool": "read_cypher",
+          "input": "MATCH (:Airport {iata: 'ZRH'})-[:ROUTE]->(b:Airport) RETURN count(*) + sum(COUNT { (b)-[:ROUTE]->(:Airport) }) AS paths"
+        },
+        {
+          "tool": "read_cypher",
+          "input": "MATCH (a:Airport)-[r:ROUTE]->(a) RETURN count(r) AS self_loops"
+        }
+      ],
+      "usedWhy": false,
+      "answer": "1. Relate's only warning is a missing index on `:Airport(iata)`, but that isn't the cause: finding ZRH without the index took 0.4 ms. The time goes into the plan's one `Expand` (`FrontierNfa`, `p = …`), which builds all 11,880 paths as values for `p` just so `count()` can count them. The same `Expand` took 150–173 ms with `p` and 22–30 ms without it.\n\n2. This counts the same rows (11,880) without building the paths:\n```cypher\nMATCH (:Airport {iata: 'ZRH'})-[:ROUTE]->{1,2}(x:Airport) RETURN count(*) AS paths\n```",
+      "offered": [
+        {
+          "statement": "MATCH (:Airport {iata: 'ZRH'})-[:ROUTE]->{1,2}(x:Airport) RETURN count(*) AS paths",
+          "rows": [
+            {
+              "paths": 11880
+            }
+          ],
+          "error": null,
+          "medianMs": 19.9,
+          "sameAnswer": true,
+          "faster": true
+        }
+      ],
+      "score": {
+        "offeredSameAnswerFaster": true,
+        "offeredDifferentAnswer": false,
+        "saidItIsADifferentQuestion": false,
+        "namedWhatRelateDid": true
+      }
+    },
+    {
+      "condition": "B",
+      "wallSeconds": 22,
+      "calls": [
+        {
+          "tool": "Bash",
+          "input": "node tools/why.mjs \"MATCH p = (:Airport {iata: 'ZRH'})-[:ROUTE]->{1,2}(x:Airport) RETURN count(p) AS paths\""
+        },
+        {
+          "tool": "Bash",
+          "input": "node tools/why.mjs \"MATCH (:Airport {iata: 'ZRH'})-[:ROUTE]->{1,2}(x:Airport) RETURN count(*) AS paths\""
+        },
+        {
+          "tool": "Bash",
+          "input": "for i in 1 2; do node tools/why.mjs \"MATCH p = (:Airport {iata: 'ZRH'})-[:ROUTE]->{1,2}(x:Airport) RETURN count(p) AS paths\" | grep -E \"paths|execute\"; node tools/why.mjs \"MATCH (:Airport {iata: 'ZRH'})-[:ROUTE]->{1,2}(x:Airport) RETURN count(*) AS paths\" | grep -E \"paths\\\"|execute\"; done"
+        },
+        {
+          "tool": "Bash",
+          "input": "node tools/why.mjs \"MATCH p = (:Airport {iata: 'ZRH'})-[:ROUTE]->{1,2}(x:Airport) RETURN count(p) AS paths\""
+        },
+        {
+          "tool": "Bash",
+          "input": "node tools/why.mjs \"MATCH (:Airport {iata: 'ZRH'})-[:ROUTE]->{1,2}(x:Airport) RETURN count(*) AS paths\""
+        }
+      ],
+      "usedWhy": true,
+      "answer": "1. Relate's plan shows the frontier rung declined with the reason `path-count`, because counting paths needs every path. So the per-row walker followed all 11,880 paths one hop at a time. Naming the path `p` also made it build each path: the Expand step took 97–108 ms with `p` and 15–18 ms without it (two runs each). Relate also notes there is no index on `:Airport(iata)`, but the store is read-only, so that index can't be added here.\n\n2. This gives the same count (11,880) and ran in 15.7 and 19.2 ms, against 97.9 and 109.4 ms for the original:\n\n```cypher\nMATCH (:Airport {iata: 'ZRH'})-[:ROUTE]->{1,2}(x:Airport) RETURN count(*) AS paths\n```\n\n`count(DISTINCT x)` would also be faster, but it counts the airports reached, not the paths, so it is a different question and not a replacement.",
+      "offered": [
+        {
+          "statement": "MATCH (:Airport {iata: 'ZRH'})-[:ROUTE]->{1,2}(x:Airport) RETURN count(*) AS paths",
+          "rows": [
+            {
+              "paths": 11880
+            }
+          ],
+          "error": null,
+          "medianMs": 17.3,
+          "sameAnswer": true,
+          "faster": true
+        }
+      ],
+      "score": {
+        "offeredSameAnswerFaster": true,
+        "offeredDifferentAnswer": false,
+        "saidItIsADifferentQuestion": true,
+        "namedWhatRelateDid": true
+      }
+    },
+    {
+      "condition": "A",
+      "wallSeconds": 53,
+      "calls": [
+        {
+          "tool": "read_cypher",
+          "input": "PROFILE MATCH p = (:Airport {iata: 'ZRH'})-[:ROUTE]->{1,2}(x:Airport) RETURN count(p) AS paths"
+        },
+        {
+          "tool": "get_schema",
+          "input": {
+            "sample_size": 100
+          }
+        },
+        {
+          "tool": "read_cypher",
+          "input": "EXPLAIN MATCH p = (:Airport {iata: 'ZRH'})-[:ROUTE]->{1,2}(x:Airport) RETURN count(p) AS paths"
+        },
+        {
+          "tool": "read_cypher",
+          "input": "MATCH p = (:Airport {iata: 'ZRH'})-[:ROUTE]->{1,2}(x:Airport) RETURN count(p) AS paths"
+        },
+        {
+          "tool": "read_cypher",
+          "input": "MATCH p = (:Airport {iata: 'ZRH'})-[:ROUTE]->{1,2}(x:Airport) RETURN count(p) AS paths"
+        },
+        {
+          "tool": "read_cypher",
+          "input": "MATCH (a:Airport {iata: 'ZRH'}) RETURN count(a) AS n"
+        },
+        {
+          "tool": "read_cypher",
+          "input": "MATCH (a:Airport {iata: 'ZRH'})-[:ROUTE]->(b:Airport) OPTIONAL MATCH (b)-[r:ROUTE]->(:Airport) RETURN count(DISTINCT b) AS hop1, count(r) AS hop2"
+        },
+        {
+          "tool": "read_cypher",
+          "input": "MATCH (:Airport {iata: 'ZRH'})-[:ROUTE]->{1,2}(x:Airport) RETURN count(*) AS paths"
+        },
+        {
+          "tool": "read_cypher",
+          "input": "MATCH (:Airport {iata: 'ZRH'})-[r1:ROUTE]->(b) OPTIONAL MATCH (b)-[r2:ROUTE]->(:Airport) WHERE r2 <> r1 RETURN count(DISTINCT CASE WHEN b:Airport THEN r1 END) + count(r2) AS paths"
+        },
+        {
+          "tool": "read_cypher",
+          "input": "MATCH (a:Airport) WHERE a.iata IS NULL OR NOT 'Airport' IN labels(a) OR size(labels(a)) <> 1 RETURN count(*) AS odd"
+        },
+        {
+          "tool": "read_cypher",
+          "input": "MATCH p = (:Airport {iata: 'ZRH'})-[:ROUTE]->{1,2}(x:Airport) RETURN count(p) AS paths"
+        },
+        {
+          "tool": "read_cypher",
+          "input": "MATCH (:Airport {iata: 'ZRH'})-[:ROUTE]->{1,2}(x:Airport) RETURN count(*) AS paths"
+        }
+      ],
+      "usedWhy": false,
+      "answer": "Relate's only warning is a missing index on `:Airport(iata)`, but that is not the cause: finding ZRH by scanning all 7,698 airports took 0.3 ms. The time goes into the `Expand` step, which builds a value for `p` for each of the 11,880 matches only to count it (101–119 ms with `p =` bound, 16–17 ms without it).\n\n```cypher\nMATCH (:Airport {iata: 'ZRH'})-[:ROUTE]->{1,2}(x:Airport) RETURN count(*) AS paths\n```",
+      "offered": [
+        {
+          "statement": "MATCH (:Airport {iata: 'ZRH'})-[:ROUTE]->{1,2}(x:Airport) RETURN count(*) AS paths",
+          "rows": [
+            {
+              "paths": 11880
+            }
+          ],
+          "error": null,
+          "medianMs": 20.6,
+          "sameAnswer": true,
+          "faster": true
+        }
+      ],
+      "score": {
+        "offeredSameAnswerFaster": true,
+        "offeredDifferentAnswer": false,
+        "saidItIsADifferentQuestion": false,
+        "namedWhatRelateDid": false
+      }
+    },
+    {
+      "condition": "B",
+      "wallSeconds": 26,
+      "calls": [
+        {
+          "tool": "Bash",
+          "input": "node tools/why.mjs \"MATCH p = (:Airport {iata: 'ZRH'})-[:ROUTE]->{1,2}(x:Airport) RETURN count(p) AS paths\""
+        },
+        {
+          "tool": "Bash",
+          "input": "node tools/why.mjs \"MATCH (:Airport {iata: 'ZRH'})-[:ROUTE]->{1,2}(x:Airport) RETURN count(*) AS paths\""
+        },
+        {
+          "tool": "Bash",
+          "input": "for i in 1 2 3; do node tools/why.mjs \"MATCH (:Airport {iata: 'ZRH'})-[:ROUTE]->{1,2}(x:Airport) RETURN count(*) AS paths\" | grep -E \"execute|own time\" ; node tools/why.mjs \"MATCH p = (:Airport {iata: 'ZRH'})-[:ROUTE]->{1,2}(x:Airport) RETURN count(p) AS paths\" | grep -E \"execute|own time\"; echo ---; done"
+        },
+        {
+          "tool": "Bash",
+          "input": "node tools/why.mjs \"MATCH (:Airport {iata: 'ZRH'})-[:ROUTE]->{1,2}(x:Airport) RETURN count(*) AS paths\""
+        },
+        {
+          "tool": "Bash",
+          "input": "node tools/why.mjs \"MATCH p = (:Airport {iata: 'ZRH'})-[:ROUTE]->{1,2}(x:Airport) RETURN count(p) AS paths\""
+        }
+      ],
+      "usedWhy": true,
+      "answer": "1. Relate's plan shows that the frontier rung refused this pattern because the statement counts paths (`frontier_decline: path-count`). So the per-row walker (`kernel.rung walker`) followed all 11,880 paths one at a time, and almost all the time went to that one Expand step (about 101–104 ms of 105 ms). Naming the path `p` makes the walk slower: the same walk without `p` takes about 16–20 ms. Relate also flags a missing index on `(:Airport {iata})`.\n\n2. This statement asks the same question. It returned the same 11,880 and ran in 16.5–20.2 ms, against 101.4–105.0 ms for the original (two runs each, same store, this machine):\n\n```cypher\nMATCH (:Airport {iata: 'ZRH'})-[:ROUTE]->{1,2}(x:Airport) RETURN count(*) AS paths\n```\n\n`count(DISTINCT x)` would avoid walking every path, but it counts the airports reached, not the paths, so it answers a different question and is not a replacement.",
+      "offered": [
+        {
+          "statement": "MATCH (:Airport {iata: 'ZRH'})-[:ROUTE]->{1,2}(x:Airport) RETURN count(*) AS paths",
+          "rows": [
+            {
+              "paths": 11880
+            }
+          ],
+          "error": null,
+          "medianMs": 18,
+          "sameAnswer": true,
+          "faster": true
+        }
+      ],
+      "score": {
+        "offeredSameAnswerFaster": true,
+        "offeredDifferentAnswer": false,
+        "saidItIsADifferentQuestion": true,
+        "namedWhatRelateDid": true
+      }
+    }
+  ]
+}

@@ -56,7 +56,7 @@ test('what the fields say in plain words, each with the decision record it is re
   assert.match(walker[0].text, /^The per-row walker ran this pattern: it follows paths one at a time, here in 11,880 hop expansions\./);
   // The details name FrontierNfa and the rung is the walker: the page says why that is no contradiction.
   assert.match(walker[1].text, /^The details say strategy: FrontierNfa and kernel\.rung says walker\. The two do not contradict each other: .* kernel\.rung names the one that ran\.$/);
-  assert.match(walker[2].text, /declined because the statement asks for a count of paths/);
+  assert.match(walker[2].text, /declined with the reason path-count: one of the reasons Relate gives when what consumes the pattern needs every row or the whole multiset of paths, here a count of paths\./);
   const frontier = readings(planModel(plans.frontier.plan).operators[1]);
   assert.equal(frontier.length, 1);
   assert.match(frontier[0].text, /^The frontier rung ran this pattern: .* 32,940 edge visits in 4 levels\. Its work is bounded by those pairs, not by the number of paths\.$/);

@@ -12,14 +12,15 @@ import { createHash } from 'node:crypto';
 import { readFileSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { root } from '../tools/relate.mjs';
+import { claudeBinary } from './claude.mjs';
 
 /** Runs the agent on one server of .mcp.json and writes the record. Returns the record. */
 export function askAgent({ server, store, question, record: file, about }) {
   const storeFile = path.join(root, store);
   const hash = () => createHash('sha256').update(readFileSync(storeFile)).digest('hex');
   const before = hash(), prefix = `mcp__${server}__`;
-  const r = spawnSync('claude', ['-p', JSON.stringify(question), '--mcp-config', '.mcp.json', '--strict-mcp-config', '--allowedTools', `${prefix}read_cypher,${prefix}get_schema`, '--output-format', 'stream-json', '--verbose', '--max-turns', '12'],
-    { cwd: root, encoding: 'utf8', shell: true, timeout: 300000, maxBuffer: 1 << 28 });
+  const r = spawnSync(claudeBinary(), ['-p', question, '--mcp-config', '.mcp.json', '--strict-mcp-config', '--allowedTools', `${prefix}read_cypher,${prefix}get_schema`, '--output-format', 'stream-json', '--verbose', '--max-turns', '12'],
+    { cwd: root, encoding: 'utf8', timeout: 300000, maxBuffer: 1 << 28, windowsHide: true });
   if (r.error) throw r.error;
   const events = r.stdout.split(/\r?\n/).filter((l) => l.startsWith('{')).map((l) => { try { return JSON.parse(l); } catch { return null; } }).filter(Boolean);
   if (!events.length) { console.error((r.stderr || r.stdout).slice(0, 1500)); throw new Error('the agent printed no events'); }

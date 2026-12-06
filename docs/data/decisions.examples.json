@@ -41,7 +41,7 @@
       "n": 6,
       "file": "06-from-a-task-to-the-first-decision.cypher",
       "title": "How is the price list tied to the first decision?",
-      "statement": "MATCH p = ANY SHORTEST (:Task {key: 'T1'})-[:FOLLOWED|CITES]->+(:Decision {key: 'D1'})\nRETURN [n IN nodes(p) | n.name] AS chain",
+      "statement": "MATCH p = ANY SHORTEST (:Task {key: 'T1'})-[:FOLLOWED|CITES]->+(:Decision {key: 'D1'})\nRETURN p, [n IN nodes(p) | n.name] AS chain",
       "shows": "One shortest chain of FOLLOWED and CITES. The result holds the path itself, so the page lights it directly."
     },
     {

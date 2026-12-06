@@ -23,8 +23,9 @@ What you get from it:
   or count the places instead of the paths (a different question, and the page says so).
 - **The difference, measured.** On the flights graph, counting the paths of a three-flight pattern took
   <!-- fact:top.pathsMs -->1,316<!-- /fact --> ms; counting the airports those paths reach took
-  <!-- fact:top.airportsMs -->14.1<!-- /fact --> ms (medians with the native binary; in a browser tab it is
-  seconds against milliseconds). They are two different questions:
+  <!-- fact:top.airportsMs -->14.1<!-- /fact --> ms. These are medians of five runs with the native binary; one
+  run of the same count can take from about 1 s to 1.5 s there, and several seconds in a browser tab, which is
+  what the film shows, each figure from its own run. They are two different questions:
   <!-- fact:zrh.paths3 -->856,757<!-- /fact --> paths lead to only <!-- fact:zrh.within3 -->2,792<!-- /fact -->
   airports. A row count hides which one you asked; the paths show it.
 
@@ -80,10 +81,23 @@ repository is private until its owner publishes it.
      <!-- fact:agent.paths -->11,744<!-- /fact -->, leaving out Zurich itself, and gave both.
    - On the decision trace, it found the two precedents of decision D9 that were later replaced, each with the
      chain that leads to it.
+   - Told that example 4 is slow and asked why, and for a faster statement only if it answers the same question,
+     the agent found one (drop the path name it only counted) in <!-- fact:why.aFound -->3<!-- /fact --> of
+     <!-- fact:why.aRuns -->3<!-- /fact --> runs with Relate's MCP server alone, and in
+     <!-- fact:why.bFound -->3<!-- /fact --> of <!-- fact:why.bRuns -->3<!-- /fact --> with `tools/why.mjs` as
+     well. None offered a different question in its place. With `why.mjs` the median run took
+     <!-- fact:why.bSeconds -->26<!-- /fact --> s instead of <!-- fact:why.aSeconds -->59<!-- /fact --> s, with
+     fewer tool calls, and <!-- fact:why.bNamed -->3<!-- /fact --> of its answers named what Relate's plan
+     reports (the walker, `path-count`), against <!-- fact:why.aNamed -->1<!-- /fact --> without it: without it,
+     the agent timed variants until one was faster. Three runs each, on one task
+     (`spike/results/12-agent-with-and-without-why.json`, every answer and every offered statement in it).
 
-   Relate's read tool answers a statement and refuses `EXPLAIN` and `PROFILE`
-   (`spike/results/10-mcp-and-the-plan.json`), so over MCP an agent gets the answer and not the reason. For the
-   reason, an agent with a shell can run `node tools/why.mjs "<statement>"`.
+   Relate's read tool gives an agent the rows, the times, the notices with their remedies, and a plan; but the
+   plan is not profiled (`"profiled": false`, no actual rows), and a statement that starts with `EXPLAIN` or
+   `PROFILE` is refused, because the tool puts its own `EXPLAIN` in front of every statement
+   (`spike/results/10-mcp-and-the-plan.json`). So over MCP an agent sees `strategy: FrontierNfa` and a slow time,
+   and not that the walker ran or why the frontier declined. For that, an agent with a shell can run
+   `node tools/why.mjs "<statement>"`.
 
 ## Use case
 
@@ -161,7 +175,7 @@ In a second terminal:
 ```sh
 node tools/get-relate.mjs          # once: the pinned Relate 1.5.0 binary into tools/bin, SHA-256 checked
 node tools/query.mjs demo/queries/01-flights-from-zurich.cypher
-node tools/query.mjs demo/queries/decisions/01-what-d9-rests-on.cypher --store demo/decisions.rl
+node tools/query.mjs demo/queries/decisions/02-what-d9-rests-on.cypher --store demo/decisions.rl
 node tools/query.mjs "MATCH (a:Airport) RETURN count(a) AS airports"
 node tools/why.mjs demo/queries/10-three-flights-counting-the-paths.cypher     # why was it slow, and what to change
 node tools/store-to-script.mjs demo/konigsberg.rl --out mine.cypher            # a store, as a script for the page

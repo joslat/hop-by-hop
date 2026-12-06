@@ -63,8 +63,9 @@ and 100 for the first one.
 - **The index remedy changes the plan and, on this graph, not the time.** Apply on example 1 turns a scan of
   all airports into an index lookup. Five runs before and five after overlap. The page's verdict is computed
   from the ten timings, not written in advance.
-- **Notices come with `PROFILE` and `EXPLAIN`.** A plain run of the same statement carried none, which is why
-  the page profiles every run.
+- **In the WebAssembly build, notices come only with `PROFILE` and `EXPLAIN`.** A plain run of the same
+  statement carried none there, which is why the page profiles every run. On the command line and over the MCP
+  server a plain run carries them.
 - **Found in Relate 1.5.0: a shortest path with a filter on each leg and no upper bound ends the process.**
   `SHORTEST 1 (…)-[r:ROUTE WHERE r.km < 6000]->+(…)` stopped the command line with "thread 'relate-query' has
   overflowed its stack" and no answer. With `{1,3}` in place of `+` it answered. Both statements and what came
@@ -77,7 +78,16 @@ and 100 for the first one.
   ```
  In the browser the same statement stops Relate's engine with
   "Maximum call stack size exceeded"; the page says so, starts the engine again and fills the store again, and
-  the browser check covers that. This is offered to the Relate team as a report, with the store to repeat it on.
+  the browser check covers that. It needs the filter written inside the relationship pattern and no upper bound:
+  the same question written with `WHERE all(x IN relationships(p) WHERE x.km < 6000)` answers (Relate's execute
+  time: <!-- fact:inline.allMs -->4<!-- /fact --> ms), and on the 20-node decision trace the inline form answers
+  too. Not yet filed with the Relate team. Recorded by `node spike/11-inline-predicate.mjs` in
+  `spike/results/11-inline-predicate.json`.
+- **Found in Relate 1.5.0: an inline relationship predicate sends `SHORTEST 1` to full enumeration.** With the
+  same inline filter and a bound of `{1,3}`, Relate's profiled plan shows the walker running the pattern in
+  <!-- fact:inline.expansions -->534,470<!-- /fact --> hop expansions (`frontier-declined full-enumeration`),
+  <!-- fact:inline.boundedMs -->1,675<!-- /fact --> ms, for an answer of one flight (the same file). Not yet
+  filed.
 
 ## An agent, over Relate's MCP server
 
@@ -95,11 +105,22 @@ and 100 for the first one.
   with a parameter, and answered with the two the page's third example finds
   (`spike/results/09-agent-on-the-decision-trace.json`). The trace is invented; the run shows an agent reading
   connected context through Relate, not that the context is real.
-- Both are single runs, and neither is part of the checks, because each costs a model call. The server is
+- `node spike/12-agent-with-and-without-why.mjs` asked the agent why example 4 is slow, and for a faster
+  statement only if it answers the same question: three runs with Relate's MCP server alone (A), three with
+  `tools/why.mjs` as well (B), alternately. Every statement an agent offered was run on the store three times and
+  compared with the original's answer and median time, so the score is mechanical; the answers are kept beside
+  it. Both conditions found the same-answer statement in every run, and none offered a different question. B
+  was quicker and named Relate's reason from its plan; A found the fix by timing variants. A first batch of A
+  runs, made the same day through a shell that passed the prompt differently, gave the same three-of-three; it
+  was run again so that both conditions were started the same way.
+- These are single runs, and none is part of the checks, because each costs a model call. The server is
   Relate's own and unchanged; the page is not involved.
-- `node spike/10-mcp-and-the-plan.mjs` asked the server's read tool for a plan: it answers a statement and
-  refuses the same statement with `EXPLAIN` or `PROFILE`. So over MCP an agent gets an answer and not the reason
-  it was slow. `node tools/why.mjs "<statement>" --store <file.rl>` prints the reason on the command line: Relate's
+- `node spike/10-mcp-and-the-plan.mjs` asked the server's read tool the slow count of paths (example 10). Its
+  answer holds the rows, the times, the notices with their remedies, and a plan that is not profiled
+  (`"profiled": false`, no actual rows, no `kernel.rung`, no `frontier_decline`). The same statement with
+  `EXPLAIN` or `PROFILE` in front is refused (`unexpected token "EXPLAIN" EXPLAIN EXPLAIN …`): the tool adds its
+  own `EXPLAIN`. So over MCP an agent sees `strategy: FrontierNfa` and the time, and not which rung ran or why
+  the frontier declined. `node tools/why.mjs "<statement>" --store <file.rl>` prints the reason on the command line: Relate's
   plan, the page's reading of it, and the page's suggestion.
 
 ## What we needed from Relate and worked around
@@ -108,14 +129,16 @@ Offered as feedback, from building this in two days. Each is what we saw in 1.5.
 
 - **No way to cancel a statement in the WebAssembly build.** The page runs Relate on a worker and replaces the
   worker when a time limit passes, then fills the store again (`docs/js/engine.js`).
-- **Notices only with `PROFILE` and `EXPLAIN`.** A plain run carries none, so the page profiles every run.
+- **In the WebAssembly build, notices only with `PROFILE` and `EXPLAIN`.** A plain run carries none there, so
+  the page profiles every run.
 - **A subquery's body is not in the plan.** A write inside `CALL { }` cannot be told from the plan, so the page
   does not run such a statement a second time to light it.
-- **The MCP read tool refuses `EXPLAIN` and `PROFILE`** (`spike/results/10-mcp-and-the-plan.json`). An agent
-  cannot ask why a statement was slow through it.
+- **The MCP read tool's plan is not profiled, and it refuses `PROFILE`** (it adds its own `EXPLAIN`;
+  `spike/results/10-mcp-and-the-plan.json`). An agent sees the notices and the time, and not which rung ran or
+  why the frontier declined.
 - **`strategy:` in a plan's details does not name what ran.** The rung that ran is in `kernel.rung`; the page
   adds a sentence to say so.
-- **The stack overflow above.**
+- **The two findings above:** the stack overflow, and full enumeration for an inline predicate.
 
 ## The checks, and what was run
 
@@ -132,7 +155,7 @@ last line each command printed:
 
 ```text
 npm test                                  # tests 78, # pass 78, # fail 0
-node tools/check-numbers.mjs              74 passed, 0 failed
+node tools/check-numbers.mjs              86 passed, 0 failed
 node tools/check-mcp.mjs                  6 passed, 0 failed
 node test/check-browser.mjs               135 passed, 0 failed    (headless Chrome 158)
 ```

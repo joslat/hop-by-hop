@@ -68,6 +68,10 @@ for (const [, name, written] of marks) {
   const value = valueOf(fact);
   check(`README ${name}`, written.trim() === number.format(value), `written ${written.trim()}, ${fact.recorded ? `the recorded run (${fact.recorded}) says` : fact.constantIn ? 'the code says' : fact.megabytesOf ? 'the file is' : 'the store says'} ${number.format(value)}`);
 }
+// Every file of the repository that the README or REPRODUCE.md names (in a command or in code) must exist.
+const named = [...new Set([...readme.matchAll(/(?<![\w/.-])((?:demo|docs|tools|test|data|spike|design|video)\/[\w./-]+\.(?:cypher|mjs|json|rl|md|html|png|svg|js|yml))/g)].map((m) => m[1]))];
+const missing = named.filter((file) => !existsSync(path.join(root, file)));
+check(`every file the README names exists (${named.length} named)`, missing.length === 0, missing.join(', '));
 const used = new Set(marks.map((m) => m[1]));
 for (const fact of facts) if (!used.has(fact.name)) check(`tools/facts.json ${fact.name}`, false, 'listed, and not used in the README');
 // A number of four digits or more that stands outside a mark was typed by hand, with a thousands comma or without. Addresses, hashes, code and

@@ -92,6 +92,8 @@ function main(argv) {
   const store = value('store') ?? 'demo/flights.rl';
   const most = Math.max(0, Number(value('rows') ?? 10) || 0);
   const file = [what, path.resolve(root, what)].find((p) => existsSync(p));
+  // A word that names a file and does not exist is an error, never a statement for Relate.
+  if (!file && (/\.cypher$/i.test(what) || (!/\s/.test(what) && /[\\/]/.test(what)))) { console.error(`No such file: ${what}`); return 2; }
   // A query file starts with comment lines that say what it returns; Relate gets the statement only.
   const statement = (file ? readFileSync(file, 'utf8') : what).split('\n').filter((line) => !line.startsWith('//')).join('\n').trim().replace(/^(?:PROFILE|EXPLAIN)\s+/i, '');
   const ask = (text) => {

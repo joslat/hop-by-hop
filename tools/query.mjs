@@ -24,6 +24,8 @@ if (!what) { console.error('Usage: node tools/query.mjs <file.cypher | "statemen
 const binary = findRelate(value('relate'));
 const store = value('store') ?? 'demo/flights.rl';
 const fromFile = existsSync(path.resolve(root, what)) || existsSync(what);
+// A word that names a file and does not exist is an error, never a statement for Relate.
+if (!fromFile && (/\.cypher$/i.test(what) || (!/\s/.test(what) && /[\\/]/.test(what)))) { console.error(`No such file: ${what}`); process.exit(2); }
 const text = fromFile ? readFileSync(existsSync(what) ? what : path.resolve(root, what), 'utf8') : what;
 // A query file starts with comment lines that say what it returns; Relate gets the statement only.
 const statement = text.split('\n').filter((line) => !line.startsWith('//')).join('\n').trim();

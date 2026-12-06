@@ -110,8 +110,15 @@ export function readings(op) {
   // The details name one strategy and kernel.rung another: said only for that case, and only what ADR-0538 says.
   if (op.kernel && op.kernel !== 'frontier-nfa' && /strategy: FrontierNfa/.test(op.details)) out.push({ ...RUNGS, text: `The details say strategy: FrontierNfa and kernel.rung says ${op.kernel}. The two do not contradict each other: Relate chooses the rung while the statement runs, inside this one operator, so the plan's details read the same whichever rung runs. kernel.rung names the one that ran.` });
   if (op.frontierDecline) {
-    const why = { 'path-count': 'because the statement asks for a count of paths; Relate enumerates the paths for that', 'full-enumeration': 'because the statement asks for the paths themselves; Relate enumerates them for that', cost: 'on cost', 'nfa-shape': 'on the shape of the pattern' }[op.frontierDecline];
-    out.push({ ...DECLINES, text: why ? `The frontier rung declined ${why}.` : `The frontier rung declined, and Relate gives the reason as ${op.frontierDecline}.` });
+    // Only what Relate's records say of each reason (its specification groups the four consumer reasons): the page
+    // does not explain further than that. A reason not listed here is named and nothing more.
+    const consumer = { 'path-count': ', here a count of paths', 'full-enumeration': '', 'ordered-cap': '', 'path-consumer': '' };
+    const other = { cost: 'on cost: Relate\'s cost gate priced the clause as bound by its output', 'nfa-shape': 'on the shape of the pattern: it does not compile to the frontier\'s automaton (an untyped hop, for example)', conjunct: 'on a WHERE condition outside what the frontier can carry' };
+    const r = op.frontierDecline;
+    const text = r in consumer
+      ? `The frontier rung declined with the reason ${r}: one of the reasons Relate gives when what consumes the pattern needs every row or the whole multiset of paths${consumer[r]}.`
+      : r in other ? `The frontier rung declined ${other[r]}.` : `The frontier rung declined, and Relate gives the reason as ${r}.`;
+    out.push({ ...DECLINES, text });
   }
   return out;
 }
