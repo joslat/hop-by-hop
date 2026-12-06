@@ -1,8 +1,5 @@
 <p align="center">
-  <picture>
-    <source media="(prefers-color-scheme: dark)" srcset="docs/img/logo.png">
-    <img src="docs/img/logo-on-light.png" alt="Three hops between four dots, and a rabbit leaping over them" width="260">
-  </picture>
+  <img src="docs/img/banner.png" alt="The Hop by Hop mark, three hops between four dots with a rabbit leaping over them, over a faded world map of flights lit hop by hop from Zurich. Hop by Hop: see what your path query actually did.">
 </p>
 
 # Hop by Hop
@@ -10,27 +7,37 @@
 **See what your path query actually did.**
 
 **Open it: <https://azuresamurai.blog/hop-by-hop/>.** Relate runs in your browser tab; nothing to install, no
-key, no server of ours. The first example runs by itself.
+key, no server of ours. The first example runs by itself. [For judges](#for-judges): what to look at, and how long
+it takes.
+
+<!-- The film: once it is uploaded, add "[The film](its address)." after the sentence above. -->
 
 You have just written a path query on [Relate](https://github.com/relatedb/relate). You waited, you got a
-number, and you do not know whether the number or the wait is right. Hop by Hop runs the query on Relate and
-shows what happened: the paths its pattern matches light on the graph one hop at a time (fetched by a second,
-read-only query), and Relate's own plan, timings and notices sit beside them.
+number, and you do not know whether the number or the wait is right. Ask where three flights from Zurich can
+take you, and count: `count(*)` returns <!-- fact:zrh.paths3 -->856,757<!-- /fact -->. Those are paths; they
+reach <!-- fact:zrh.within3 -->2,792<!-- /fact --> airports, Zurich included. Hop by Hop runs your query on Relate
+and shows what happened: the paths its pattern matches light on the graph one hop at a time, and Relate's own
+plan, timings and notices sit beside them, so you can see which question you asked and why it took as long as it
+did.
+
+For a developer who writes path queries on Relate, or whose agent writes them.
 
 <table>
   <tr>
-    <td width="47%"><img src="docs/img/hops.png" alt="The world map of the flights graph with the paths of the first example lit from Zurich, each hop in its own colour"></td>
-    <td width="53%"><img src="docs/img/two-questions.png" alt="Two runs side by side: a count of paths that Relate's walker took seconds over, and a count of the airports those paths reach that its frontier rung answered in milliseconds, with the elapsed times as bars on one scale"></td>
+    <td width="60%"><img src="docs/img/two-questions.png" alt="Two runs side by side: a count of paths that Relate's walker took seconds over, and a count of the airports those paths reach that its frontier rung answered in milliseconds, with the elapsed times as bars on one scale"></td>
+    <td width="40%"><img src="docs/img/hops.png" alt="The world map of the flights graph with the paths of the first example lit from Zurich, coloured by hop, and the legend of the hop colours under it"></td>
   </tr>
   <tr>
-    <td>The first example, as it opens: the fewest flights from Zurich to everywhere, each hop its own colour.</td>
-    <td>A slow count of <!-- fact:zrh.paths3 -->856,757<!-- /fact --> paths, and the page's suggestion run beside it: the <!-- fact:zrh.within3 -->2,792<!-- /fact --> airports they reach. Two different questions, and the page says so. One run each, in a browser tab.</td>
+    <td>Three flights from Zurich: a slow count of <!-- fact:zrh.paths3 -->856,757<!-- /fact --> paths, and the page's suggestion run beside it, the <!-- fact:zrh.within3 -->2,792<!-- /fact --> airports they reach. Two different questions, and the page says so. One run each, in a browser tab (Relate's WebAssembly build).</td>
+    <td>The first example, as it opens: the fewest flights from Zurich to every airport it reaches, coloured by hop (hops 5 and later share one colour).</td>
   </tr>
 </table>
 
 ## Contents
 
 - [Try it now](#try-it-now): five steps on the live page
+- [One statement we did not write](#one-statement-we-did-not-write): a shape from Relate's own design record,
+  measured two ways
 - [What you get from it](#what-you-get-from-it)
 - [For judges](#for-judges): what to look at for each criterion, and how long it takes
 - [Three ways in](#three-ways-in): the browser, the command line, an agent over MCP
@@ -52,8 +59,8 @@ On the live page, with nothing to install (checked in headless Chrome; Firefox, 
 2. **[A slow count of paths](https://azuresamurai.blog/hop-by-hop/#d=flights&e=10)** (example 10). Read the line under the map and the plan
    card: Relate's walker followed every path. Press **Run it as B** on the page's suggestion: the airports, a
    different question, side by side.
-3. **[A decision trace](https://azuresamurai.blog/hop-by-hop/#d=decisions&e=4)**, a small graph of context for agents: the work that followed a
-   decision later replaced.
+3. **[An invented decision trace](https://azuresamurai.blog/hop-by-hop/#d=decisions&e=4)**, a small graph of context for agents: the work that
+   followed a decision later replaced.
 4. **[The bridges of Königsberg](https://azuresamurai.blog/hop-by-hop/#d=konigsberg&e=2)**: a walk over all seven bridges. Relate finds none,
    because a path never uses the same relationship twice.
 5. **Your own graph.** In the data-set picker, choose "Your own graph (paste a script)", press **Use a sample**,
@@ -61,6 +68,19 @@ On the live page, with nothing to install (checked in headless Chrome; Firefox, 
 
 Every run is kept under Runs; pin any two as A and B to compare them. The address carries the question on
 screen, so you can copy it to share it (a statement or script too long for a link is said so).
+
+## One statement we did not write
+
+Relate's design record
+[ADR-0582](https://github.com/relatedb/relate/blob/main/docs/adr/0582-frontier-boundary-pair-and-decline-reason.md)
+quotes "the common distinct-reach statements": `WHERE a <> b WITH DISTINCT a, b RETURN count(*)`. With a `MATCH`
+of ours for three flights from Zurich, Relate 1.5.0 runs that shape on the frontier rung in
+<!-- fact:adr.fastMs -->20.4<!-- /fact --> ms. Move the comparison after `DISTINCT` and the answer is the same,
+<!-- fact:adr.reached -->2,791<!-- /fact --> airports (`a <> b` leaves out Zurich itself), but the frontier declines
+(`full-enumeration`) and the walker takes <!-- fact:adr.slowMs -->1,246.3<!-- /fact --> ms,
+<!-- fact:adr.ratio -->61.1<!-- /fact --> times as long (medians of five alternating runs, native binary;
+`spike/results/13-a-statement-from-relate.json`). Nothing in the two statements' text says which one is slow;
+Relate's plan does, and `tools/why.mjs` prints it. The page has no suggestion for this case.
 
 ## What you get from it
 
@@ -79,16 +99,7 @@ screen, so you can copy it to share it (a statement or script too long for a lin
   | Native binary, one profiled run (`spike/results/08-profile-on-the-command-line.json`) | <!-- fact:cli.pathsMs -->1,483<!-- /fact --> ms | |
   | Browser tab, one run | several seconds; the film shows the time of its own run | |
 
-- **A statement we did not write.** Relate's design record
-  [ADR-0582](https://github.com/relatedb/relate/blob/main/docs/adr/0582-frontier-boundary-pair-and-decline-reason.md)
-  quotes "the common distinct-reach statements": `WHERE a <> b WITH DISTINCT a, b RETURN count(*)`. With a
-  `MATCH` of ours for three flights from Zurich, Relate 1.5.0 runs that shape on the frontier rung:
-  <!-- fact:adr.fastMs -->20.4<!-- /fact --> ms. Move the comparison after `DISTINCT` and the answer is the same,
-  <!-- fact:adr.reached -->2,791<!-- /fact --> airports, but the frontier declines (`full-enumeration`) and the
-  walker takes <!-- fact:adr.slowMs -->1,246.3<!-- /fact --> ms, <!-- fact:adr.ratio -->61.1<!-- /fact --> times as
-  long (medians of five alternating runs, native binary; `spike/results/13-a-statement-from-relate.json`).
-  Nothing in the two statements' text says which one is slow; Relate's plan does, and `tools/why.mjs` prints it.
-  The page has no suggestion for this case.
+- **A statement we did not write:** see [above](#one-statement-we-did-not-write).
 
 It works on three bundled graphs and on **your own**: paste a script of Cypher statements and it is built in the
 tab. For a store you already have, `node tools/store-to-script.mjs your.rl` writes it out as such a script, and
@@ -105,17 +116,27 @@ node tools/serve.mjs
 
 Then open <http://127.0.0.1:8080/>. It is the same page, served from your machine.
 
-![The page after the first example: the map with seven hops lit from Zurich, each hop its own colour, and Relate's timings and plan beside it](docs/img/opening-example.png)
+![The page after the first example, as a laptop shows it: the examples, the map with seven hops lit from Zurich, coloured by hop, and Relate's timings beside it](docs/img/opening-example.png)
 
 ## For judges
 
-| What is scored | Where to look | Time |
+| What is scored | Do this | Time |
 |---|---|---|
-| Relate and connected context | Example 1: the paths light hop by hop, and the fields in the Timings, Plan and Notices panels are Relate's `PROFILE` output; the sentences are the page's, and are marked. Then the data set "A decision trace": example 1 finds what D9 cites one hop back, example 2 what it rests on at any depth. The same graphs are `.rl` files for the command line and an agent | 2 minutes |
-| Functionality and completeness | Press example 4: two suggestions; "Run it as B" on the first keeps the answer. Press example 10, read the suggestion, press "Run it as B": a different question. Press Apply on the "Missing index" notice. Press an airport on the map. Choose "Your own graph", "Use a sample", "Load it". To see a run stopped: set "Stop a run after" to 1 second and run example 10 | 4 minutes |
-| Usefulness | Example 10 against example 5 under Runs: the same pattern, a count of paths against a count of airports, with Relate's plan saying why the work differs | 1 minute |
+| Relate and connected context | [Open the page](https://azuresamurai.blog/hop-by-hop/): example 1 runs by itself. The fields in the Timings, Plan and Notices panels are Relate's `PROFILE` output; the sentences marked as the page's reading are ours. Then [the invented decision trace: what D9 rests on, at any depth](https://azuresamurai.blog/hop-by-hop/#d=decisions&e=2). The same graphs are `.rl` files for the command line and an agent | 2 minutes |
+| Functionality and completeness | [Example 10](https://azuresamurai.blog/hop-by-hop/#d=flights&e=10): wait for it, read the line under the map, press **Run it as B**. Then the checklist below | 4 minutes |
+| Usefulness | Example 10 and its **Run it as B**: the paths and the airports side by side, and Relate's plan saying why the work differs | 1 minute |
 | Documentation and reproducibility | This file, then [REPRODUCE.md](REPRODUCE.md). `node tools/check-numbers.mjs` compares every marked number with the stores, or with the recorded run for a timing | 2 minutes |
-| Creativity | The matched paths are on screen, fetched by a second read-only statement and drawn only from the data. In the data-set picker, the seven bridges of Königsberg | 1 minute |
+| Creativity | The matched paths, lit hop by hop and drawn only from the data. Then [the seven bridges of Königsberg](https://azuresamurai.blog/hop-by-hop/#d=konigsberg&e=2): Relate finds no walk over all seven | 1 minute |
+
+The functionality checklist, on the live page:
+
+1. On example 1, press **Apply** on Relate's notice "Missing index": five runs, the index, five runs, and the
+   page's verdict.
+2. Press [example 4](https://azuresamurai.blog/hop-by-hop/#d=flights&e=4): two suggestions; **Run it as B** on the
+   first keeps the answer.
+3. Press an airport on the map: the page asks from it, with the airport as `$from`.
+4. In the data-set picker, choose "Your own graph (paste a script)", **Use a sample**, **Load it**.
+5. To see a run stopped: set "Stop a run after" to 1 second and run example 10.
 
 ## Three ways in
 
@@ -131,10 +152,18 @@ Then open <http://127.0.0.1:8080/>. It is the same page, served from your machin
 
    The script prints the `relate query … --read-only …` command it runs, ready to paste. With `--profile` it
    prints Relate's own plan table, times and notices.
-3. **An agent**, over Relate's own MCP server on the flights file or on the decision trace, read-only. After
-   `node tools/get-relate.mjs`, a coding agent that reads the repository's `.mcp.json` gets Relate's two tools,
-   `read_cypher` and `get_schema`. It is Relate's stock server: the page is not involved. Three experiments with a
-   coding agent, run with no person at the keys, are recorded in `spike/results/`:
+3. **An agent**, over Relate's own MCP server on the flights file or on the decision trace, read-only. In short:
+   told that example 4 is slow and asked why, a coding agent found the same-answer fix
+   <!-- fact:why.aFound -->3<!-- /fact --> of <!-- fact:why.aRuns -->3<!-- /fact --> times with Relate's MCP server
+   alone and <!-- fact:why.bFound -->3<!-- /fact --> of <!-- fact:why.bRuns -->3<!-- /fact --> with `tools/why.mjs`
+   as well; with `why.mjs`, <!-- fact:why.bNamed -->3<!-- /fact --> of its answers named what Relate's plan
+   reports, instead of <!-- fact:why.aNamed -->1<!-- /fact -->, and its median run took
+   <!-- fact:why.bSeconds -->26<!-- /fact --> s instead of <!-- fact:why.aSeconds -->59<!-- /fact --> s. One task,
+   three runs each.
+
+   After `node tools/get-relate.mjs`, a coding agent that reads the repository's `.mcp.json` gets Relate's two
+   tools, `read_cypher` and `get_schema`. It is Relate's stock server: the page is not involved. Three experiments
+   with a coding agent, run with no person at the keys, are recorded in `spike/results/`:
    - On the flights, its first statement returned this page's numbers,
      <!-- fact:zrh.within2 -->1,555<!-- /fact --> airports and <!-- fact:zrh.paths2 -->11,880<!-- /fact -->
      paths. Its final answer led with <!-- fact:agent.airports -->1,554<!-- /fact --> and
@@ -142,15 +171,12 @@ Then open <http://127.0.0.1:8080/>. It is the same page, served from your machin
    - On the decision trace, it found the two precedents of decision D9 that were later replaced, each with the
      chain that leads to it.
    - Told that example 4 is slow and asked why, and for a faster statement only if it answers the same question,
-     the agent found one (drop the path name it only counted) in <!-- fact:why.aFound -->3<!-- /fact --> of
-     <!-- fact:why.aRuns -->3<!-- /fact --> runs with Relate's MCP server alone, and in
-     <!-- fact:why.bFound -->3<!-- /fact --> of <!-- fact:why.bRuns -->3<!-- /fact --> with `tools/why.mjs` as
-     well. None offered a different question in its place. With `why.mjs` the median run took
-     <!-- fact:why.bSeconds -->26<!-- /fact --> s instead of <!-- fact:why.aSeconds -->59<!-- /fact --> s, with
-     fewer tool calls, and <!-- fact:why.bNamed -->3<!-- /fact --> of its answers named what Relate's plan
-     reports (the walker, `path-count`), against <!-- fact:why.aNamed -->1<!-- /fact --> without it: without it,
-     the agent timed variants until one was faster. Three runs each, on one task
-     (`spike/results/12-agent-with-and-without-why.json`, every answer and every offered statement in it).
+     the agent found one (drop the path name it only counted) in every run, as counted above. None offered a
+     different question in its place. Either way it timed the statements it tried: without `why.mjs` it timed
+     variants until one was faster; with it, it ran `why.mjs` on the original and on its candidate, a few times
+     each, with fewer tool calls. An answer counts as naming what Relate's plan reports when its explanation names
+     the walker, `path-count`, the frontier, enumeration or every path (a regular expression;
+     `spike/results/12-agent-with-and-without-why.json` has every answer and every offered statement).
 
    Relate's read tool gives an agent the rows, the times, the notices with their remedies, and a plan; but the
    plan is not profiled (`"profiled": false`, no actual rows), and a statement that starts with `EXPLAIN` or
@@ -173,7 +199,7 @@ question written another way is not.
 
 **What the page does about it.**
 
-- **The run.** The matched paths light on the graph one hop at a time, each hop its own colour. A table beside
+- **The run.** The matched paths light on the graph one hop at a time, coloured by hop. A table beside
   the map says the same in numbers, and one line says how Relate ran the pattern.
 - **Relate's report.** One card per plan operator with estimated and actual rows and its time; which of Relate's
   strategies ran the pattern and why it declined the faster one (the plan fields `kernel.rung` and
@@ -189,7 +215,7 @@ not replace it. It adds the run on the graph, the plan beside it, and the compar
 
 ## How it uses Relate
 
-![How it is built: the page and Relate's WebAssembly build in a browser tab; the same graph as a Relate file for the command line and an agent](docs/img/architecture.png)
+![How it is built: the page and Relate's WebAssembly build in a browser tab; the same graphs as Relate files for the command line and an agent](docs/img/architecture.png)
 
 - **Mode.** In memory in the browser (Relate's WebAssembly build, on a worker), and the same graphs as single
   `.rl` files in the repository.
@@ -246,8 +272,8 @@ node tools/store-to-script.mjs demo/konigsberg.rl --out mine.cypher            #
 ```
 
 The checks, the rebuild of the data and the stores, and what was run are in [REPRODUCE.md](REPRODUCE.md). The page,
-the checks and the tools need no key and no paid service. The three agent experiments in `spike/` called Claude
-Code, a paid model; they are not part of the checks.
+the checks and the tools need no key and no paid service. The three agent experiments in `spike/` ran Claude
+Code, a coding agent that calls a paid model; they are not part of the checks.
 
 ## Where the data lives
 
@@ -287,7 +313,7 @@ the hop table's column "reached for the first time" shows <!-- fact:zrh.firstAt2
 
 ### The seven bridges of Königsberg
 
-![The four land masses of Königsberg and the seven bridges, drawn by the page as a diagram](docs/img/konigsberg.png)
+![The four land masses of Königsberg and the seven bridges, drawn by the page as a diagram, after asking for a walk over all seven: nothing lights, and the page's note says why](docs/img/konigsberg.png)
 
 A rule of Cypher, small enough to watch: a path never uses the same relationship twice, which is exactly "cross
 each bridge only once".
@@ -379,3 +405,7 @@ agent measured Relate, wrote the design, the code, the checks, the pictures and 
 No file was copied from another project. Three approaches are carried over from the owner's earlier project
 Constellate: a pinned Relate binary checked by hash, a store built by fixed statements with parameters, and a
 headless-browser check of the page.
+
+<!-- TODO, only once the film's music is made with ACE-Step and is in the film: add "The film's music was made with
+ACE-Step, a music-generation model run locally on the owner's computer; the voice is the owner's own recording." -->
+
