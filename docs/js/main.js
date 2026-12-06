@@ -190,11 +190,30 @@ function drawLighting() {
   drawHops();
 }
 
-/** Puts a finished run's paths on the map. */
+/**
+ * What to say over the map when a run gives no hop to play: [headline, explanation], or null when hops play.
+ * A run that lights nothing looks like a run that did nothing, so the reason is said where the reader looks.
+ */
+function mapMessage(record) {
+  const lens = record?.lens;
+  if (!lens) return record?.status === 'error' ? ['Relate refused the statement.', 'Its message is under Result.'] : null;
+  const note = exampleOf(record.statement)?.shows ?? '';
+  const nodeWord = state.dataset?.nodeWord ?? 'nodes';
+  if (lens.source === 'none') return ['Nothing lights up.', lens.why];
+  if (lens.source === 'elements') return ['No hops to play.', `The statement gives no paths the page can order, so the ${number(lens.nodes.length)} nodes and ${number(lens.rels.length)} relationships in its rows are marked together.`];
+  if (lens.paths.length === 0) return ['Nothing lights up: no path matches.', `Relate found no path for this pattern, so there is no hop to show. ${note}`];
+  if (record.hops && record.hops.hops.length === 0) return ['No relationship is walked.', `This statement matches ${nodeWord} only, so the ${number(record.hops.starts.size)} it matches are ringed and nothing travels. ${note}`];
+  return null;
+}
+
+/** Puts a finished run's paths on the map, or says over the map why there are none. */
 function light(record) {
   if (record?.hops) map.setPaths(record.hops);
   else if (record?.lens?.source === 'elements') map.setElements({ nodes: record.lens.nodes, rels: record.lens.rels });
   else map.clearLit();
+  const message = mapMessage(record), box = $('mapmsg');
+  box.hidden = message === null;
+  if (message) { box.firstElementChild.textContent = message[0]; box.lastElementChild.textContent = message[1]; }
 }
 
 /** Shows an earlier run again: its panels and its paths. Nothing is run. */
@@ -246,6 +265,7 @@ async function run({ explainOnly = false, repeat = 1, label = null, held = false
   const limitMs = Math.min(120, Math.max(1, Number($('limit').value) || 20)) * 1000;
   state.busy = true; state.selected = null; setControls();
   map.clearLit();
+  $('mapmsg').hidden = true;
   $('example-note').textContent = exampleOf(text)?.shows ?? '';
   const started = performance.now();
   let stage = '';
@@ -378,6 +398,7 @@ async function open(name, asked = {}) {
   Object.assign(state, { runs: [], current: null, pinA: null, pinB: null, outcome: null, baseIndexes: null, indexes: null, selected: null });
   state.added.clear();
   map.clearLit();
+  $('mapmsg').hidden = true;
   $('indexes').textContent = '';
   draw();
   $('dataset').replaceChildren(...list.datasets.map((d) => el('option', { value: d.name, text: d.title })));

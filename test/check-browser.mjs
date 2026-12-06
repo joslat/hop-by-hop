@@ -320,6 +320,13 @@ try {
   await page.screenshot({ path: path.join(shots, 'konigsberg.png'), clip: await page.$eval('#map', (e) => { const b = e.getBoundingClientRect(); return { x: b.left, y: b.top + window.scrollY, width: b.width, height: b.height }; }) });
   const seven = await runBy(() => page.click('#examples button[data-example="2"]'));
   check('all seven bridges: Relate finds no walk, and nothing is lit', seven.profile.rows[0].walks === 0 && seven.lens.paths === 0 && /Nothing is lit: no path matches/.test(await text('#lit-summary')), await text('#lit-summary'));
+  const overMap = async () => ((await page.$eval('#mapmsg', (e) => e.hidden)) ? null : await text('#mapmsg'));
+  check('and the map says so in words, with the example\'s explanation', /Nothing lights up: no path matches\..*Euler's answer/.test(await overMap() ?? ''), (await overMap() ?? '').slice(0, 110));
+  const degrees = await runBy(() => page.click('#examples button[data-example="3"]'));
+  check('a statement that walks no relationship says that over the map', degrees.rowsTotal === 4 && /No relationship is walked\..*the 4 it matches are ringed/.test(await overMap() ?? ''), (await overMap() ?? '').slice(0, 110));
+  await runBy(() => page.click('#examples button[data-example="1"]'));
+  check('when hops play there is no message over the map', (await overMap()) === null);
+  await played();
   const kneiphof = await page.evaluate(async () => { const r = await window.hopByHop.engine.run("MATCH (a:Land {name: 'Kneiphof'}) RETURN id(a) AS id"); const box = document.getElementById('map').getBoundingClientRect(); const [x, y] = window.hopByHop.map.screenOf(r.envelope.rows[0].id); return [box.left + x, box.top + y]; });
   const fromIsland = await runBy(() => page.mouse.click(kneiphof[0], kneiphof[1]));
   check('pressing a land mass asks from it', /\{name: 'Kneiphof'\}/.test(fromIsland.statement) && JSON.stringify(fromIsland.profile.rows.map((r) => r.walks)) === '[5,10,24,56,88,48]', JSON.stringify(fromIsland.profile.rows.map((r) => r.walks)));

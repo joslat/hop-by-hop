@@ -70,7 +70,10 @@
 
     <section class="col graph" aria-labelledby="graph-title">
       <h2 id="graph-title"><span class="stepno">2</span> Graph</h2>
-      <div id="map" role="img" aria-label="The graph as the store holds it, with the paths of the last run lit hop by hop. The table under it says the same in numbers."></div>
+      <div class="mapwrap">
+        <div id="map" role="img" aria-label="The graph as the store holds it, with the paths of the last run lit hop by hop. The table under it says the same in numbers."></div>
+        <div id="mapmsg" class="mapmsg" role="status" aria-live="polite" hidden><strong></strong><span></span></div>
+      </div>
       <div class="mapbar">
         <button id="play" type="button" disabled>Play</button>
         <button id="prev" type="button" disabled aria-label="Previous hop">◀ Hop</button>

@@ -167,6 +167,12 @@ pre.error { white-space: pre-wrap; border-left: 3px solid var(--most); }
 
 /* Map */
 .map { position: relative; width: 100%; border: 1px solid var(--line); border-radius: 8px; overflow: hidden; touch-action: none; cursor: grab; background: light-dark(#ffffff, #14171c); }
+/* When a run lights nothing, or no hop, the map says so in words, where the reader is looking. */
+.mapwrap { position: relative; }
+.mapmsg { position: absolute; left: 50%; top: .8rem; translate: -50% 0; width: min(92%, 34rem); z-index: 3; display: flex; flex-direction: column; gap: .2rem; padding: .7rem .9rem; border-radius: 8px; background: var(--panel); border: 2px solid var(--most); box-shadow: 0 6px 20px rgb(0 0 0 / .25); pointer-events: none; }
+.mapmsg[hidden] { display: none; }
+.mapmsg strong { font-size: 1.02rem; }
+.mapmsg span { font-size: .9rem; color: var(--muted); }
 .map.pointing { cursor: pointer; }
 .map.dragging { cursor: grabbing; }
 .switch { font-size: .87rem; color: var(--fg); margin: 0; }

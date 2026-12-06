@@ -14,14 +14,14 @@
       "file": "02-all-seven.cypher",
       "title": "And over all seven?",
       "statement": "MATCH p = (:Land)-[:BRIDGE]-{7}(:Land)\nRETURN count(p) AS walks",
-      "shows": "The question the people of Königsberg asked, as a path query."
+      "shows": "This is the question the people of Königsberg asked. A walk over all seven would cross every bridge once, and there is none: that is Euler's answer, given here by a path query."
     },
     {
       "n": 3,
       "file": "03-bridges-at-each-land.cypher",
       "title": "How many bridges touch each land mass?",
       "statement": "MATCH (a:Land)\nRETURN a.name AS land, COUNT { (a)-[:BRIDGE]-() } AS bridges\nORDER BY bridges DESC, land",
-      "shows": "Euler's argument: a walk over every bridge once can have at most two land masses with an odd number of bridges, its start and its end."
+      "shows": "Read the rows under Result: every land mass has an odd number of bridges. Euler's argument: a walk over every bridge once can have at most two such land masses, its start and its end."
     },
     {
       "n": 4,
