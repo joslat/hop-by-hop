@@ -204,7 +204,7 @@ No key and no paid service is used anywhere. `.env.example` says so.
   With reduced motion nothing travels.
 - Pressing an airport on the map asks the first example's question from that airport. Two switches under the
   map: the view follows the hops, and the rabbit in the header hops along.
-- Paths come from the result when it holds them. Otherwise the page derives a second statement, shows it, and
+- Paths come from the result when it holds them; paths of one row that join end to start light as one journey. Otherwise the page derives a second statement, shows it, and
   runs it only if Relate's plan for it has read operators only.
 - At most <!-- fact:cap -->15,000<!-- /fact --> paths are lit. Beyond that the page lights the first ones Relate
   produced and says they are not a sample.

@@ -8,7 +8,7 @@
 // one { id, type: 'done', result } or { id, type: 'failed', message, trap }.
 import init, { RelateDb, renderResult } from '../vendor/relate-wasm/relate.js';
 import { isWasmTrap } from '../vendor/relate-wasm/trap.js';
-import { pathsOfValues } from './lens.js';
+import { journeysOfRows } from './lens.js';
 
 const BATCH = 5000;                        // rows per load statement run
 const KEEP_ROWS = 500;                     // rows of a result sent to the page unless the caller asks for more
@@ -74,11 +74,7 @@ const handlers = {
     // path carries every node's properties, so the paths themselves are not sent to the page in bulk.
     let resultPaths = null;
     const pathColumns = pathsCap > 0 && !envelope.error ? envelope.columns.filter((_, i) => envelope.columnTypes?.[i] === 'PATH') : [];
-    if (pathColumns.length) {
-      const values = [];
-      for (const row of envelope.rows) { for (const c of pathColumns) values.push(row[c]); if (values.length > pathsCap) break; }
-      resultPaths = { columns: pathColumns, ...pathsOfValues(values, pathsCap) };
-    }
+    if (pathColumns.length) resultPaths = { columns: pathColumns, ...journeysOfRows(envelope.rows, pathColumns, pathsCap) };
     if (rowsTotal > keepRows) envelope.rows = envelope.rows.slice(0, keepRows);
     // Relate's own rendering of the same envelope (a table, or Gram text for graph values), for small results.
     let rendered = null;

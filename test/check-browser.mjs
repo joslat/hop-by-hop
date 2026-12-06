@@ -258,6 +258,16 @@ try {
   check('both can be switched off, and the choice is remembered', (await page.evaluate(() => window.hopByHop.state.rabbitHops)) === hopsAfter && Math.abs((await page.evaluate(() => window.hopByHop.map.view.scale)) - worldScale) < 0.5 && (await page.evaluate(() => localStorage.getItem('hopbyhop.rabbit') + ' ' + localStorage.getItem('hopbyhop.follow'))) === 'off off');
   await page.click('#rabbit');
 
+  // ---- A phrase that stands for a statement: a trip of four legs that light as one journey ----------------
+  await type('Office Hops');
+  const trip = await runBy(() => page.click('#run'));
+  check('typing "office hops" runs a trip of four shortest-path legs, and the box shows the real statement', trip.status === 'ok' && trip.rowsTotal === 1 && /^MATCH p1 = SHORTEST 1/.test(await page.$eval('#statement', (e) => e.value)) && /Office hops: from San Francisco/.test(await text('#example-note')), (await text('#example-note')).slice(0, 70));
+  check('the legs join, so they light as one journey, one relationship a hop', trip.lens.source === 'result' && trip.lens.paths === 1 && trip.hops.rows.length >= 4 && trip.hops.rows.every((r) => r[1] === 1) && trip.hops.rows.at(-1)[4] === 1, JSON.stringify(trip.hops.rows.map((r) => r[1])));
+  await played();
+  await page.click('#fit');
+  await page.screenshot({ path: path.join(shots, 'office-hops.png'), clip: await page.$eval('#map', (e) => { const b = e.getBoundingClientRect(); return { x: b.left, y: b.top + window.scrollY, width: b.width, height: b.height }; }) });
+  await page.click('#world');
+
   // ---- The address carries the question -----------------------------------------------------------------
   await runBy(() => page.click('#examples button[data-example="3"]'));
   check('after an example, the address names it', (await page.evaluate(() => location.hash)) === '#d=flights&e=3', await page.evaluate(() => location.hash));

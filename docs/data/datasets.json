@@ -18,6 +18,13 @@
         "hint": "Press to ask: fewest flights from here",
         "statement": "MATCH p = ANY SHORTEST (:Airport {KEY})-[:ROUTE]->+(x:Airport)\nRETURN length(p) AS flights, count(*) AS airports\nORDER BY flights"
       },
+      "phrases": {
+        "about": "Typing one of these phrases in the statement box and running it puts the statement below in the box and runs that. It is not listed among the examples.",
+        "office hops": {
+          "says": "Office hops: from San Francisco to London, Malmö and Munich and home again, by the fewest flights for each leg. Each leg is one path; the legs join, so they light as one journey.",
+          "statement": "MATCH p1 = SHORTEST 1 (:Airport {iata: 'SFO'})-[:ROUTE]->+(:Airport {iata: 'LHR'})\nMATCH p2 = SHORTEST 1 (:Airport {iata: 'LHR'})-[:ROUTE]->+(:Airport {iata: 'MMX'})\nMATCH p3 = SHORTEST 1 (:Airport {iata: 'MMX'})-[:ROUTE]->+(:Airport {iata: 'MUC'})\nMATCH p4 = SHORTEST 1 (:Airport {iata: 'MUC'})-[:ROUTE]->+(:Airport {iata: 'SFO'})\nRETURN p1, p2, p3, p4"
+        }
+      },
       "credit": "Airport and route data from OpenFlights, made available under the Open Database License. The routes are OpenFlights' record as of June 2014, not today's flights.",
       "creditUrl": "https://openflights.org/data.php"
     },

@@ -260,13 +260,17 @@ function setAddress(statement) {
 
 /** Runs the statement in the box and shows the run. Returns its record. `held`: the caller keeps the page busy. */
 async function run({ explainOnly = false, repeat = 1, label = null, held = false } = {}) {
+  if (!state.ready || (state.busy && !held)) return null;
+  // A phrase the data set knows stands for a statement: the statement replaces it in the box, and is what runs.
+  const phrase = state.dataset?.phrases?.[$('statement').value.trim().toLowerCase()];
+  if (phrase?.statement) { setStatement(phrase.statement); $('example-note').textContent = phrase.says; }
   const text = $('statement').value;
-  if (!text.trim() || !state.ready || (state.busy && !held)) return null;
+  if (!text.trim()) return null;
   const limitMs = Math.min(120, Math.max(1, Number($('limit').value) || 20)) * 1000;
   state.busy = true; state.selected = null; setControls();
   map.clearLit();
   $('mapmsg').hidden = true;
-  $('example-note').textContent = exampleOf(text)?.shows ?? '';
+  if (!phrase) $('example-note').textContent = exampleOf(text)?.shows ?? '';
   const started = performance.now();
   let stage = '';
   const ticker = setInterval(() => say(`Running${stage}… ${((performance.now() - started) / 1000).toFixed(1)} s. Stop ends it.`), 100);

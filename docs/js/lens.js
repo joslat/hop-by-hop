@@ -89,6 +89,29 @@ export function pathsOfRows(rows, cap = CAP) {
   return { paths: capped ? paths.slice(0, cap) : paths, capped };
 }
 
+/**
+ * The paths in a result's rows, column by column. Paths of one row that join end to start are one journey: the
+ * second starts where the first ends, so its first relationship is the next hop, not hop 1 again. Paths that do
+ * not join stay separate.
+ */
+export function journeysOfRows(rows, columns, cap = CAP) {
+  const paths = [];
+  for (const row of rows) {
+    let journey = null;
+    for (const column of columns) {
+      const value = row[column];
+      if (!Array.isArray(value) || value.length % 2 !== 1 || value[0]?.kind !== 'node') continue;
+      const rels = value.filter((_, i) => i % 2 === 1).map((r) => r.id), end = value[value.length - 1].id;
+      if (journey && journey.end === value[0].id) { journey.rels.push(...rels); journey.end = end; }
+      else { if (journey) paths.push({ start: journey.start, rels: journey.rels }); journey = { start: value[0].id, rels, end }; }
+    }
+    if (journey) paths.push({ start: journey.start, rels: journey.rels });
+    if (paths.length > cap) break;
+  }
+  const capped = paths.length > cap;
+  return { paths: capped ? paths.slice(0, cap) : paths, capped };
+}
+
 /** Path values of a result (each an array: node, relationship, node, …) as paths. */
 export function pathsOfValues(values, cap = CAP) {
   const paths = [];

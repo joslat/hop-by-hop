@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
 import { hopModel } from '../docs/js/hops.js';
-import { CAP, deriveLens, pathsOfRows, pathsOfValues, topLevelKeywords } from '../docs/js/lens.js';
+import { CAP, deriveLens, journeysOfRows, pathsOfRows, pathsOfValues, topLevelKeywords } from '../docs/js/lens.js';
 
 const TAIL = (v) => `RETURN id(nodes(${v})[0]) AS start, [hop_r IN relationships(${v}) | id(hop_r)] AS rels LIMIT ${CAP + 1}`;
 const words = (text) => topLevelKeywords(text).map((k) => k.word).join(' ');
@@ -95,6 +95,19 @@ test('paths in a result become start and relationship ids', () => {
   const rel = (id, s, e) => ({ kind: 'relationship', id, type: 'R', start_node: s, end_node: e, properties: {} });
   const { paths } = pathsOfValues([[node(1), rel(10, 1, 2), node(2), rel(11, 2, 3), node(3)], [node(7)], null, 'text']);
   assert.deepEqual(paths, [{ start: 1, rels: [10, 11] }, { start: 7, rels: [] }]);
+});
+
+test('paths of one row that join end to start are one journey', () => {
+  const node = (id) => ({ kind: 'node', id, labels: ['A'], properties: {} });
+  const rel = (id, s, e) => ({ kind: 'relationship', id, type: 'R', start_node: s, end_node: e, properties: {} });
+  const leg = (...ids) => ids.flatMap((id, i) => (i === 0 ? [node(id)] : [rel(100 * ids[i - 1] + id, ids[i - 1], id), node(id)]));
+  // Three legs that join, as one row: 1 to 2, 2 to 3 to 4, 4 to 1.
+  const joined = journeysOfRows([{ p1: leg(1, 2), p2: leg(2, 3, 4), p3: leg(4, 1) }], ['p1', 'p2', 'p3']);
+  assert.deepEqual(joined.paths, [{ start: 1, rels: [102, 203, 304, 401] }]);
+  // Legs that do not join stay separate paths; a null path is skipped; each row is its own journey.
+  const apart = journeysOfRows([{ a: leg(1, 2), b: leg(5, 6) }, { a: leg(2, 3), b: null }], ['a', 'b']);
+  assert.deepEqual(apart.paths, [{ start: 1, rels: [102] }, { start: 5, rels: [506] }, { start: 2, rels: [203] }]);
+  assert.deepEqual(journeysOfRows([{ a: leg(1, 2) }, { a: leg(1, 3) }, { a: leg(1, 4) }], ['a'], 2), { paths: [{ start: 1, rels: [102] }, { start: 1, rels: [103] }], capped: true });
 });
 
 test('the hop model: what is lit at each hop', () => {
