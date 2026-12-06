@@ -1,0 +1,28 @@
+{"meta":{
+ "dataset": "konigsberg",
+ "format": 1,
+ "title": "The seven bridges of Königsberg, 1736",
+ "about": "Written by hand for this project: four land masses and the seven bridges over the Pregel between them, as in Euler's problem. The positions x and y are a diagram, not a map.",
+ "source": {
+  "page": "https://de.wikipedia.org/wiki/K%C3%B6nigsberger_Pregelbr%C3%BCcken",
+  "read": "6 December 2026",
+  "note": "The page names the two ends of six of the bridges. For the Schmiedebrücke it says only that the Altstadt and the Kneiphof built it; its ends are taken to be those two. The problem and Euler's argument: https://en.wikipedia.org/wiki/Seven_Bridges_of_K%C3%B6nigsberg (his paper was presented in 1735 and published in 1741)."
+ },
+ "counts": { "nodes": 4, "relationships": 7 },
+ "direction": "A bridge is stored as a relationship from one land mass to the other because a relationship has a direction; the direction means nothing, and the examples walk bridges either way."
+},
+"lands":{"columns":["name","kind","quarters","x","y"],"rows":[
+["Kneiphof","island","Kneiphof",0,0],
+["North bank","bank","Altstadt and Löbenicht",0.35,1],
+["South bank","bank","Vorstadt and Haberberg",0.35,-1],
+["Lomse","island","Lomse",1.7,0]
+]},
+"bridges":{"columns":["name","a","b"],"rows":[
+["Krämerbrücke","North bank","Kneiphof"],
+["Schmiedebrücke","North bank","Kneiphof"],
+["Grüne Brücke","South bank","Kneiphof"],
+["Köttelbrücke","South bank","Kneiphof"],
+["Honigbrücke","Kneiphof","Lomse"],
+["Holzbrücke","North bank","Lomse"],
+["Hohe Brücke","South bank","Lomse"]
+]}}

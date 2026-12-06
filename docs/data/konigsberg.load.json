@@ -1,0 +1,16 @@
+{
+  "dataset": "konigsberg",
+  "about": "The fixed statements that fill a store with docs/data/konigsberg.json. The page runs them in the browser; data/build-store.mjs runs the same text through the relate command line to write demo/konigsberg.rl. Every value reaches the store as the parameter $rows.",
+  "steps": [
+    {
+      "name": "lands",
+      "rows": "lands",
+      "statement": "UNWIND $rows AS r CREATE (:Land {name: r.name, kind: r.kind, quarters: r.quarters, x: r.x, y: r.y})"
+    },
+    {
+      "name": "bridges",
+      "rows": "bridges",
+      "statement": "UNWIND $rows AS r MATCH (a:Land {name: r.a}) MATCH (b:Land {name: r.b}) CREATE (a)-[:BRIDGE {name: r.name}]->(b)"
+    }
+  ]
+}

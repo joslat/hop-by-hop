@@ -1,0 +1,34 @@
+{
+  "dataset": "konigsberg",
+  "about": "The examples the page offers for the Königsberg data. tools/write-queries.mjs writes each as a file in demo/queries/konigsberg/, where it runs unchanged on demo/konigsberg.rl.",
+  "examples": [
+    {
+      "n": 1,
+      "file": "01-six-bridges.cypher",
+      "title": "Walk over six bridges, each only once",
+      "statement": "MATCH p = (:Land)-[:BRIDGE]-{6}(:Land)\nRETURN count(p) AS walks",
+      "shows": "A path never uses a relationship twice, so every walk Relate finds crosses six different bridges."
+    },
+    {
+      "n": 2,
+      "file": "02-all-seven.cypher",
+      "title": "And over all seven?",
+      "statement": "MATCH p = (:Land)-[:BRIDGE]-{7}(:Land)\nRETURN count(p) AS walks",
+      "shows": "The question the people of Königsberg asked, as a path query."
+    },
+    {
+      "n": 3,
+      "file": "03-bridges-at-each-land.cypher",
+      "title": "How many bridges touch each land mass?",
+      "statement": "MATCH (a:Land)\nRETURN a.name AS land, COUNT { (a)-[:BRIDGE]-() } AS bridges\nORDER BY bridges DESC, land",
+      "shows": "Euler's argument: a walk over every bridge once can have at most two land masses with an odd number of bridges, its start and its end."
+    },
+    {
+      "n": 4,
+      "file": "04-from-the-kneiphof.cypher",
+      "title": "Every walk from the Kneiphof, by its length",
+      "statement": "MATCH p = (:Land {name: 'Kneiphof'})-[:BRIDGE]-{1,7}(:Land)\nRETURN length(p) AS bridges, count(*) AS walks\nORDER BY bridges",
+      "shows": "The pattern allows up to seven bridges. Look at where the answer stops."
+    }
+  ]
+}

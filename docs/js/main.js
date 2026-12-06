@@ -91,6 +91,7 @@ function setControls() {
   const idle = state.ready && !state.busy;
   $('run').disabled = !idle; $('explain').disabled = !idle; $('repeat').disabled = !idle;
   $('stop').disabled = !state.busy;
+  $('dataset').disabled = !idle;
   for (const button of document.querySelectorAll('#examples button, #notices .apply, #indexes button')) button.disabled = !idle;
 }
 
@@ -122,6 +123,7 @@ function readGraph() {
   state.graph = engine.snapshot().then((snapshot) => {
     const graph = { nodes: new Map(snapshot.nodes.map((n) => [n.id, n])), ends: new Map(snapshot.rels.map((r) => [r.id, [r.start, r.end]])), rels: snapshot.rels, ms: snapshot.ms };
     graph.notDrawn = map.setGraph(graph);
+    $('mapnote').textContent = graph.notDrawn ? `${number(graph.notDrawn)} of the store's ${number(graph.nodes.size)} nodes have no position (lat and lon, or x and y) and are not drawn.` : '';
     return graph;
   });
   state.graph.catch(() => {});
@@ -345,6 +347,9 @@ $('fit').addEventListener('click', () => map.fitLit());
 $('world').addEventListener('click', () => map.world());
 $('zoomin').addEventListener('click', () => map.zoom(1.5));
 $('zoomout').addEventListener('click', () => map.zoom(1 / 1.5));
+$('dataset').addEventListener('change', (event) => {
+  open(event.target.value).catch((error) => { $('status').textContent = `The data could not be loaded: ${error.message}`; });
+});
 
 // Two switches, remembered in this browser: the view follows the hops; the rabbit hops along.
 for (const [id, fallback, apply] of [['follow', false, (on) => map.setFollow(on)], ['rabbit', true, () => {}]]) {
@@ -369,6 +374,14 @@ async function open(name, asked = {}) {
   const json = (path) => fetch(path).then((r) => { if (!r.ok) throw new Error(`${path}: HTTP ${r.status}`); return r.json(); });
   const list = await json('data/datasets.json');
   const entry = list.datasets.find((d) => d.name === name) ?? list.datasets[0];
+  // Another data set is another store: the runs, the comparison and the indexes of the last one do not carry over.
+  Object.assign(state, { runs: [], current: null, pinA: null, pinB: null, outcome: null, baseIndexes: null, indexes: null, selected: null });
+  state.added.clear();
+  map.clearLit();
+  $('indexes').textContent = '';
+  draw();
+  $('dataset').replaceChildren(...list.datasets.map((d) => el('option', { value: d.name, text: d.title })));
+  $('dataset').value = entry.name;
   state.dataset = entry;
   $('credit').replaceChildren(entry.credit, ' ', el('a', { href: entry.creditUrl, rel: 'noopener', text: 'Source' }));
   const [data, load, examples] = await Promise.all([json(entry.data), json(entry.load), json(entry.examples)]);

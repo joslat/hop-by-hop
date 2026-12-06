@@ -13,9 +13,14 @@ import { findRelate, jsonLines, relate, root } from '../tools/relate.mjs';
 
 const args = Object.fromEntries(process.argv.slice(2).reduce((acc, a, i, all) => (a.startsWith('--') ? [...acc, [a.slice(2), all[i + 1]]] : acc), []));
 const binary = findRelate(args.relate);
-const target = path.resolve(root, args.out || 'demo/flights.rl');
-const data = JSON.parse(readFileSync(path.join(root, 'docs/data/flights.json'), 'utf8'));
-const load = JSON.parse(readFileSync(path.join(root, 'docs/data/flights.load.json'), 'utf8'));
+// Which data set: an entry of docs/data/datasets.json, by name. It says where the data, the statements and the store are.
+const entry = JSON.parse(readFileSync(path.join(root, 'docs/data/datasets.json'), 'utf8')).datasets.find((d) => d.name === (args.dataset || 'flights'));
+if (!entry) throw new Error(`There is no data set named ${args.dataset}.`);
+const target = path.resolve(root, args.out || entry.store);
+const data = JSON.parse(readFileSync(path.join(root, 'docs', entry.data), 'utf8'));
+const load = JSON.parse(readFileSync(path.join(root, 'docs', entry.load), 'utf8'));
+// What the store must hold when it is built: the data file's own count of nodes and relationships.
+const expected = data.meta.counts ?? { nodes: data.meta.kept.airports, relationships: data.meta.kept.routes };
 const rowsOf = (t) => t.rows.map((r) => Object.fromEntries(t.columns.map((c, i) => [c, r[i]])));
 
 const work = mkdtempSync(path.join(os.tmpdir(), 'hop-by-hop-store-'));
@@ -53,17 +58,16 @@ try {
     if (r.status !== 0 || answers.length !== 1 || answers[0].error) throw new Error(`Could not read back: ${statement}: ${r.stderr.trim() || r.stdout.trim().slice(0, 400)}`);
     return answers[0];
   };
-  const airports = count('MATCH (a:Airport) RETURN count(a) AS n');
-  const routes = count('MATCH (:Airport)-[r:ROUTE]->(:Airport) RETURN count(r) AS n');
-  console.log('read back:', JSON.stringify(airports).slice(0, 300), JSON.stringify(routes).slice(0, 300));
   const n = (answer) => (answer.data ?? answer.rows)?.[0]?.n;
-  if (n(airports) !== data.meta.kept.airports || n(routes) !== data.meta.kept.routes) {
-    throw new Error(`The new store holds ${n(airports)} airports and ${n(routes)} routes; the data file holds ${data.meta.kept.airports} and ${data.meta.kept.routes}.`);
+  const nodes = n(count('MATCH (a) RETURN count(a) AS n'));
+  const relationships = n(count('MATCH ()-[r]->() RETURN count(r) AS n'));
+  if (nodes !== expected.nodes || relationships !== expected.relationships) {
+    throw new Error(`The new store holds ${nodes} nodes and ${relationships} relationships; the data file holds ${expected.nodes} and ${expected.relationships}.`);
   }
   if (!statSync(fresh).isFile()) throw new Error('Relate did not write a single file.');
   if (existsSync(target)) rmSync(target, { recursive: true, force: true });
   renameSync(fresh, target);
-  console.log(`wrote ${path.relative(root, target)}: ${n(airports)} airports, ${n(routes)} routes, ${statSync(target).size} bytes`);
+  console.log(`wrote ${path.relative(root, target)}: ${nodes} ${entry.nodeWord}, ${relationships} ${entry.relationshipWord}, ${statSync(target).size} bytes`);
 } finally {
   rmSync(work, { recursive: true, force: true });
   if (existsSync(fresh)) rmSync(fresh, { recursive: true, force: true });

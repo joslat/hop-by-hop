@@ -22,6 +22,9 @@
     { "name": "zrh.sydney", "file": "demo/queries/06-every-way-to-sydney.cypher", "rows": true },
     { "name": "gka.hops", "file": "demo/queries/07-from-a-small-airport.cypher", "rows": true },
     { "name": "zrh.shortLegs", "file": "demo/queries/08-short-legs-only.cypher", "column": "airports" },
-    { "name": "zrh.roundTrips", "file": "demo/queries/09-round-trips-of-three.cypher", "column": "roundTrips" }
+    { "name": "zrh.roundTrips", "file": "demo/queries/09-round-trips-of-three.cypher", "column": "roundTrips" },
+    { "name": "bridges.six", "store": "demo/konigsberg.rl", "file": "demo/queries/konigsberg/01-six-bridges.cypher", "column": "walks" },
+    { "name": "bridges.seven", "store": "demo/konigsberg.rl", "file": "demo/queries/konigsberg/02-all-seven.cypher", "column": "walks" },
+    { "name": "bridges.kneiphof", "store": "demo/konigsberg.rl", "file": "demo/queries/konigsberg/03-bridges-at-each-land.cypher", "where": { "land": "Kneiphof" }, "column": "bridges" }
   ]
 }

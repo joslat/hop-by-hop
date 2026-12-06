@@ -209,7 +209,8 @@ export function renderHops(box, record, { nodeWord = 'nodes', current = null, on
   } else {
     const model = record.hops;
     const n = number(lens.paths.length), plural = lens.paths.length === 1 ? 'path' : 'paths';
-    parts.push(el('p', { id: 'lit-summary', text: lens.source === 'result'
+    if (lens.paths.length === 0) parts.push(el('p', { id: 'lit-summary', text: lens.source === 'result' ? 'Nothing is lit: the result holds no path.' : `Nothing is lit: no path matches the pattern of ${lens.pathVariable}.` }));
+    else parts.push(el('p', { id: 'lit-summary', text: lens.source === 'result'
       ? `Lit: the ${n} ${plural} in the result${lens.columns?.length ? ` (${lens.columns.join(', ')})` : ''}.`
       : `Lit: the ${n} ${plural} that ${lens.pathVariable} matched before the final RETURN.${record.status === 'ok' ? ` The RETURN kept ${number(record.rowsTotal)} ${record.rowsTotal === 1 ? 'row' : 'rows'}.` : ''}` }));
     if (lens.capped) parts.push(el('p', { class: 'capped', id: 'lit-capped', text: `More than ${n} paths match. The first ${n} that Relate produced are lit. They are the engine's order, not a sample.` }));
@@ -223,7 +224,7 @@ export function renderHops(box, record, { nodeWord = 'nodes', current = null, on
           [h.hop, h.relationships, h.reached, h.newlyReached, h.pathsEnding].map((v, i) => (i === 0
             ? el('th', { class: 'num', scope: 'row' }, colorOf && el('i', { class: 'swatch', style: `background: ${colorOf(h.hop)}`, 'aria-hidden': 'true' }), number(v))
             : el('td', { class: 'num', text: number(v) })))), () => onHop?.(h.hop)))))));
-    } else if (model) parts.push(el('p', { class: 'small', text: `${number(model.zeroLength)} ${model.zeroLength === 1 ? 'path has' : 'paths have'} no relationship: only the start ${model.zeroLength === 1 ? 'node is' : 'nodes are'} lit.` }));
+    } else if (model && model.zeroLength > 0) parts.push(el('p', { class: 'small', text: `${number(model.zeroLength)} ${model.zeroLength === 1 ? 'path has' : 'paths have'} no relationship: only the start ${model.zeroLength === 1 ? 'node is' : 'nodes are'} lit.` }));
   }
   if (lens.statement) {
     parts.push(el('details', { class: 'raw', id: 'lens-statement' },

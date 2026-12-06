@@ -308,6 +308,33 @@ try {
   const snap = await page.evaluate(async () => { const s = await window.hopByHop.engine.snapshot(); return { nodes: s.nodes.length, rels: s.rels.length, ms: s.ms, node: s.nodes[0] }; });
   check('the graph can be read back from the store', snap.nodes === 7698 && snap.rels === 36906 && typeof snap.node.properties.lat === 'number', `${snap.nodes} nodes, ${snap.rels} relationships in ${snap.ms.toFixed(0)} ms`);
 
+  // ---- A second data set: the seven bridges of Königsberg ------------------------------------------------
+  await ready();
+  await page.select('#dataset', 'konigsberg');
+  await page.waitForFunction(() => window.hopByHop.state.dataset?.name === 'konigsberg' && window.hopByHop.state.runs.length === 1 && !window.hopByHop.state.busy, { timeout: 60000 });
+  const sixBridges = await summary();
+  const bridges = await page.evaluate(() => ({ counts: window.hopByHop.engine.info.counts, drawn: window.hopByHop.map.stats(), kind: window.hopByHop.map.kind, examples: document.querySelectorAll('#examples button').length, status: document.getElementById('status').textContent }));
+  check('choosing Königsberg fills a store of four land masses and seven bridges and draws them as a diagram', bridges.counts.nodes === 4 && bridges.counts.relationships === 7 && bridges.drawn.nodes === 4 && bridges.drawn.relationships === 7 && bridges.kind === 'plane' && bridges.examples === 4 && /4 land masses and 7 bridges/.test(bridges.status), bridges.status);
+  check('its first example runs by itself: 256 walks over six bridges, six hops', sixBridges.profile.rows[0].walks === 256 && sixBridges.lens.paths === 256 && sixBridges.hops.rows.length === 6 && sixBridges.hops.rows.every((r) => r[1] === 7), JSON.stringify(sixBridges.hops.rows.map((r) => [r[1], r[4]])));
+  await played();
+  await page.screenshot({ path: path.join(shots, 'konigsberg.png'), clip: await page.$eval('#map', (e) => { const b = e.getBoundingClientRect(); return { x: b.left, y: b.top + window.scrollY, width: b.width, height: b.height }; }) });
+  const seven = await runBy(() => page.click('#examples button[data-example="2"]'));
+  check('all seven bridges: Relate finds no walk, and nothing is lit', seven.profile.rows[0].walks === 0 && seven.lens.paths === 0 && /Nothing is lit: no path matches/.test(await text('#lit-summary')), await text('#lit-summary'));
+  const kneiphof = await page.evaluate(async () => { const r = await window.hopByHop.engine.run("MATCH (a:Land {name: 'Kneiphof'}) RETURN id(a) AS id"); const box = document.getElementById('map').getBoundingClientRect(); const [x, y] = window.hopByHop.map.screenOf(r.envelope.rows[0].id); return [box.left + x, box.top + y]; });
+  const fromIsland = await runBy(() => page.mouse.click(kneiphof[0], kneiphof[1]));
+  check('pressing a land mass asks from it', /\{name: 'Kneiphof'\}/.test(fromIsland.statement) && JSON.stringify(fromIsland.profile.rows.map((r) => r.walks)) === '[5,10,24,56,88,48]', JSON.stringify(fromIsland.profile.rows.map((r) => r.walks)));
+  if (binary) {
+    const r = relate(binary, ['query', '-d', path.join(root, 'demo/konigsberg.rl'), '--read-only', '--json', '--max-rows', '0', fromIsland.statement]);
+    check('the command line returns the same rows on demo/konigsberg.rl', JSON.stringify(jsonLines(r.stdout)[0]?.data) === JSON.stringify(fromIsland.profile.rows));
+  }
+  check('the address names the data set', /^#d=konigsberg&/.test(await page.evaluate(() => location.hash)), await page.evaluate(() => location.hash));
+  await played();
+  await page.select('#dataset', 'flights');
+  await page.waitForFunction(() => window.hopByHop.state.dataset?.name === 'flights' && window.hopByHop.state.runs.length === 1 && !window.hopByHop.state.busy, { timeout: 120000 });
+  const back = await page.evaluate(() => ({ kind: window.hopByHop.map.kind, drawn: window.hopByHop.map.stats(), rows: window.hopByHop.state.current.profile.rows.length }));
+  check('choosing the flights again brings the map and its first example back', back.kind === 'geographic' && back.drawn.nodes === 7698 && back.drawn.relationships === 36906 && back.rows === 7);
+  await played();
+
   // ---- Reduced motion ----------------------------------------------------------------------------------
   await page.emulateMediaFeatures([{ name: 'prefers-reduced-motion', value: 'reduce' }]);
   await runBy(() => page.click('#examples button[data-example="1"]'));

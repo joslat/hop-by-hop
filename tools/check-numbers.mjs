@@ -20,14 +20,15 @@ const check = (name, ok, detail = '') => { if (ok) passed++; else failed++; cons
 
 const cache = new Map();
 /** The rows a statement returns on the store, read-only. Comment lines of a query file are left to Relate. */
-function rows(statement) {
-  if (!cache.has(statement)) {
-    const r = relate(binary, ['query', '-d', path.join(root, store), '--read-only', '--json', '--max-rows', '0', statement], { timeoutMs: 120000 });
+function rows(statement, on = store) {
+  const key = `${on}\n${statement}`;
+  if (!cache.has(key)) {
+    const r = relate(binary, ['query', '-d', path.join(root, on), '--read-only', '--json', '--max-rows', '0', statement], { timeoutMs: 120000 });
     const answer = jsonLines(r.stdout)[0];
-    if (r.status !== 0 || !answer || answer.error) throw new Error(`The store did not answer: ${statement.slice(0, 80)}: ${r.stderr.trim() || r.stdout.trim().slice(0, 300)}`);
-    cache.set(statement, answer.data);
+    if (r.status !== 0 || !answer || answer.error) throw new Error(`${on} did not answer: ${statement.slice(0, 80)}: ${r.stderr.trim() || r.stdout.trim().slice(0, 300)}`);
+    cache.set(key, answer.data);
   }
-  return cache.get(statement);
+  return cache.get(key);
 }
 const statementOf = (file) => readFileSync(path.join(root, file), 'utf8').split('\n').filter((line) => !line.startsWith('//')).join('\n').trim();
 
@@ -40,7 +41,7 @@ function valueOf(fact) {
     if (!found) throw new Error(`${fact.name}: ${fact.pattern} was not found in ${fact.constantIn}`);
     return Number(found[1]);
   }
-  const data = rows(fact.statement ?? statementOf(fact.file));
+  const data = rows(fact.statement ?? statementOf(fact.file), fact.store ?? store);
   if (fact.statement) return data[0].value;
   if (fact.rows) return data.length;
   if (fact.sum) return data.reduce((total, row) => total + row[fact.sum], 0);
@@ -68,11 +69,13 @@ const loose = [...prose.matchAll(/(?<![\w.,-])\d{1,3}(?:,\d{3})+(?![\w-])/g)].ma
 check('no large number in the README stands outside a mark', loose.length === 0, loose.slice(0, 8).join(' '));
 
 // ---- The example queries' answers --------------------------------------------------------------------------
-const expected = JSON.parse(readFileSync(path.join(root, 'demo/queries/expected.json'), 'utf8'));
-for (const answer of expected.answers) {
-  const data = rows(statementOf(`demo/queries/${answer.file}`));
-  const same = data.length === answer.rowCount && (!answer.rows || JSON.stringify(data) === JSON.stringify(answer.rows));
-  check(`demo/queries/${answer.file}`, same, `${data.length} ${data.length === 1 ? 'row' : 'rows'}${answer.rows && answer.rows.length === 1 ? `: ${JSON.stringify(data[0])}` : ''}`);
+for (const dataset of JSON.parse(readFileSync(path.join(root, 'docs/data/datasets.json'), 'utf8')).datasets) {
+  const expected = JSON.parse(readFileSync(path.join(root, dataset.queries, 'expected.json'), 'utf8'));
+  for (const answer of expected.answers) {
+    const data = rows(statementOf(`${dataset.queries}/${answer.file}`), dataset.store);
+    const same = data.length === answer.rowCount && (!answer.rows || JSON.stringify(data) === JSON.stringify(answer.rows));
+    check(`${dataset.queries}/${answer.file}`, same, `${data.length} ${data.length === 1 ? 'row' : 'rows'}${answer.rows && answer.rows.length === 1 ? `: ${JSON.stringify(data[0])}` : ''}`);
+  }
 }
 
 console.log(`\n${passed} passed, ${failed} failed`);

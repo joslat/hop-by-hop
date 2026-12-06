@@ -1,0 +1,80 @@
+{
+ "store": "demo/konigsberg.rl",
+ "relate": "1.5.0",
+ "answers": [
+  {
+   "n": 1,
+   "file": "01-six-bridges.cypher",
+   "rowCount": 1,
+   "rows": [
+    {
+     "walks": 256
+    }
+   ]
+  },
+  {
+   "n": 2,
+   "file": "02-all-seven.cypher",
+   "rowCount": 1,
+   "rows": [
+    {
+     "walks": 0
+    }
+   ]
+  },
+  {
+   "n": 3,
+   "file": "03-bridges-at-each-land.cypher",
+   "rowCount": 4,
+   "rows": [
+    {
+     "land": "Kneiphof",
+     "bridges": 5
+    },
+    {
+     "land": "Lomse",
+     "bridges": 3
+    },
+    {
+     "land": "North bank",
+     "bridges": 3
+    },
+    {
+     "land": "South bank",
+     "bridges": 3
+    }
+   ]
+  },
+  {
+   "n": 4,
+   "file": "04-from-the-kneiphof.cypher",
+   "rowCount": 6,
+   "rows": [
+    {
+     "bridges": 1,
+     "walks": 5
+    },
+    {
+     "bridges": 2,
+     "walks": 10
+    },
+    {
+     "bridges": 3,
+     "walks": 24
+    },
+    {
+     "bridges": 4,
+     "walks": 56
+    },
+    {
+     "bridges": 5,
+     "walks": 88
+    },
+    {
+     "bridges": 6,
+     "walks": 48
+    }
+   ]
+  }
+ ]
+}

@@ -39,6 +39,7 @@ export class GraphMap {
     [this.base, this.lit, this.motion] = this.layers.map((c) => c.getContext('2d'));
     this.tip = document.createElement('div'); this.tip.className = 'tip'; this.tip.hidden = true; this.tip.setAttribute('role', 'tooltip'); root.append(this.tip);
     this.pos = new Map(); this.arcs = new Map(); this.nodes = new Map(); this.connected = new Set();
+    this.kind = 'geographic'; this.small = false; this.bounds = { x0: -X_MAX, x1: X_MAX, y0: -Y_MAX, y1: Y_MAX };
     this.view = { scale: 1, tx: 0, ty: 0 }; this.moved = false;
     this.model = null; this.elements = null; this.shown = 0; this.maxPaths = 1;
     this.anim = { hop: 0, t: 0, playing: false, raf: 0, last: 0, speed: 1 };
@@ -63,9 +64,11 @@ export class GraphMap {
     this.redraw();
   }
 
+  /** The view that holds the whole graph: the whole projection for a map, the nodes' own extent for a diagram. */
   #fitWorld() {
-    const scale = Math.min(this.width / (2 * X_MAX), this.height / (2 * Y_MAX)) * 0.97;
-    this.view = { scale, tx: this.width / 2, ty: this.height / 2 };
+    const b = this.bounds, w = Math.max(b.x1 - b.x0, 1e-6), h = Math.max(b.y1 - b.y0, 1e-6);
+    const scale = Math.min(this.width / w, this.height / h) * (this.kind === 'geographic' ? 0.97 : 0.66);
+    this.view = { scale, tx: this.width / 2 - ((b.x0 + b.x1) / 2) * scale, ty: this.height / 2 + ((b.y0 + b.y1) / 2) * scale };
   }
 
   /** The whole world again. */
@@ -132,16 +135,49 @@ export class GraphMap {
   setGraph(graph) {
     this.fill = null;
     this.nodes = graph.nodes; this.pos = new Map(); this.arcs = new Map(); this.connected = new Set();
-    for (const node of graph.nodes.values()) {
-      const { lat, lon } = node.properties;
-      if (typeof lat === 'number' && typeof lon === 'number') this.pos.set(node.id, project(lon, lat));
+    // Where the nodes go: on the map if every node has lat and lon; as a diagram if every node has x and y.
+    const all = [...graph.nodes.values()];
+    const every = (a, b) => all.length > 0 && all.every((n) => typeof n.properties[a] === 'number' && typeof n.properties[b] === 'number');
+    const kind = every('lat', 'lon') ? 'geographic' : every('x', 'y') ? 'plane' : 'none';
+    for (const node of all) {
+      const p = node.properties;
+      if (kind === 'geographic') this.pos.set(node.id, project(p.lon, p.lat));
+      else if (kind === 'plane') this.pos.set(node.id, [p.x, p.y]);
     }
-    for (const rel of graph.rels) {
-      const a = graph.nodes.get(rel.start)?.properties, b = graph.nodes.get(rel.end)?.properties;
-      if (!this.pos.has(rel.start) || !this.pos.has(rel.end)) continue;
-      this.arcs.set(rel.id, { pieces: projectedArc(a.lon, a.lat, b.lon, b.lat), start: rel.start, end: rel.end });
-      this.connected.add(rel.start); this.connected.add(rel.end);
+    if (kind === 'geographic') {
+      for (const rel of graph.rels) {
+        const a = graph.nodes.get(rel.start)?.properties, b = graph.nodes.get(rel.end)?.properties;
+        if (!a || !b) continue;
+        this.arcs.set(rel.id, { pieces: projectedArc(a.lon, a.lat, b.lon, b.lat), start: rel.start, end: rel.end });
+        this.connected.add(rel.start); this.connected.add(rel.end);
+      }
+    } else if (kind === 'plane') {
+      // Relationships between the same two nodes are drawn as curves side by side, so that each can be seen.
+      const between = new Map();
+      for (const rel of graph.rels) { const key = rel.start < rel.end ? `${rel.start}|${rel.end}` : `${rel.end}|${rel.start}`; (between.get(key) ?? between.set(key, []).get(key)).push(rel); }
+      for (const rels of between.values()) rels.forEach((rel, k) => {
+        const [low, high] = rel.start < rel.end ? [rel.start, rel.end] : [rel.end, rel.start];
+        const [ax, ay] = this.pos.get(low), [bx, by] = this.pos.get(high);
+        const bend = (k - (rels.length - 1) / 2) * 0.28;
+        const cx = (ax + bx) / 2 - (by - ay) * bend, cy = (ay + by) / 2 + (bx - ax) * bend;
+        const points = new Float32Array(34);
+        for (let i = 0; i <= 16; i++) {
+          const t = rel.start === low ? i / 16 : 1 - i / 16, u = 1 - t;
+          points[i * 2] = u * u * ax + 2 * u * t * cx + t * t * bx; points[i * 2 + 1] = u * u * ay + 2 * u * t * cy + t * t * by;
+        }
+        this.arcs.set(rel.id, { pieces: [points], start: rel.start, end: rel.end });
+        this.connected.add(rel.start); this.connected.add(rel.end);
+      });
     }
+    let bounds = { x0: -X_MAX, x1: X_MAX, y0: -Y_MAX, y1: Y_MAX };
+    if (kind === 'plane') {
+      bounds = { x0: Infinity, x1: -Infinity, y0: Infinity, y1: -Infinity };
+      for (const [x, y] of this.pos.values()) { bounds.x0 = Math.min(bounds.x0, x); bounds.x1 = Math.max(bounds.x1, x); bounds.y0 = Math.min(bounds.y0, y); bounds.y1 = Math.max(bounds.y1, y); }
+    }
+    // A graph of a few nodes is drawn large, with names; a graph of thousands as dots and faint lines.
+    this.small = this.pos.size <= 150 && this.arcs.size <= 300;
+    if (kind !== this.kind || JSON.stringify(bounds) !== JSON.stringify(this.bounds)) { this.kind = kind; this.bounds = bounds; this.moved = false; }
+    if (!this.moved) this.#fitWorld();
     this.grid = null;
     this.redraw();
     return graph.nodes.size - this.pos.size;
@@ -176,21 +212,24 @@ export class GraphMap {
     const ctx = this.base, c = CHROME[scheme()];
     ctx.globalAlpha = 1; ctx.fillStyle = c.surface; ctx.fillRect(0, 0, this.width, this.height);
     // The outline of the projection and a graticule every 30 degrees: the only marks that are not data.
-    ctx.strokeStyle = c.grid; ctx.lineWidth = 1; ctx.beginPath();
-    for (let lon = -180; lon <= 180; lon += 30) for (let lat = -90; lat <= 90; lat += 5) { const [x, y] = project(lon, lat); if (lat === -90) ctx.moveTo(this.#sx(x), this.#sy(y)); else ctx.lineTo(this.#sx(x), this.#sy(y)); }
-    for (let lat = -90; lat <= 90; lat += 30) { const [x0, y] = project(-180, lat), [x1] = project(180, lat); ctx.moveTo(this.#sx(x0), this.#sy(y)); ctx.lineTo(this.#sx(x1), this.#sy(y)); }
-    ctx.stroke();
+    if (this.kind === 'geographic') {
+      ctx.strokeStyle = c.grid; ctx.lineWidth = 1; ctx.beginPath();
+      for (let lon = -180; lon <= 180; lon += 30) for (let lat = -90; lat <= 90; lat += 5) { const [x, y] = project(lon, lat); if (lat === -90) ctx.moveTo(this.#sx(x), this.#sy(y)); else ctx.lineTo(this.#sx(x), this.#sy(y)); }
+      for (let lat = -90; lat <= 90; lat += 30) { const [x0, y] = project(-180, lat), [x1] = project(180, lat); ctx.moveTo(this.#sx(x0), this.#sy(y)); ctx.lineTo(this.#sx(x1), this.#sy(y)); }
+      ctx.stroke();
+    }
     // Every relationship, faint. Stroked in batches so that where many cross, the place is darker.
-    ctx.strokeStyle = c.faint; ctx.lineWidth = 0.5; ctx.globalAlpha = 0.07;
+    ctx.strokeStyle = c.faint; ctx.lineWidth = this.small ? 1.5 : 0.5; ctx.globalAlpha = this.small ? 0.55 : 0.07;
     let n = 0; ctx.beginPath();
     for (const arc of this.arcs.values()) { this.#trace(ctx, arc.pieces); if (++n % 1500 === 0) { ctx.stroke(); ctx.beginPath(); } }
     ctx.stroke();
     // Every node: one with a relationship as a dot, one without as a fainter, smaller dot.
     ctx.fillStyle = c.faint;
     for (const [id, [x, y]] of this.pos) {
-      const has = this.connected.has(id), r = has ? 1.1 : 0.7;
-      ctx.globalAlpha = has ? 0.75 : 0.3;
-      ctx.fillRect(this.#sx(x) - r, this.#sy(y) - r, r * 2, r * 2);
+      const has = this.connected.has(id);
+      ctx.globalAlpha = has ? (this.small ? 0.9 : 0.75) : 0.3;
+      if (this.small) { ctx.beginPath(); ctx.arc(this.#sx(x), this.#sy(y), 6, 0, Math.PI * 2); ctx.fill(); }
+      else { const r = has ? 1.1 : 0.7; ctx.fillRect(this.#sx(x) - r, this.#sy(y) - r, r * 2, r * 2); }
     }
     ctx.globalAlpha = 1;
     this.baseMs = performance.now() - started;
@@ -203,7 +242,7 @@ export class GraphMap {
 
   /** Strokes the steps of one hop, whole, in three brightness groups. */
   #strokeHop(ctx, hop, multiply = 1) {
-    ctx.strokeStyle = hopColor(hop.hop); ctx.lineWidth = 1;
+    ctx.strokeStyle = hopColor(hop.hop); ctx.lineWidth = this.small ? 4 : 1;
     const groups = [[], [], []];
     for (const step of hop.steps) { const a = this.#alpha(step.paths); groups[a < 0.5 ? 0 : a < 0.75 ? 1 : 2].push(step); }
     [0.4, 0.65, 0.95].forEach((alpha, g) => {
@@ -215,19 +254,41 @@ export class GraphMap {
     ctx.globalAlpha = 1;
   }
 
+  /** A lit node. In a small graph every mark is four times the size. */
   #dot(ctx, id, radius, color, alpha = 1) {
     const p = this.pos.get(id); if (!p) return;
-    ctx.globalAlpha = alpha; ctx.fillStyle = color; ctx.beginPath(); ctx.arc(this.#sx(p[0]), this.#sy(p[1]), radius, 0, Math.PI * 2); ctx.fill(); ctx.globalAlpha = 1;
+    ctx.globalAlpha = alpha; ctx.fillStyle = color; ctx.beginPath(); ctx.arc(this.#sx(p[0]), this.#sy(p[1]), radius * (this.small ? 4 : 1), 0, Math.PI * 2); ctx.fill(); ctx.globalAlpha = 1;
+  }
+
+  /**
+   * In a small graph each node carries its name, which is a property of the node. The names are written over the
+   * lit lines, each on a strip of the surface colour, so that a line does not cross the letters.
+   */
+  #drawLabels(ctx) {
+    if (!this.small) return;
+    const c = CHROME[scheme()];
+    ctx.font = '600 13px system-ui, sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'top'; ctx.lineJoin = 'round';
+    for (const [id, [x, y]] of this.pos) {
+      const name = this.nodes.get(id)?.properties.name;
+      if (typeof name !== 'string') continue;
+      ctx.strokeStyle = c.surface; ctx.lineWidth = 5; ctx.globalAlpha = 0.9; ctx.strokeText(name, this.#sx(x), this.#sy(y) + 16);
+      ctx.fillStyle = c.ink; ctx.globalAlpha = 1; ctx.fillText(name, this.#sx(x), this.#sy(y) + 16);
+    }
   }
 
   #drawLit() {
+    this.#clear(this.lit);
+    this.#drawLitMarks();
+    this.#drawLabels(this.lit);
+  }
+
+  #drawLitMarks() {
     const ctx = this.lit, c = CHROME[scheme()];
-    this.#clear(ctx);
     if (this.elements) {                               // nodes and relationships with no hop order: one colour
-      ctx.strokeStyle = hopColor(1); ctx.lineWidth = 1.2; ctx.globalAlpha = 0.9; ctx.beginPath();
+      ctx.strokeStyle = hopColor(1); ctx.lineWidth = this.small ? 4 : 1.2; ctx.globalAlpha = 0.9; ctx.beginPath();
       for (const id of this.elements.rels) { const arc = this.arcs.get(id); if (arc) this.#trace(ctx, arc.pieces); }
       ctx.stroke(); ctx.globalAlpha = 1;
-      for (const id of this.elements.nodes) this.#dot(ctx, id, 3, hopColor(1));
+      for (const id of this.elements.nodes) this.#dot(ctx, id, this.small ? 2 : 3, hopColor(1));
       return;
     }
     if (!this.model) return;
@@ -235,8 +296,8 @@ export class GraphMap {
     for (let i = this.shown - 1; i >= 0; i--) this.#strokeHop(ctx, this.model.hops[i]);
     for (const [id, hop] of this.model.firstReached) if (hop >= 1 && hop <= this.shown) this.#dot(ctx, id, 1.8, hopColor(hop));
     // A start node: a ring in the text ink, so that it is not mistaken for a hop.
-    ctx.strokeStyle = c.ink; ctx.lineWidth = 1.5;
-    for (const id of this.model.starts) { const p = this.pos.get(id); if (!p) continue; ctx.beginPath(); ctx.arc(this.#sx(p[0]), this.#sy(p[1]), 4.5, 0, Math.PI * 2); ctx.stroke(); }
+    ctx.strokeStyle = c.ink; ctx.lineWidth = this.small ? 2 : 1.5;
+    for (const id of this.model.starts) { const p = this.pos.get(id); if (!p) continue; ctx.beginPath(); ctx.arc(this.#sx(p[0]), this.#sy(p[1]), this.small ? 11 : 4.5, 0, Math.PI * 2); ctx.stroke(); }
   }
 
   #drawMotion(now) {
@@ -247,12 +308,12 @@ export class GraphMap {
       const f = ease(Math.min(1, this.anim.t));
       if (hop.steps.length > FADE_ABOVE) this.#strokeHop(ctx, hop, f);
       else {
-        ctx.strokeStyle = hopColor(hop.hop); ctx.lineWidth = 1.2; ctx.globalAlpha = 0.9; ctx.beginPath();
+        ctx.strokeStyle = hopColor(hop.hop); ctx.lineWidth = this.small ? 4 : 1.2; ctx.globalAlpha = 0.9; ctx.beginPath();
         const heads = [];
         for (const step of hop.steps) { const arc = this.arcs.get(step.rel); if (!arc) continue; const head = this.#tracePart(ctx, arc.pieces, f, step.from !== arc.start); if (hop.steps.length <= 1500) heads.push(head); }
         ctx.stroke(); ctx.globalAlpha = 1;
         ctx.fillStyle = hopColor(hop.hop);
-        for (const [x, y] of heads) { ctx.beginPath(); ctx.arc(x, y, 1.8, 0, Math.PI * 2); ctx.fill(); }
+        for (const [x, y] of heads) { ctx.beginPath(); ctx.arc(x, y, this.small ? 5 : 1.8, 0, Math.PI * 2); ctx.fill(); }
       }
     }
     // A node that has just been reached is drawn larger for a moment.
@@ -352,7 +413,9 @@ export class GraphMap {
     this.#stop(); this.model = null; this.elements = null; this.shown = 0; this.pos = new Map(); this.arcs = new Map(); this.connected = new Set(); this.nodes = new Map();
     const col = (t, name) => t?.columns.indexOf(name) ?? -1;
     const a = tables.airports, r = tables.routes;
-    if (!a || col(a, 'lat') < 0 || col(a, 'lon') < 0 || !r) { this.fill = null; this.redraw(); return; }
+    // Only a data set of places is drawn while it fills; any other appears when the store is ready.
+    if (!a || col(a, 'lat') < 0 || col(a, 'lon') < 0 || !r) { this.fill = null; this.kind = 'none'; this.redraw(); return; }
+    if (this.kind !== 'geographic') { this.kind = 'geographic'; this.small = false; this.bounds = { x0: -X_MAX, x1: X_MAX, y0: -Y_MAX, y1: Y_MAX }; this.moved = false; this.#fitWorld(); }
     const [id, lat, lon] = [col(a, 'id'), col(a, 'lat'), col(a, 'lon')];
     this.fill = { airports: a.rows.map((row) => project(row[lon], row[lat])), byId: new Map(a.rows.map((row) => [row[id], [row[lon], row[lat]]])), routes: r.rows, src: col(r, 'src'), dst: col(r, 'dst'), nodesTo: 0, routesTo: 0 };
     this.redraw();
@@ -398,11 +461,12 @@ export class GraphMap {
     // nearest within each. At the scale of the whole map many airports share a few pixels, and the lit one is
     // the one the reader is looking at.
     const first = this.model?.firstReached, lit = this.elements ? new Set(this.elements.nodes) : null;
-    let best = null, bestRank = 3, bestD = 100;
+    const reach = this.small ? 16 * 16 : 100;      // within 10 pixels; 16 where the marks are large
+    let best = null, bestRank = 3, bestD = reach;
     const cx = Math.floor(px / 16), cy = Math.floor(py / 16);
     for (let gx = cx - 1; gx <= cx + 1; gx++) for (let gy = cy - 1; gy <= cy + 1; gy++) for (const id of this.grid.get(`${gx},${gy}`) ?? []) {
       const [x, y] = this.pos.get(id), d = (this.#sx(x) - px) ** 2 + (this.#sy(y) - py) ** 2;
-      if (d >= 100) continue;
+      if (d >= reach) continue;
       const hop = first?.get(id);
       const rank = hop === 0 ? 0 : (hop !== undefined && hop <= this.shown) || lit?.has(id) ? 1 : 2;
       if (rank < bestRank || (rank === bestRank && d < bestD)) { bestRank = rank; bestD = d; best = id; }

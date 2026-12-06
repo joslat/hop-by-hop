@@ -46,6 +46,8 @@
 
   <main class="app">
     <section class="col ask" aria-labelledby="ask-title">
+      <label for="dataset">Data set</label>
+      <select id="dataset" disabled></select>
       <h2 id="ask-title"><span class="stepno">1</span> Ask</h2>
       <ol id="examples" class="examples" aria-label="Examples"></ol>
       <label for="statement">Statement</label>
@@ -84,11 +86,12 @@
         <label class="inline switch" for="rabbit"><input id="rabbit" type="checkbox"> Rabbit hops along</label>
       </div>
       <p id="hopstate" class="small" role="status" aria-live="polite"></p>
-      <p class="muted small">Drawn from the store: every node a dot, every relationship a faint line; the grid is every
-        30 degrees. A lit line's colour is its hop, from the strongest for hop 1; hops 5 and later share one colour.
-        Its brightness is the number of lit paths that cross it at that hop, on a logarithmic scale. A ring marks
-        where the lit paths start. A hop of more than 6,000 relationships fades in whole instead of travelling.
-        Press an airport to ask from it. Drag to move; hold Ctrl and scroll to zoom.</p>
+      <p id="mapnote" class="small" role="status"></p>
+      <p class="muted small">Drawn from the store: every node a dot, every relationship a line; on a map, the grid is
+        every 30 degrees. A lit line's colour is its hop, from the strongest for hop 1; hops 5 and later share one
+        colour. Its brightness is the number of lit paths that cross it at that hop, on a logarithmic scale. A ring
+        marks where the lit paths start. A hop of more than 6,000 relationships fades in whole instead of
+        travelling. Press a node to ask from it. Drag to move; hold Ctrl and scroll to zoom.</p>
       <h2><span class="stepno">3</span> Hops</h2>
       <div id="hops" class="panel"></div>
       <h2>Result</h2>

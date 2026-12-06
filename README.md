@@ -99,6 +99,21 @@ The page found something in this answer that the table does not show. One of the
 Zurich itself: the query also finds the shortest way from Zurich back to Zurich, out and back. The hop table's
 column "reached for the first time" is one lower than the answer at hop 2 for that reason.
 
+### A second, tiny graph: the seven bridges of Königsberg
+
+The page's data-set picker has a second graph: the four land masses of Königsberg and the seven bridges between
+them, as in the problem Euler settled in the 1730s. It is small enough to see every hop. Its point is a rule of
+Cypher: a path never uses the same relationship twice, which is exactly "cross each bridge only once".
+
+- Walks over six bridges, each only once: <!-- fact:bridges.six -->256<!-- /fact -->.
+- Walks over all seven: <!-- fact:bridges.seven -->0<!-- /fact -->. Relate answers the townspeople's question.
+- Why, as Euler argued: such a walk can have at most two land masses with an odd number of bridges, its start
+  and its end. The third example counts them: the Kneiphof has <!-- fact:bridges.kneiphof -->5<!-- /fact --> and
+  each of the other three has three.
+
+The data was written by hand from the historical record (the source is named in `docs/data/konigsberg.json`);
+the drawing is a diagram, not a map. The same graph is `demo/konigsberg.rl`.
+
 ### What the page showed about how a question is asked
 
 These are measurements of single runs, not claims about Relate in general. Each can be repeated on the page
@@ -156,7 +171,8 @@ To rebuild the data file and the store from the source:
 node data/fetch-openflights.mjs    # the two OpenFlights files at a pinned commit, hashes checked
 node data/build-data.mjs           # docs/data/flights.json, the same bytes on every run
 node data/build-store.mjs          # demo/flights.rl, counts read back and compared
-node tools/write-queries.mjs       # demo/queries/*.cypher and expected.json, from the page's examples
+node data/build-store.mjs --dataset konigsberg    # demo/konigsberg.rl, from docs/data/konigsberg.json
+node tools/write-queries.mjs       # the example queries as files and their expected.json, from the page's examples
 ```
 
 No key and no paid service is used anywhere. `.env.example` says so.
@@ -167,6 +183,7 @@ No key and no paid service is used anywhere. `.env.example` says so.
 |---|---|
 | `demo/flights.rl` | the Relate store, one file of <!-- fact:store.megabytes -->8.8<!-- /fact --> MB |
 | `demo/queries/` | the nine example queries, each with a comment that says what it returns, and `expected.json` |
+| `demo/konigsberg.rl`, `demo/queries/konigsberg/` | the second store, four land masses and seven bridges, and its four example queries |
 | `docs/data/flights.json` | the same graph as data for the page; its `meta` block counts what was kept and left out |
 | `docs/data/flights.load.json` | the three fixed statements that fill a store from that data, in the browser and on the command line |
 | `docs/` | the page: one HTML file, one stylesheet, plain ES modules in `docs/js/`, no build step |
@@ -193,11 +210,12 @@ No key and no paid service is used anywhere. `.env.example` says so.
   produced and says they are not a sample.
 - A statement that passes its time limit is stopped, and the store is filled again.
 - Every run is kept; two runs side by side; Run 5 times; Apply and Remove for a remedy that is a statement.
+- Two data sets, chosen in a picker: the flights on a map, and Königsberg as a diagram with its names.
 - The address carries the question.
 
 **Does not, or not yet:**
 
-- A second data set and "paste your own script" are designed and not built. The page has the flights graph only.
+- "Paste your own script" is designed and not built. The page has two graphs: the flights and Königsberg.
 - The sentences in plain words on a plan card cover how a pattern ran (`kernel.rung`) and why the frontier rung
   declined. Each is marked as the page's reading and links the Relate decision record it is read from. The
   other fields are shown as Relate names them, without a sentence.
@@ -221,6 +239,14 @@ node tools/check-mcp.mjs       6 passed, 0 failed
 node test/check-browser.mjs    70 passed, 0 failed
 ```
 
+On 6 December, after the header, the captions and Königsberg were added, on the same laptop:
+
+```text
+npm test                       39 tests, 39 pass
+node tools/check-numbers.mjs   every mark in this file and thirteen example answers: 0 failed
+node test/check-browser.mjs    86 passed, 0 failed
+```
+
 The same day `.github/workflows/judge-path.yml` ran on GitHub's runners: the unit tests, the numbers check and
 the MCP check on Windows, Ubuntu 24.04 and macOS, and the browser check on Ubuntu. Every job passed. Its first
 run had failed one browser check: the check assumed the dark colour scheme, which the runner's Chrome does not
@@ -233,6 +259,7 @@ The five scripts in `spike/` were run the same day; their output is in `spike/re
 - Airport and route data from [OpenFlights](https://openflights.org/data.php), made available under the Open
   Database License. `docs/data/flights.json` and `demo/flights.rl` are derived from it and are offered under the
   same licence. `THIRD-PARTY-NOTICES.md` says what was changed.
+- The Königsberg data was written for this project and is under the repository's own licence.
 - Relate and its WebAssembly package are Apache-2.0. This project is not affiliated with or endorsed by Neo4j.
 - This repository's own code and text are under the Apache License 2.0 (`LICENSE`). The two data files named
   above are under the Open Database License, not under that one.

@@ -6,7 +6,8 @@
       "data": "data/flights.json",
       "load": "data/flights.load.json",
       "examples": "data/flights.examples.json",
-      "layout": "geographic",
+      "store": "demo/flights.rl",
+      "queries": "demo/queries",
       "nodeWord": "airports",
       "relationshipWord": "routes",
       "askFrom": {
@@ -19,6 +20,27 @@
       },
       "credit": "Airport and route data from OpenFlights, made available under the Open Database License. The routes are OpenFlights' record as of June 2014, not today's flights.",
       "creditUrl": "https://openflights.org/data.php"
+    },
+    {
+      "name": "konigsberg",
+      "title": "The seven bridges of Königsberg, 1736",
+      "data": "data/konigsberg.json",
+      "load": "data/konigsberg.load.json",
+      "examples": "data/konigsberg.examples.json",
+      "store": "demo/konigsberg.rl",
+      "queries": "demo/queries/konigsberg",
+      "nodeWord": "land masses",
+      "relationshipWord": "bridges",
+      "askFrom": {
+        "about": "Pressing a land mass asks this from it. KEY is replaced by its name.",
+        "property": "name",
+        "pattern": "^[A-Za-z ]{1,40}$",
+        "fallbackProperty": "none",
+        "hint": "Press to ask: every walk from here",
+        "statement": "MATCH p = (:Land {KEY})-[:BRIDGE]-{1,7}(:Land)\nRETURN length(p) AS bridges, count(*) AS walks\nORDER BY bridges"
+      },
+      "credit": "Four land masses and seven bridges, written by hand for this project from the historical record; the drawing is a diagram, not a map.",
+      "creditUrl": "https://de.wikipedia.org/wiki/K%C3%B6nigsberger_Pregelbr%C3%BCcken"
     }
   ]
 }
