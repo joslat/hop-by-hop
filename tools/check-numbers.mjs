@@ -41,6 +41,13 @@ function valueOf(fact) {
     if (!found) throw new Error(`${fact.name}: ${fact.pattern} was not found in ${fact.constantIn}`);
     return Number(found[1]);
   }
+  // A measurement that was recorded once (a timing): read from the file that records it, by a dotted key.
+  // The check says that the README quotes the recorded run; it does not measure again.
+  if (fact.recorded) {
+    const value = fact.key.split('.').reduce((at, k) => at?.[k], JSON.parse(readFileSync(path.join(root, fact.recorded), 'utf8')));
+    if (typeof value !== 'number') throw new Error(`${fact.name}: no number at ${fact.key} in ${fact.recorded}`);
+    return value;
+  }
   const data = rows(fact.statement ?? statementOf(fact.file), fact.store ?? store);
   if (fact.statement) return data[0].value;
   if (fact.rows) return data.length;
@@ -62,10 +69,10 @@ for (const [, name, written] of marks) {
 }
 const used = new Set(marks.map((m) => m[1]));
 for (const fact of facts) if (!used.has(fact.name)) check(`tools/facts.json ${fact.name}`, false, 'listed, and not used in the README');
-// A number of four digits or more that stands outside a mark was typed by hand. Addresses, hashes, code and
+// A number of four digits or more that stands outside a mark was typed by hand, with a thousands comma or without. Addresses, hashes, code and
 // quoted output are left out of this search; years and versions are not counts.
 const prose = readme.replace(/<!-- fact:[\w.]+ -->[^<]*<!-- \/fact -->/g, '').replace(/```[\s\S]*?```/g, '').replace(/`[^`]*`/g, '').replace(/\]\([^)]*\)/g, ']').replace(/https?:\/\/\S+/g, '');
-const loose = [...prose.matchAll(/(?<![\w.,-])\d{1,3}(?:,\d{3})+(?![\w-])/g)].map((m) => m[0]);
+const loose = [...prose.matchAll(/(?<![\w.,-])(?:\d{1,3}(?:,\d{3})+|(?!(?:19|20)\d\d(?!\d))\d{4,})(?![\w-])/g)].map((m) => m[0]);
 check('no large number in the README stands outside a mark', loose.length === 0, loose.slice(0, 8).join(' '));
 
 // ---- The example queries' answers --------------------------------------------------------------------------

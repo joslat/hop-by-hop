@@ -1,0 +1,26 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 520 330" role="img" aria-label="Hop by Hop: three hops between four dots, and a rabbit leaping over them">
+  <!-- The mark of Hop by Hop, drawn for this project. The three blues are the first three hop colours of the map
+       on a dark surface. INK is replaced by tools/make-images.mjs: light ink for dark backgrounds, dark for light. -->
+  <g fill="none" stroke-linecap="round" stroke-width="13">
+    <path d="M70 262 Q133 96 196 262" stroke="#cce3fd"/>
+    <path d="M196 262 Q259 126 322 262" stroke="#9dc8f7"/>
+    <path d="M322 262 Q385 156 448 262" stroke="#6aabf1"/>
+  </g>
+  <g fill="INK">
+    <circle cx="70" cy="262" r="17"/><circle cx="196" cy="262" r="17"/><circle cx="322" cy="262" r="17"/><circle cx="448" cy="262" r="17"/>
+  </g>
+  <!-- The rabbit, mid-leap over the second hop. -->
+  <g transform="translate(262 104) rotate(-14)" fill="INK">
+    <ellipse cx="-34" cy="24" rx="27" ry="8" transform="rotate(26 -34 24)"/>
+    <ellipse cx="-22" cy="30" rx="22" ry="7" transform="rotate(38 -22 30)"/>
+    <ellipse cx="34" cy="24" rx="23" ry="6.5" transform="rotate(-34 34 24)"/>
+    <ellipse cx="44" cy="20" rx="20" ry="6" transform="rotate(-22 44 20)"/>
+    <ellipse cx="0" cy="0" rx="46" ry="27"/>
+    <ellipse cx="-18" cy="-4" rx="30" ry="25"/>
+    <circle cx="48" cy="-20" r="20"/>
+    <ellipse cx="40" cy="-58" rx="7" ry="27" transform="rotate(-20 40 -58)"/>
+    <ellipse cx="57" cy="-58" rx="7" ry="27" transform="rotate(6 57 -58)"/>
+    <circle cx="-51" cy="-12" r="11.5"/>
+    <circle cx="55" cy="-24" r="3.2" fill="PAPER"/>
+  </g>
+</svg>

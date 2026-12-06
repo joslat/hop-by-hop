@@ -48,3 +48,11 @@ historical value only.
 **Licence:** Apache License 2.0. A copy is in `docs/vendor/relate-wasm/LICENSE`.
 
 Relate is a product of Neo4j. This project is not affiliated with or endorsed by Neo4j.
+
+## The seven bridges of Königsberg
+
+`docs/data/konigsberg.json` and `demo/konigsberg.rl` were written by hand for this project and are under the
+repository's own licence. Which bridge joins which land masses was checked against the German Wikipedia page
+[Königsberger Pregelbrücken](https://de.wikipedia.org/wiki/K%C3%B6nigsberger_Pregelbr%C3%BCcken), read on
+6 December 2026. No text or picture was copied from it. The data file's `source` block says what the page states
+and what was taken to follow from it.

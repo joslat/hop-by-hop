@@ -1,0 +1,88 @@
+{
+  "about": "Timings of single statements with the native binary, read-only, on one laptop. Measurements of these runs, not claims about Relate in general.",
+  "relate": "Relate v1.5.0\nLicense: Apache 2.0 (binary)",
+  "store": "demo/flights.rl",
+  "runsEach": 5,
+  "platform": "win32 x64",
+  "statements": {
+    "airports3": {
+      "statement": "MATCH (:Airport {iata: 'ZRH'})-[:ROUTE]->{1,3}(x:Airport) RETURN count(DISTINCT x) AS n",
+      "answer": {
+        "n": 2792
+      },
+      "executeMs": [
+        17.9,
+        13.3,
+        12.9,
+        14.1,
+        17.2
+      ],
+      "medianMs": 14.1
+    },
+    "paths3": {
+      "statement": "MATCH (:Airport {iata: 'ZRH'})-[:ROUTE]->{1,3}(x:Airport) RETURN count(*) AS n",
+      "answer": {
+        "n": 856757
+      },
+      "executeMs": [
+        1399,
+        1187,
+        1410,
+        1316,
+        1309
+      ],
+      "medianMs": 1316
+    },
+    "paths2": {
+      "statement": "MATCH (:Airport {iata: 'ZRH'})-[:ROUTE]->{1,2}(x:Airport)\nRETURN count(*) AS paths",
+      "answer": {
+        "paths": 11880
+      },
+      "executeMs": [
+        23.8,
+        19.6,
+        21.4,
+        22.7,
+        29.6
+      ],
+      "medianMs": 22.7
+    },
+    "paths2Named": {
+      "statement": "MATCH p = (:Airport {iata: 'ZRH'})-[:ROUTE]->{1,2}(x:Airport)\nRETURN count(p) AS paths",
+      "answer": {
+        "paths": 11880
+      },
+      "executeMs": [
+        121,
+        147,
+        134,
+        155,
+        113
+      ],
+      "medianMs": 134
+    }
+  },
+  "ratios": {
+    "pathsOverAirports": 93,
+    "namedOverUnnamed": 5.9
+  },
+  "shortestWithFilter": {
+    "unbounded": {
+      "statement": "MATCH p = SHORTEST 1 (:Airport {iata: 'ZRH'})-[r:ROUTE WHERE r.km < 6000]->+(:Airport {iata: 'LHR'}) RETURN [n IN nodes(p) | n.iata] AS via",
+      "exitCode": 3221225725,
+      "answered": false,
+      "message": "thread 'relate-query' has overflowed its stack"
+    },
+    "bounded": {
+      "statement": "MATCH p = SHORTEST 1 (:Airport {iata: 'ZRH'})-[r:ROUTE WHERE r.km < 6000]->{1,3}(:Airport {iata: 'LHR'}) RETURN [n IN nodes(p) | n.iata] AS via",
+      "exitCode": 0,
+      "answer": {
+        "via": [
+          "ZRH",
+          "LHR"
+        ]
+      },
+      "executeMs": 1591
+    }
+  }
+}
