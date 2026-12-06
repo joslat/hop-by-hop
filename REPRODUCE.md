@@ -156,6 +156,8 @@ npm test                                  # tests 78, # pass 78, # fail 0
 node tools/check-numbers.mjs              86 passed, 0 failed
 node tools/check-mcp.mjs                  6 passed, 0 failed
 node test/check-browser.mjs               135 passed, 0 failed    (headless Chrome 158)
+node test/check-browser.mjs --url https://azuresamurai.blog/hop-by-hop/
+                                          135 passed, 0 failed    (the live page, served by GitHub Pages)
 ```
 
 Microsoft Edge was not checked on this last state. Headless Edge 158.0.4370.61 exited with code 0 as soon as

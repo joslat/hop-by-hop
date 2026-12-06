@@ -9,6 +9,9 @@
 
 **See what your path query actually did.**
 
+**Open it: <https://azuresamurai.blog/hop-by-hop/>.** Relate runs in your browser tab; nothing to install, no
+key, no server of ours. The first example runs by itself.
+
 You have just written a path query on [Relate](https://github.com/relatedb/relate). You waited, you got a
 number, and you do not know whether the number or the wait is right. Hop by Hop runs the query on Relate and
 shows what happened: the paths it matched light on the graph one hop at a time, and Relate's own plan, timings
@@ -34,7 +37,7 @@ tab. For a store you already have, `node tools/store-to-script.mjs your.rl` writ
 `node tools/why.mjs "<statement>" --store your.rl` explains a statement on it from the command line: Relate's
 plan, the page's reading of it, and the page's suggestions.
 
-**Run it** (needs Node 22 or later, and nothing else):
+**Or run it yourself** (needs Node 22 or later, and nothing else):
 
 ```sh
 git clone https://github.com/joslat/hop-by-hop
@@ -42,8 +45,7 @@ cd hop-by-hop
 node tools/serve.mjs
 ```
 
-Then open <http://127.0.0.1:8080/>. The first example runs by itself. The page itself is not served
-online yet; the three lines above are the way in.
+Then open <http://127.0.0.1:8080/>. It is the same page, served from your machine.
 
 ![The page after the first example: the map with seven hops lit from Zurich, each hop its own colour, and Relate's timings and plan beside it](docs/img/opening-example.png)
 
@@ -291,7 +293,7 @@ detail are in [REPRODUCE.md](REPRODUCE.md).
 - A statement that writes is run once, is not repeated, and is not lit by a second run.
 - Shortest paths are by number of hops. Shortest by distance is not offered.
 
-**Not tried, as of 6 December 2026:** the page served by GitHub Pages (it is not published yet), Firefox, Safari, a phone, and a
+**Not tried, as of 6 December 2026:** Firefox, Safari, a phone, and a
 visible (not headless) browser window for frame times.
 
 ## Data, licences and credits
