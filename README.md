@@ -312,9 +312,10 @@ detail are in [REPRODUCE.md](REPRODUCE.md).
 - **Binding a path to a variable is slower even when the answer is the same:** examples 3 and 4.
 - **The index remedy changed the plan and, on this graph, not the time.** The page says so, because its verdict
   is computed from the timings.
-- **Found in Relate 1.5.0:** a shortest path with a filter on each leg and no upper bound overflows the stack,
-  on the command line and in WebAssembly. The page recovers and says what happened; the statement to repeat it
-  is in REPRODUCE.md.
+- **Found in Relate 1.5.0, and filed:** a shortest path with a filter on each leg and no upper bound overflows the
+  stack, on the command line and in WebAssembly ([the issue on Relate](https://github.com/relatedb/relate/issues/1340)); with a bound, the same filter
+  makes the search walk the paths, <!-- fact:inline.expansions -->534,470<!-- /fact --> hop expansions for a one-flight answer
+  ([the issue on Relate](https://github.com/relatedb/relate/issues/1341)). The page recovers from the first and says what happened.
 
 ## What works and what does not
 

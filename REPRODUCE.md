@@ -84,14 +84,16 @@ and 100 for the first one.
   overflows; without the filter the same search answers (Relate's execute time:
   <!-- fact:inline.noFilterMs -->3<!-- /fact --> ms); on the 20-node decision trace the inline form answers too. A
   `WHERE` after `SHORTEST 1` is no way round: Relate applies it after the shortest path is chosen, so it asks
-  another question (Zurich to London with `WHERE length(p) > 1` returns no row). Not yet filed with the Relate
-  team. Recorded by `node spike/11-inline-predicate.mjs` in
+  another question (Zurich to London with `WHERE length(p) > 1` returns no row). `ANY SHORTEST` overflows the
+  same way. Filed with the Relate team ([the issue](https://github.com/relatedb/relate/issues/1340)), with a repro on a generated graph that
+  needs no data. Recorded by `node spike/11-inline-predicate.mjs` in
   `spike/results/11-inline-predicate.json`.
-- **Found in Relate 1.5.0: an inline relationship predicate sends `SHORTEST 1` to full enumeration.** With the
-  same inline filter and a bound of `{1,3}`, Relate's profiled plan shows the walker running the pattern in
+- **Found in Relate 1.5.0: a predicate on each hop makes `SHORTEST 1` walk the paths.** With the same inline
+  filter and a bound of `{1,3}`, Relate's profiled plan shows the walker running the pattern in
   <!-- fact:inline.expansions -->534,470<!-- /fact --> hop expansions (`frontier-declined full-enumeration`),
-  <!-- fact:inline.boundedMs -->1,232<!-- /fact --> ms, for an answer of one flight (the same file). Not yet
-  filed.
+  <!-- fact:inline.boundedMs -->1,232<!-- /fact --> ms, for an answer of one flight (the same file). Without the filter the same search answers in a few
+  milliseconds and the plan reports no hop expansions; both plans read `walker` and `full-enumeration`, so only the
+  counter tells them apart. Filed with the Relate team ([the issue](https://github.com/relatedb/relate/issues/1341)).
 - **Observed in Relate 1.5.0: the distinct-reach shape is fast only as ADR-0582 writes it.** `WHERE a <> b WITH
   DISTINCT a, b RETURN count(*)` after a three-flight `MATCH` runs on the frontier rung; the same question with
   the comparison after `DISTINCT` (`WITH DISTINCT a, b WHERE a <> b RETURN count(*)`) returns the same
@@ -149,7 +151,8 @@ Offered as feedback, from building this in two days. Each is what we saw in 1.5.
   why the frontier declined.
 - **`strategy:` in a plan's details does not name what ran.** The rung that ran is in `kernel.rung`; the page
   adds a sentence to say so.
-- **The two findings above:** the stack overflow, and full enumeration for an inline predicate.
+- **The two findings above,** filed: the stack overflow ([the issue](https://github.com/relatedb/relate/issues/1340)), and the walk a predicate on each hop
+  causes ([the issue](https://github.com/relatedb/relate/issues/1341)).
 
 ## The checks, and what was run
 
