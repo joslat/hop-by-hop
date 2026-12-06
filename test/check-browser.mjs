@@ -79,7 +79,7 @@ try {
   check('Relate starts on a worker and reports its version', info.components.some((c) => c.name === 'Relate'), JSON.stringify(info.components.find((c) => c.name === 'Relate')));
   check('the store holds the data file\'s counts', info.counts.nodes === 7698 && info.counts.relationships === 36906, `${info.counts.nodes} airports, ${info.counts.relationships} routes`);
   check('the status line says so', /7,698 airports and 36,906 routes/.test(await text('#status')));
-  check('ten examples are offered', await count('#examples button') === 10);
+  check('eleven examples are offered', await count('#examples button') === 11);
   check('the header has the mark and the three steps', await count('.top .logo .rabbit') === 1 && await count('#steps li[data-step]') === 3);
 
   // ---- The opening example, through its button ---------------------------------------------------------
@@ -99,7 +99,9 @@ try {
   check('and said in plain words, marked as the page\'s reading with its source', /per-row walker ran this pattern/.test(await text('#op-1 .readings')) && await count('#op-1 .readings a[href*="relatedb/relate/blob/main/docs/adr/0538"]') === 2 && await count('#op-0 .readings') === 0);
   check('strategy: FrontierNfa beside kernel.rung walker is explained on the card, as the page\'s reading', /strategy: FrontierNfa and kernel\.rung says walker\. The two do not contradict each other/.test(await text('#op-1 .readings')));
   check('a notice\'s remedy is called a statement to apply or advice with nothing to apply', /Apply runs it/.test(await text('#notices .remedy.statement')) && /nothing to apply/.test(await text('#notices .remedy.advice')));
-  check('the opening example gets no suggestion from the page: its RETURN is more than a count', await page.$eval('#suggestion', (e) => e.hidden));
+  check('the opening example gets one suggestion from the page, on Relate\'s notice: the pattern bounded by the longest lit path', await count('#suggestion-bounded') === 1 && await count('#suggestion-distinct') === 0 && await count('#suggestion-unnamed') === 0 && /\{1,7\} in place of \+\. It is a different statement\./.test(await text('#suggestion-bounded')) && (await text('#suggested-bounded')) === first.statement.replace('->+', '->{1,7}'), (await text('#suggestion-bounded').catch(() => 'no card')).slice(0, 120));
+  check('under the map the page says where the lit paths come from and in which order they light', (await text('#lit-order')) === 'The lit paths were fetched by a second, read-only statement, and they light in order of hop number, not in the order Relate walked them.', await text('#lit-order'));
+  check('the map of flights draws no arrowheads', (await page.evaluate(() => window.hopByHop.map.stats().arrows)) === false);
   check('two notices, one a statement and one advice', await count('#notices .notice') === 2 && await count('#notices .remedy.statement') === 1 && await count('#notices .remedy.advice') === 1,
     first.remedies.map(([remedy, kind]) => `${kind.isStatement ? 'statement' : 'advice'}: ${remedy.slice(0, 40)}`).join(' | '));
   check('the statement remedy is the index Relate asks for', /^CREATE INDEX relate_Airport__iata/.test(await text('#notices .remedy.statement code')));
@@ -184,6 +186,7 @@ try {
   await page.screenshot({ path: path.join(shots, 'map-two-flights.png'), clip: await page.$eval('#map', (e) => { const b = e.getBoundingClientRect(); return { x: b.left, y: b.top + window.scrollY, width: b.width, height: b.height }; }) });
   const six = await runBy(() => page.click('#examples button[data-example="6"]'));
   check('paths in a result are shown as paths', six.rowsTotal === 12 && six.profile.columnTypes[0] === 'PATH' && /^path: 2 relationships/.test(await text('#result tbody td')), `${six.rowsTotal} rows, ${six.rendered?.kind} rendering`);
+  check('for paths taken from the result the page says so', /^The lit paths are taken from the result, and they light in order of hop number/.test(await text('#lit-order')), await text('#lit-order'));
   check('paths in a result are lit as they are, with no second statement', six.lens.source === 'result' && six.lens.paths === 12 && !six.lens.statement && JSON.stringify(six.hops.rows) === '[[1,12,12,12,0],[2,12,1,1,12]]', JSON.stringify(six.hops.rows));
 
   // ---- Runs, two of them side by side, and a remedy ----------------------------------------------------
@@ -208,6 +211,18 @@ try {
   await page.waitForFunction(() => !window.hopByHop.state.busy && window.hopByHop.state.outcome !== null, { timeout: 30000 });
   const pins = await page.evaluate(() => ({ a: window.hopByHop.state.pinA, b: window.hopByHop.state.pinB }));
   check('"Run it as B" runs it, keeps the first run as A, and says the two are different questions', asB.profile.rows[0].distinct_x === 1555 && asB.label === "the page's suggestion" && pins.a === three.id && pins.b === asB.id && /^Two different questions, so this is not a before and after\. Run \d+ \(A\) counted paths: 11,880\. Run \d+ \(B\) counted the distinct nodes at the ends of those paths: 1,555\./.test(await text('#outcome')), await text('#outcome'));
+  // A path that was named and only counted (example 4): two suggestions, the one that keeps the question first.
+  await page.click(`#runs .run[data-run="${four.id}"] .run-show`);
+  const cards = await page.$$eval('#suggestion .suggestion-card', (list) => list.map((e) => e.dataset.kind));
+  check('a path named and only counted gets two suggestions, and each card says whether it keeps the question', JSON.stringify(cards) === '["unnamed","distinct"]' && /It is the same question; the answer should be the same\..*this one keeps the question, the next one changes it\.$/.test(await text('#suggestion-unnamed p')) && /The suggestion above keeps the question; this one changes it\.$/.test(await text('#suggestion-distinct p')) && (await text('#suggested-unnamed')) === "MATCH (:Airport {iata: 'ZRH'})-[:ROUTE]->{1,2}(x:Airport)\nRETURN count(*) AS paths", JSON.stringify(cards));
+  const unnamed = await runBy(() => page.click('#run-suggestion-unnamed'));
+  await page.waitForFunction((id) => !window.hopByHop.state.busy && window.hopByHop.state.outcome?.b === id, { timeout: 30000 }, unnamed.id);
+  check('run without the name as B: the page says the answers are equal and gives both times', unnamed.profile.rows[0].paths === 11880 && unnamed.label === "the page's suggestion: no path name" && /^The same question: run \d+ \(B\) is run \d+ \(A\) without the path's name\. Both runs returned 11,880\. A: kernel\.rung walker, execute_ms [\d.]+ m?s\. B: kernel\.rung walker, execute_ms [\d.]+ m?s\. One run each, in this browser\.$/.test(await text('#outcome')), await text('#outcome'));
+  // The opening example again: bounded by its longest lit path, it returns the same rows.
+  await page.click(`#runs .run[data-run="${first.id}"] .run-show`);
+  const bounded = await runBy(() => page.click('#run-suggestion-bounded'));
+  await page.waitForFunction((id) => !window.hopByHop.state.busy && window.hopByHop.state.outcome?.b === id, { timeout: 30000 }, bounded.id);
+  check('run bounded as B: the page says it is another statement and that the rows were equal', /\{1,7\}/.test(bounded.statement) && JSON.stringify(bounded.profile.rows) === JSON.stringify(first.profile.rows) && /^Another statement: run \d+ \(B\) is run \d+ \(A\) with the pattern bounded\. The two runs returned the same 7 rows\./.test(await text('#outcome')), await text('#outcome'));
   const before3 = await runCount();
   await page.click(`#runs .run[data-run="${first.id}"] .run-show`);
   check('choosing a run shows it again without running anything', (await page.evaluate(() => window.hopByHop.state.current.id)) === first.id && await runCount() === before3 && (await hopTable()).length === 7 && /Nothing was run/.test(await text('#runstate')));
@@ -380,6 +395,7 @@ try {
   await page.waitForFunction(() => window.hopByHop.state.dataset?.name === 'konigsberg' && window.hopByHop.state.runs.length === 1 && !window.hopByHop.state.busy, { timeout: 60000 });
   const sixBridges = await summary();
   const bridges = await page.evaluate(() => ({ counts: window.hopByHop.engine.info.counts, drawn: window.hopByHop.map.stats(), kind: window.hopByHop.map.kind, examples: document.querySelectorAll('#examples button').length, status: document.getElementById('status').textContent }));
+  check('on a diagram each relationship has an arrowhead', (await page.evaluate(() => window.hopByHop.map.stats().arrows)) === true);
   check('choosing Königsberg fills a store of four land masses and seven bridges and draws them as a diagram', bridges.counts.nodes === 4 && bridges.counts.relationships === 7 && bridges.drawn.nodes === 4 && bridges.drawn.relationships === 7 && bridges.kind === 'plane' && bridges.examples === 4 && /4 land masses and 7 bridges/.test(bridges.status), bridges.status);
   check('its first example runs by itself: 256 walks over six bridges, six hops', sixBridges.profile.rows[0].walks === 256 && sixBridges.lens.paths === 256 && sixBridges.hops.rows.length === 6 && sixBridges.hops.rows.every((r) => r[1] === 7), JSON.stringify(sixBridges.hops.rows.map((r) => [r[1], r[4]])));
   await played();
@@ -503,8 +519,10 @@ try {
   await page.waitForFunction(() => { const st = window.hopByHop.state; return st.dataset?.name === 'decisions' && st.runs.length === 1 && !st.busy; }, { timeout: 60000 });
   const trace = await summary();
   const diagram = await page.evaluate(() => ({ kind: window.hopByHop.map.kind, nodes: window.hopByHop.map.pos.size, named: window.hopByHop.map.named }));
-  check('the decision trace fills 20 nodes, is drawn as a diagram with names, and its first example runs by itself', diagram.kind === 'plane' && diagram.nodes === 20 && diagram.named && trace.status === 'ok' && trace.rowsTotal === 8 && trace.lens.paths === 11 && trace.hops.rows.length === 5, `${diagram.kind}, ${diagram.nodes} nodes; ${trace.rowsTotal} rows, ${trace.lens.paths} paths, ${trace.hops.rows.length} hops`);
-  const replaced = await runBy(() => page.click('#examples button[data-example="2"]'));
+  check('the decision trace fills 20 nodes, is drawn as a diagram with names, and its first example runs by itself: what D9 cites directly', diagram.kind === 'plane' && diagram.nodes === 20 && diagram.named && trace.status === 'ok' && trace.rowsTotal === 2 && trace.lens.paths === 2 && trace.hops.rows.length === 1, `${diagram.kind}, ${diagram.nodes} nodes; ${trace.rowsTotal} rows, ${trace.lens.paths} paths, ${trace.hops.rows.length} hops`);
+  const deep = await runBy(() => page.click('#examples button[data-example="2"]'));
+  check('the same question at any depth finds more: precedent, however far back', deep.status === 'ok' && deep.rowsTotal === 8 && deep.lens.paths === 11 && deep.hops.rows.length === 5, `${deep.rowsTotal} rows, ${deep.lens.paths} paths, ${deep.hops.rows.length} hops`);
+  const replaced = await runBy(() => page.click('#examples button[data-example="4"]'));
   check('a path over two relationship types in two directions: work that followed a decision since replaced', replaced.status === 'ok' && replaced.rowsTotal === 4 && replaced.lens.paths === 4, `${replaced.rowsTotal} rows, ${replaced.lens.paths} paths`);
 
   check('no console error, page error or failed request', problems.length === 0, problems.slice(0, 5).join(' | '));

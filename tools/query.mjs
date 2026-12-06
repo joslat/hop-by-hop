@@ -1,6 +1,6 @@
 // Runs a statement on a store with the Relate command line, read-only. One line that works in every shell.
 //
-//   node tools/query.mjs <file.cypher | "statement"> [--store demo/konigsberg.rl] [--profile] [--json]
+//   node tools/query.mjs <file.cypher | "statement"> [--store demo/konigsberg.rl] [--param name=value ...] [--profile] [--json]
 //
 //   node tools/query.mjs demo/queries/01-flights-from-zurich.cypher
 //   node tools/query.mjs demo/queries/01-flights-from-zurich.cypher --profile
@@ -16,7 +16,9 @@ import { findRelate, relate, root } from './relate.mjs';
 const argv = process.argv.slice(2);
 const flag = (name) => argv.includes(`--${name}`);
 const value = (name) => { const i = argv.indexOf(`--${name}`); return i >= 0 ? argv[i + 1] : undefined; };
-const what = argv.find((a, i) => !a.startsWith('--') && argv[i - 1] !== '--store' && argv[i - 1] !== '--relate');
+const what = argv.find((a, i) => !a.startsWith('--') && !['--store', '--relate', '--param'].includes(argv[i - 1]));
+// Parameters for the $names in the statement, as Relate's command line takes them: --param name=value, repeated.
+const params = argv.flatMap((a, i) => (a === '--param' && argv[i + 1] ? ['--param', argv[i + 1]] : []));
 if (!what) { console.error('Usage: node tools/query.mjs <file.cypher | "statement"> [--store <file.rl>] [--profile] [--json]'); process.exit(2); }
 
 const binary = findRelate(value('relate'));
@@ -26,11 +28,11 @@ const text = fromFile ? readFileSync(existsSync(what) ? what : path.resolve(root
 // A query file starts with comment lines that say what it returns; Relate gets the statement only.
 const statement = text.split('\n').filter((line) => !line.startsWith('//')).join('\n').trim();
 const profile = flag('profile'), json = flag('json') || profile;
-const args = ['query', '-d', store, '--read-only', json ? '--json' : '--markdown', '--max-rows', '0', `${profile ? 'PROFILE ' : ''}${statement}`];
+const args = ['query', '-d', store, '--read-only', json ? '--json' : '--markdown', '--max-rows', '0', ...params, `${profile ? 'PROFILE ' : ''}${statement}`];
 
 // The command, as it can be pasted into a shell: the statement on one line, in double quotes.
 const oneLine = args.at(-1).replace(/\s+/g, ' ');
-console.error(`${path.relative(process.cwd(), binary) || binary} ${args.slice(0, -1).join(' ')} "${oneLine.replace(/"/g, '\\"')}"\n`);
+console.error(`${(path.relative(process.cwd(), binary) || binary).replace(/\\/g, '/')} ${args.slice(0, -1).join(' ')} "${oneLine.replace(/"/g, '\\"')}"\n`);
 const done = relate(binary, args);
 if (done.stderr) process.stderr.write(done.stderr);
 process.exitCode = done.status ?? 1;

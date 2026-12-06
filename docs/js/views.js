@@ -3,6 +3,7 @@
 import { cell, ms, number } from './format.js';
 import { paramsBrief } from './params.js';
 import { planModel, readings } from './planmodel.js';
+import { suggestionWords } from './suggest.js';
 import { differences, engineStopped, firstLine, haltedAt, heaviest, median, show, stoppedWords } from './runs.js';
 
 /** Makes an element. `props`: class, text, and any attribute; on<event> adds a listener. */
@@ -118,20 +119,24 @@ export function renderPlan(box, record, { selected = null, onSelect, idPrefix = 
 // ---- The page's suggestion ----------------------------------------------------------------------------------
 
 /**
- * The page's own suggestion for a run (suggest.js), marked as the page's and not Relate's: what it reads from
- * the plan, what it offers, that it is another question, the statement in full, and a button that runs it as B.
+ * The page's own suggestions for a run (suggest.js), each on a card marked as the page's and not Relate's: what
+ * it reads from the run, what it offers, whether that is the same question, the statement in full, and a button
+ * that runs it as B. When one suggestion keeps the question and another changes it, each card says which it is.
  */
 export function renderSuggestion(box, record, { onRun } = {}) {
   box.replaceChildren();
-  const s = record?.suggestion ?? null;
-  box.hidden = s === null;
-  if (s === null) return;
+  const all = record?.suggestions ?? [];
+  box.hidden = all.length === 0;
+  if (!all.length) return;
+  // The card that changes the question keeps the ids it had when it was the only one.
+  const ids = { unnamed: ['suggested-unnamed', 'run-suggestion-unnamed'], distinct: ['suggested-statement', 'run-suggestion'], bounded: ['suggested-bounded', 'run-suggestion-bounded'] };
   box.append(
-    el('h3', { text: 'The page\'s suggestion, not Relate\'s' }),
-    el('p', { text: `Counting paths made Relate walk every path: its plan says the frontier rung declined for that reason (frontier_decline: path-count, on ${s.counted}). If you want the nodes those paths reach, and not the paths, count the distinct end nodes (${s.endVariable}). It is a different question, and its answer will differ.` }),
-    el('pre', { id: 'suggested-statement', text: s.statement }),
-    onRun && el('button', { type: 'button', id: 'run-suggestion', text: 'Run it as B', onclick: () => onRun() }),
-    el('p', { class: 'small muted', text: 'Run it as B keeps this run as A, runs the statement above with the same parameters, and puts the two side by side under Runs.' }));
+    ...all.map((s) => el('article', { class: 'suggestion-card', id: `suggestion-${s.kind}`, 'data-kind': s.kind },
+      el('h3', { text: 'The page\'s suggestion, not Relate\'s' }),
+      el('p', { text: suggestionWords(s, all) }),
+      el('pre', { id: ids[s.kind][0], text: s.statement }),
+      onRun && el('button', { type: 'button', id: ids[s.kind][1], 'data-run-suggestion': s.kind, text: 'Run it as B', onclick: () => onRun(s.kind) }))),
+    el('p', { class: 'small muted', text: 'Run it as B keeps this run as A, runs the suggested statement with the same parameters, and puts the two side by side under Runs.' }));
 }
 
 // ---- Notices ------------------------------------------------------------------------------------------------

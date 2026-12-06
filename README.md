@@ -18,8 +18,9 @@ What you get from it:
 
 - **Why it was slow.** Relate's plan names the strategy it used and why it declined the faster one. The page
   puts that in one sentence, marked as its own reading of the plan.
-- **What to change.** Relate's own remedies. And when Relate walked every path because paths were counted, the
-  page suggests the other question and runs it beside yours.
+- **What to change.** Relate's own remedies, and three suggestions of the page's own, each run beside your
+  statement: drop a path name you only counted (the same question), bound a pattern Relate says is unbounded,
+  or count the places instead of the paths (a different question, and the page says so).
 - **The difference, measured.** On the flights graph, counting the paths of a three-flight pattern took
   <!-- fact:top.pathsMs -->1,316<!-- /fact --> ms; counting the airports those paths reach took
   <!-- fact:top.airportsMs -->14.1<!-- /fact --> ms (medians with the native binary; in a browser tab it is
@@ -28,7 +29,9 @@ What you get from it:
   airports. A row count hides which one you asked; the paths show it.
 
 It works on three bundled graphs and on **your own**: paste a script of Cypher statements and it is built in the
-tab.
+tab. For a store you already have, `node tools/store-to-script.mjs your.rl` writes it out as such a script, and
+`node tools/why.mjs "<statement>" --store your.rl` explains a statement on it from the command line: Relate's
+plan, the page's reading of it, and the page's suggestions.
 
 **Run it** (needs Node 22 or later, and nothing else):
 
@@ -43,12 +46,22 @@ repository is private until its owner publishes it.
 
 ![The page after the first example: the map with seven hops lit from Zurich, each hop its own colour, and Relate's timings and plan beside it](docs/img/opening-example.png)
 
+## For judges
+
+| What is scored | Where to look | Time |
+|---|---|---|
+| Relate and connected context | Example 1: the paths light hop by hop, and the fields in the Timings, Plan and Notices panels are Relate's `PROFILE` output; the sentences are the page's, and are marked. Then the data set "A decision trace": example 1 finds what D9 cites one hop back, example 2 what it rests on at any depth. The same graphs are `.rl` files for the command line and an agent | 2 minutes |
+| Functionality and completeness | Press example 4: two suggestions; "Run it as B" on the first keeps the answer. Press example 10, read the suggestion, press "Run it as B": a different question. Press Apply on the "Missing index" notice. Press an airport on the map. Choose "Your own graph", "Use a sample", "Load it". To see a run stopped: set "Stop a run after" to 1 second and run example 10 | 4 minutes |
+| Usefulness | Example 10 against example 5 under Runs: the same pattern, a count of paths against a count of airports, with Relate's plan saying why the work differs | 1 minute |
+| Documentation and reproducibility | This file, then [REPRODUCE.md](REPRODUCE.md). `node tools/check-numbers.mjs` compares every marked number with the stores, or with the recorded run for a timing | 2 minutes |
+| Creativity | The matched paths are on screen, fetched by a second read-only statement and drawn only from the data. In the data-set picker, the seven bridges of Königsberg | 1 minute |
+
 ## Three ways in
 
 1. **The browser.** The page above: Relate's WebAssembly build runs in the tab. Pick an example, press a node on
    the map, change the Cypher, or load your own graph.
 2. **The command line**, on the same graphs as files. Once: `node tools/get-relate.mjs` downloads the pinned
-   Relate 1.5.0 binary and checks its hash. Then, in any shell:
+   Relate 1.5.0 binary and checks its hash. Then, in PowerShell, cmd or bash:
 
    ```sh
    node tools/query.mjs demo/queries/01-flights-from-zurich.cypher
@@ -57,21 +70,20 @@ repository is private until its owner publishes it.
 
    The script prints the `relate query … --read-only …` command it runs, ready to paste. With `--profile` it
    prints Relate's own plan table, times and notices.
-3. **An agent**, over Relate's own MCP server on the flights file, read-only. After
+3. **An agent**, over Relate's own MCP server on the flights file or on the decision trace, read-only. After
    `node tools/get-relate.mjs`, a coding agent that reads the repository's `.mcp.json` gets Relate's two tools,
-   `read_cypher` and `get_schema`. On 6 December a coding agent with no person at the keys answered a question
-   this way and returned this page's numbers; what it asked and what Relate answered is in
-   `spike/results/07-agent-over-mcp.json`.
+   `read_cypher` and `get_schema`. It is Relate's stock server: the page is not involved. Two runs of a coding
+   agent with no person at the keys are recorded in `spike/results/`:
+   - On the flights, its first statement returned this page's numbers,
+     <!-- fact:zrh.within2 -->1,555<!-- /fact --> airports and <!-- fact:zrh.paths2 -->11,880<!-- /fact -->
+     paths. Its final answer led with <!-- fact:agent.airports -->1,554<!-- /fact --> and
+     <!-- fact:agent.paths -->11,744<!-- /fact -->, leaving out Zurich itself, and gave both.
+   - On the decision trace, it found the two precedents of decision D9 that were later replaced, each with the
+     chain that leads to it.
 
-## For judges
-
-| What is scored | Where to look | Time |
-|---|---|---|
-| Relate and connected context | Example 1: the paths light hop by hop, and everything in the Timings, Plan and Notices panels is Relate's own `PROFILE` output. Then the data set "A decision trace", example 1: precedent, however far back. The same graphs are `.rl` files for the command line and an agent | 2 minutes |
-| Functionality and completeness | Press example 10, read "The page's suggestion", press "Run it as B". Press Apply on the "Missing index" notice. Press an airport on the map. Choose "Your own graph", "Use a sample", "Load it". To see a run stopped: set "Stop a run after" to 1 second and run example 10 | 4 minutes |
-| Usefulness | Example 10 against example 5 under Runs: the same pattern, a count of paths against a count of airports, with Relate's plan saying why the work differs | 1 minute |
-| Documentation and reproducibility | This file, then [REPRODUCE.md](REPRODUCE.md). `node tools/check-numbers.mjs` compares every marked number with the stores, or with the recorded run for a timing | 2 minutes |
-| Creativity | The run itself is on screen, drawn only from the data. In the data-set picker, the seven bridges of Königsberg | 1 minute |
+   Relate's read tool answers a statement and refuses `EXPLAIN` and `PROFILE`
+   (`spike/results/10-mcp-and-the-plan.json`), so over MCP an agent gets the answer and not the reason. For the
+   reason, an agent with a shell can run `node tools/why.mjs "<statement>"`.
 
 ## Use case
 
@@ -113,15 +125,16 @@ not replace it. It adds the run on the graph, the plan beside it, and the compar
   - *A decision trace:* <!-- fact:decisions.nodes -->20<!-- /fact --> nodes and
     <!-- fact:decisions.relationships -->38<!-- /fact --> relationships, invented for this page. Decisions, the
     precedents they cite, what superseded what, which agent proposed and which role approved each, and the tasks
-    that followed them. It is the kind of connected context an agent works from, and no person is in it.
+    that followed them. No person is in it. It stands for the connected context an agent works from: no agent
+    wrote it, and one recorded run shows an agent reading it (under "Three ways in").
   - *The seven bridges of Königsberg:* <!-- fact:bridges.lands -->4<!-- /fact --> land masses and
     <!-- fact:bridges.bridges -->7<!-- /fact --> bridges.
   - *Your own:* whatever your script builds.
-- **Where the relationships matter.** Every example is a walk. On the decision trace, "what does D9 rest on?"
-  follows `CITES` one or more times and finds <!-- fact:decisions.d9 -->8<!-- /fact --> decisions, up to four
-  steps back; "which work followed a decision that was later replaced?" walks `FOLLOWED` one way and
-  `SUPERSEDES` the other and finds <!-- fact:decisions.replaced -->4<!-- /fact --> cases. A table of decisions
-  could not answer either without the paths.
+- **Where the relationships matter.** Every example is a walk. On the decision trace, D9 cites
+  <!-- fact:decisions.direct -->2<!-- /fact --> decisions directly; followed as far back as it goes, `CITES`
+  leads to <!-- fact:decisions.d9 -->8<!-- /fact -->, the furthest four steps away. "Which of D9's precedents
+  were later replaced?" finds <!-- fact:decisions.since -->2<!-- /fact -->, both three steps back, where a
+  look at the direct citations would miss them. The length of the walk is not known when the question is asked.
 
 ### What is used
 
@@ -150,6 +163,8 @@ node tools/get-relate.mjs          # once: the pinned Relate 1.5.0 binary into t
 node tools/query.mjs demo/queries/01-flights-from-zurich.cypher
 node tools/query.mjs demo/queries/decisions/01-what-d9-rests-on.cypher --store demo/decisions.rl
 node tools/query.mjs "MATCH (a:Airport) RETURN count(a) AS airports"
+node tools/why.mjs demo/queries/10-three-flights-counting-the-paths.cypher     # why was it slow, and what to change
+node tools/store-to-script.mjs demo/konigsberg.rl --out mine.cypher            # a store, as a script for the page
 ```
 
 The checks, the rebuild of the data and the stores, and what was run are in [REPRODUCE.md](REPRODUCE.md). No key
@@ -198,7 +213,8 @@ the hop table's column "reached for the first time" shows <!-- fact:zrh.firstAt2
 A rule of Cypher, small enough to watch: a path never uses the same relationship twice, which is exactly "cross
 each bridge only once".
 
-- Trails over six bridges, each only once: <!-- fact:bridges.six -->256<!-- /fact -->.
+- Paths over six bridges, each only once: <!-- fact:bridges.six -->256<!-- /fact -->. That is
+  <!-- fact:bridges.trails -->128<!-- /fact --> trails, each matched from both of its ends.
 - Over all seven: <!-- fact:bridges.seven -->0<!-- /fact -->. Relate finds none by trying; Euler proved in the
   1730s that there is none.
 - His reason: such a trail can have at most two land masses with an odd number of bridges. Here all
@@ -229,7 +245,8 @@ detail are in [REPRODUCE.md](REPRODUCE.md).
   back from the store.
 - A statement runs as `EXPLAIN`, then `PROFILE`, with its parameters if the box holds any. Timings, plan,
   notices and rows are shown as Relate reports them. "Explain only" shows the plan without running.
-- The matched paths light hop by hop: play, step, replay, fit, and a tooltip on each node. Pause, speed, zoom
+- The matched paths light hop by hop, in order of hop number and not in the order Relate walked them, as the
+  page says: play, step, replay, fit, and a tooltip on each node. On a diagram an arrowhead shows the direction. Pause, speed, zoom
   and drag are there and are not in the browser check. With reduced motion nothing travels.
 - Pressing a node on the map asks from it, with the node as the parameter `$from`.
 - If the result contains paths, those are lit; paths in one row that join end to start light as one journey.
@@ -238,7 +255,7 @@ detail are in [REPRODUCE.md](REPRODUCE.md).
   produced and says so by the map and in the hop table.
 - A statement that passes its time limit is stopped, and the store is filled again.
 - Every run of a visit is kept; two runs side by side; Run 5 times; Apply and Remove for a remedy that is a
-  statement; the page's suggestion run as B.
+  statement; the page's three suggestions, each run as B with a sentence that says whether the answers are equal.
 - Four graphs: flights on a map; the decision trace and Königsberg as diagrams; your own, from a script, on a
   circle whose positions mean nothing, as the page says.
 - When a run lights nothing, the page says why in words, under the map.
@@ -247,9 +264,12 @@ detail are in [REPRODUCE.md](REPRODUCE.md).
 
 **Does not, or not yet:**
 
-- Your own graph comes from a script of statements. A file of nodes and relationships cannot be loaded, and a
+- Your own graph comes from a script of statements. A `.rl` file cannot be opened in the tab: Relate's
+  WebAssembly package keeps its own layout there and has no call that reads a bundle, so
+  `tools/store-to-script.mjs` writes a store out as a script instead. A
   graph of more than <!-- fact:own.placed -->2,000<!-- /fact --> nodes is drawn only in part.
-- The page's suggestion covers one case: a count of paths that made Relate walk every path.
+- The page's suggestions cover three cases and no more: a path named only to be counted, an unbounded pattern,
+  and a count of paths that made Relate walk every path. Each is offered only for a statement of one pattern.
 - The sentences in plain words on a plan card cover which strategy ran a pattern and why the faster one was
   declined. The other fields are shown as Relate names them, without a sentence.
 - A statement with `UNION` or with a `CALL { }` subquery is not lit. The second query comes from a scanner, not
@@ -257,7 +277,7 @@ detail are in [REPRODUCE.md](REPRODUCE.md).
 - A statement that writes is run once, is not repeated, and is not lit by a second run.
 - Shortest paths are by number of hops. Shortest by distance is not offered.
 
-**Not tried:** the page served by GitHub Pages (it is not published yet), Firefox, Safari, a phone, and a
+**Not tried, as of 6 December 2026:** the page served by GitHub Pages (it is not published yet), Firefox, Safari, a phone, and a
 visible (not headless) browser window for frame times.
 
 ## Data, licences and credits

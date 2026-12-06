@@ -143,6 +143,8 @@ pre.error { white-space: pre-wrap; border-left: 3px solid var(--most); }
 .suggestion[hidden] { display: none; }
 .suggestion > * + * { margin-top: 0; }
 .suggestion h3 { font-size: .95rem; }
+.suggestion-card { display: flex; flex-direction: column; gap: .45rem; }
+.suggestion-card + .suggestion-card { border-top: 1px dashed var(--line); padding-top: .6rem; }
 .suggestion pre { white-space: pre-wrap; }
 .suggestion button { align-self: flex-start; }
 
@@ -212,6 +214,7 @@ pre.error { white-space: pre-wrap; border-left: 3px solid var(--most); }
 .mapbar .gap { flex: 1 1 0; }
 .inline { display: inline-flex; align-items: center; gap: .35rem; }
 select { font: inherit; color: inherit; background: var(--panel); border: 1px solid var(--line); border-radius: 6px; padding: .2rem .3rem; }
+#engine-line:empty, #lit-order:empty { display: none; }
 /* The colour of each hop, under the map. */
 .hop-legend { display: flex; flex-wrap: wrap; align-items: center; gap: .25rem .9rem; color: var(--muted); padding: .3rem .6rem; border: 1px solid var(--line); border-radius: 6px; background: light-dark(#ffffff, #14171c); }
 .hop-legend:empty { display: none; }

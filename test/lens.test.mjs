@@ -55,6 +55,17 @@ test('forms of a path name', () => {
   assert.deepEqual([filtered.pathVariable, filtered.inserted], ['hop_path', true]);
 });
 
+test('the names the page brings do not collide with the reader\'s names', () => {
+  // The reader used hop_path and hop_r themselves: the page takes the next free names for its own.
+  const both = deriveLens('MATCH (hop_path)-[hop_r:ROUTE]->(b) RETURN b');
+  assert.equal(both.statement, 'MATCH hop_path_2 = (hop_path)-[hop_r:ROUTE]->(b)\nRETURN id(nodes(hop_path_2)[0]) AS start, [hop_r_2 IN relationships(hop_path_2) | id(hop_r_2)] AS rels LIMIT 15001');
+  // A path the reader named hop_r is not shadowed by the page's own name.
+  assert.equal(deriveLens('MATCH hop_r = (a)-->(b) RETURN count(hop_r)').statement, 'MATCH hop_r = (a)-->(b)\nRETURN id(nodes(hop_r)[0]) AS start, [hop_r_2 IN relationships(hop_r) | id(hop_r_2)] AS rels LIMIT 15001');
+  assert.match(deriveLens('MATCH (hop_path)-->(hop_path_2) RETURN 1').statement, /^MATCH hop_path_3 = /);
+  // A name inside a longer word, or as a property, is not that name.
+  assert.match(deriveLens('MATCH (a)-->(b) WHERE a.my_hop_r_count > 1 RETURN b').statement, /\[hop_r IN relationships\(hop_path\) \| id\(hop_r\)\]/);
+});
+
 test('the name the page inserts does not collide, and avoids an OPTIONAL MATCH when it can', () => {
   assert.equal(deriveLens('MATCH (hop_path)-->(b) RETURN b').pathVariable, 'hop_path_2');
   const r = deriveLens('OPTIONAL MATCH (a:Airport {id: 1}) MATCH (a)-[:ROUTE]->(b) RETURN b');

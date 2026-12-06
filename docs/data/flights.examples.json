@@ -71,6 +71,13 @@
       "title": "Three flights, counting the paths (slow)",
       "statement": "MATCH (:Airport {iata: 'ZRH'})-[:ROUTE]->{1,3}(x:Airport)\nRETURN count(*) AS paths",
       "shows": "The same pattern as 5, but a count of paths, not of airports: Relate walks every path. It takes seconds here. Pin 5 and 10 as A and B."
+    },
+    {
+      "n": 11,
+      "file": "11-what-an-agent-asked.cypher",
+      "title": "What an agent asked (a recorded statement)",
+      "statement": "MATCH p = (a:Airport {iata: 'ZRH'})-[:ROUTE*1..2]->(b:Airport) RETURN count(DISTINCT b) AS airports, count(p) AS paths",
+      "shows": "A coding agent wrote this statement over Relate's MCP server (spike/results/07-agent-over-mcp.json). It asks for the airports and for the paths in one statement, so Relate walks every path: look at kernel.rung and frontier_decline."
     }
   ]
 }

@@ -75,17 +75,39 @@ export function differences(a, b) {
 }
 
 /**
- * What is said over two runs when the second is the page's suggestion for the first: that they ask different
- * questions, what each counted, and how Relate ran each, from the two records.
+ * Whether two runs returned the same rows, as far as the page can tell: 'same', 'different', or null when one of
+ * them did not run to its end. The page keeps the first rows of a result only (500), so for a longer result
+ * `kept` says how many were compared.
  */
-export function suggestionOutcome(a, b) {
+export function sameRows(a, b) {
+  if (a?.status !== 'ok' || b?.status !== 'ok' || !a.profile?.rows || !b.profile?.rows) return null;
+  const same = a.rowsTotal === b.rowsTotal && JSON.stringify(a.profile.rows) === JSON.stringify(b.profile.rows);
+  return { same, total: a.rowsTotal, kept: a.profile.rows.length };
+}
+
+/**
+ * What is said over two runs when the second is one of the page's suggestions for the first (suggest.js), from
+ * the two records: whether the question is the same, what each returned, and how Relate ran each.
+ * @param kind  'distinct' (another question), 'unnamed' (the same question), 'bounded' (another statement)
+ */
+export function suggestionOutcome(a, b, kind = 'distinct') {
   // The one number a run returned: one row with one column that is a number; null otherwise.
   const only = (r) => { const row = r.status === 'ok' && r.rowsTotal === 1 ? r.profile?.rows?.[0] : null; const values = row ? Object.values(row) : []; return values.length === 1 && typeof values[0] === 'number' ? values[0] : null; };
   const rung = (r) => (r.profile?.plan ? planModel(r.profile.plan).operators.find((o) => o.kernel)?.kernel ?? null : null);
   const how = (r) => (r.profile ? `${rung(r) ? `kernel.rung ${rung(r)}, ` : ''}execute_ms ${ms(r.profile.execute_ms)}` : r.status === 'stopped' ? stoppedWords(r) : r.status);
-  const na = only(a), nb = only(b);
-  return { text: `Two different questions, so this is not a before and after. Run ${a.id} (A) counted paths${na === null ? '' : `: ${number(na)}`}. `
-    + `Run ${b.id} (B) counted the distinct nodes at the ends of those paths${nb === null ? '' : `: ${number(nb)}`}. A: ${how(a)}. B: ${how(b)}.` };
+  const na = only(a), nb = only(b), rows = sameRows(a, b);
+  const times = `A: ${how(a)}. B: ${how(b)}.`;
+  if (kind === 'distinct') {
+    return { text: `Two different questions, so this is not a before and after. Run ${a.id} (A) counted paths${na === null ? '' : `: ${number(na)}`}. `
+      + `Run ${b.id} (B) counted the distinct nodes at the ends of those paths${nb === null ? '' : `: ${number(nb)}`}. ${times}` };
+  }
+  // The same question, or a statement that should return the same rows: said as it fell, from the rows themselves.
+  const answers = rows === null ? 'One of the two runs did not run to its end, so their answers cannot be compared.'
+    : rows.same ? (na !== null ? `Both runs returned ${number(na)}.` : `The two runs returned the same ${number(rows.total)} ${rows.total === 1 ? 'row' : 'rows'}${rows.kept < rows.total ? ` (the first ${number(rows.kept)} were compared)` : ''}.`)
+      : (na !== null && nb !== null ? `The answers differ: ${number(na)} and ${number(nb)}.` : 'The two runs did not return the same rows.');
+  const opening = kind === 'unnamed' ? `The same question: run ${b.id} (B) is run ${a.id} (A) without the path's name.`
+    : `Another statement: run ${b.id} (B) is run ${a.id} (A) with the pattern bounded.`;
+  return { text: `${opening} ${answers} ${times} One run each, in this browser.`, same: rows?.same ?? null };
 }
 
 /** A fact's value as text: times in milliseconds, counts with separators, nothing as a dash. */

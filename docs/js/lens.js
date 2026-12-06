@@ -102,6 +102,13 @@ export function patternParts(text, from, to) {
 
 const NAME = /^\s*([A-Za-z_][A-Za-z0-9_]*|`(?:[^`]|``)+`)\s*=(?!=)/;
 
+/** A name the statement's text does not hold as a word: `base`, or else base_2, base_3, … */
+function fresh(base, text) {
+  let name = base;
+  for (let n = 2; new RegExp(`\\b${name}\\b`).test(text); n++) name = `${base}_${n}`;
+  return name;
+}
+
 /**
  * @returns { ok: true, statement, pathVariable, inserted, first, patternWalks, statementWalks }
  *         inserted: the page named the path itself; first: the pattern that carries the path is the statement's
@@ -134,18 +141,19 @@ export function deriveLens(input, { cap = CAP } = {}) {
     // None: name the first part that holds a relationship, outside an OPTIONAL MATCH if there is one (its path
     // may be null). If no part holds a relationship, the first part that is not OPTIONAL, or the first of all.
     part = parts.find((p) => p.walks && !p.optional) ?? parts.find((p) => p.walks) ?? parts.find((p) => !p.optional) ?? parts[0];
-    pathVariable = 'hop_path';
-    for (let n = 2; new RegExp(`\\b${pathVariable}\\b`).test(text); n++) pathVariable = `hop_path_${n}`;
+    pathVariable = fresh('hop_path', text);
     const piece = ` ${pathVariable} =`;
     text = text.slice(0, part.at) + piece + text.slice(part.at);
     cut += piece.length;
     inserted = true;
   }
   const head = text.slice(0, cut).trimEnd();
+  // The name that walks over the path's relationships is the page's too: it must not be one of the reader's.
+  const each = fresh('hop_r', text);
   return {
     ok: true, pathVariable, inserted, first: part === parts[0], patternWalks: part.walks,
     statementWalks: holdsRelationship(input, 0, input.length, true),
-    statement: `${head}\nRETURN id(nodes(${pathVariable})[0]) AS start, [hop_r IN relationships(${pathVariable}) | id(hop_r)] AS rels LIMIT ${cap + 1}`,
+    statement: `${head}\nRETURN id(nodes(${pathVariable})[0]) AS start, [${each} IN relationships(${pathVariable}) | id(${each})] AS rels LIMIT ${cap + 1}`,
   };
 }
 

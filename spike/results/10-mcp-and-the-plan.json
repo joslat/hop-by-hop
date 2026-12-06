@@ -1,0 +1,38 @@
+{
+  "about": "Whether Relate's MCP read tool gives a plan. One run, read-only, on demo/flights.rl.",
+  "date": "2026-12-06",
+  "relate": "Relate v1.5.0\nLicense: Apache 2.0 (binary)",
+  "tools": [
+    {
+      "name": "read_cypher",
+      "takes": [
+        "statement",
+        "parameters",
+        "timeout_seconds"
+      ]
+    },
+    {
+      "name": "get_schema",
+      "takes": [
+        "sample_size"
+      ]
+    }
+  ],
+  "asked": [
+    {
+      "statement": "MATCH (a:Airport) RETURN count(a) AS n",
+      "refused": false,
+      "answer": "{\"columns\":[\"n\"],\"columnTypes\":[\"INTEGER\"],\"rows\":[{\"n\":7698}],\"stats\":{\"nodes_created\":0,\"nodes_deleted\":0,\"relationships_created\":0,\"relationships_deleted\":0,\"properties_set\":0,\"labels_added\":0,\"labels_removed\":0,\"indexes_added\":0,\"indexes_removed\":0,\"constraints_added\":0,\"constraints_removed\":0},"
+    },
+    {
+      "statement": "EXPLAIN MATCH (a:Airport) RETURN count(a) AS n",
+      "refused": true,
+      "answer": "Error: syntax error: parse error: unexpected token \"EXPLAIN\" EXPLAIN EXPLAIN MATCH (a:Airport) RETURN count(a) AS n ^"
+    },
+    {
+      "statement": "PROFILE MATCH (a:Airport) RETURN count(a) AS n",
+      "refused": true,
+      "answer": "Error: syntax error: parse error: unexpected token \"PROFILE\" EXPLAIN PROFILE MATCH (a:Airport) RETURN count(a) AS n ^"
+    }
+  ]
+}

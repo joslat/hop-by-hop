@@ -3,7 +3,18 @@
     "flights": {
       "type": "stdio",
       "command": "node",
-      "args": ["tools/serve-mcp.mjs"]
+      "args": [
+        "tools/serve-mcp.mjs"
+      ]
+    },
+    "decisions": {
+      "type": "stdio",
+      "command": "node",
+      "args": [
+        "tools/serve-mcp.mjs",
+        "--store",
+        "demo/decisions.rl"
+      ]
     }
   }
 }

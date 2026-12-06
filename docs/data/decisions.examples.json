@@ -4,35 +4,49 @@
   "examples": [
     {
       "n": 1,
-      "file": "01-what-d9-rests-on.cypher",
-      "title": "What does decision D9 rest on?",
-      "statement": "MATCH p = (:Decision {key: 'D9'})-[:CITES]->+(d:Decision)\nRETURN d.name AS decision, min(length(p)) AS steps\nORDER BY steps, decision",
-      "shows": "Precedent, however far back: the pattern follows CITES one or more times. Each hop that lights is one step of precedent."
+      "file": "01-what-d9-cites-directly.cypher",
+      "title": "What does decision D9 cite directly?",
+      "statement": "MATCH p = (:Decision {key: 'D9'})-[:CITES]->(d:Decision)\nRETURN d.name AS decision\nORDER BY decision",
+      "shows": "One hop of precedent. Compare with the next example, which follows CITES as far back as it goes."
     },
     {
       "n": 2,
-      "file": "02-work-under-a-replaced-decision.cypher",
+      "file": "02-what-d9-rests-on.cypher",
+      "title": "What does D9 rest on, however far back?",
+      "statement": "MATCH p = (:Decision {key: 'D9'})-[:CITES]->+(d:Decision)\nRETURN d.name AS decision, min(length(p)) AS steps\nORDER BY steps, decision",
+      "shows": "The same question with -[:CITES]->+ in place of one hop: precedent at any depth. Each hop that lights is one step further back."
+    },
+    {
+      "n": 3,
+      "file": "03-precedents-of-d9-since-replaced.cypher",
+      "title": "Which of D9's precedents were later replaced?",
+      "statement": "MATCH p = (:Decision {key: 'D9'})-[:CITES]->+(d:Decision)<-[:SUPERSEDES]-(newer:Decision)\nRETURN DISTINCT d.name AS precedent, newer.name AS replacedBy\nORDER BY precedent",
+      "shows": "A walk back over CITES, then one hop against SUPERSEDES. Both precedents it finds are three steps back: a question about the direct citations would miss them."
+    },
+    {
+      "n": 4,
+      "file": "04-work-under-a-replaced-decision.cypher",
       "title": "Which work followed a decision that was later replaced?",
       "statement": "MATCH p = (t:Task)-[:FOLLOWED]->(old:Decision)<-[:SUPERSEDES]-+(now:Decision)\nRETURN t.name AS task, old.name AS followed, now.name AS replacedBy\nORDER BY task, followed",
       "shows": "A task, the decision it followed, and what superseded it: one path over two kinds of relationship, in two directions."
     },
     {
-      "n": 3,
-      "file": "03-who-approved-what-d9-rests-on.cypher",
+      "n": 5,
+      "file": "05-who-approved-what-d9-rests-on.cypher",
       "title": "Who approved what D9 rests on?",
       "statement": "MATCH p = (:Decision {key: 'D9'})-[:CITES]->{0,8}(d:Decision)<-[:APPROVED]-(r:Role)\nRETURN r.name AS role, count(DISTINCT d) AS decisions\nORDER BY decisions DESC",
-      "shows": "The walk of example 1, D9 itself included, then one more hop to the role that approved each decision."
+      "shows": "The walk of example 2, D9 itself included, then one more hop to the role that approved each decision."
     },
     {
-      "n": 4,
-      "file": "04-from-a-task-to-the-first-decision.cypher",
+      "n": 6,
+      "file": "06-from-a-task-to-the-first-decision.cypher",
       "title": "How is the price list tied to the first decision?",
       "statement": "MATCH p = ANY SHORTEST (:Task {key: 'T1'})-[:FOLLOWED|CITES]->+(:Decision {key: 'D1'})\nRETURN [n IN nodes(p) | n.name] AS chain",
       "shows": "One shortest chain of FOLLOWED and CITES. The result holds the path itself, so the page lights it directly."
     },
     {
-      "n": 5,
-      "file": "05-chains-of-precedent.cypher",
+      "n": 7,
+      "file": "07-chains-of-precedent.cypher",
       "title": "Every chain of precedent, by its length",
       "statement": "MATCH p = (:Decision)-[:CITES]->+(:Decision)\nRETURN length(p) AS steps, count(*) AS chains\nORDER BY steps",
       "shows": "All paths over CITES. Look at how the pattern ran on the Expand operator."

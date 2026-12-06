@@ -2,7 +2,7 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
-import { differences, engineStopped, facts, firstLine, haltedAt, heaviest, median, remedyOutcome, show, stoppedWords, suggestionOutcome } from '../docs/js/runs.js';
+import { differences, engineStopped, facts, firstLine, haltedAt, heaviest, median, remedyOutcome, sameRows, show, stoppedWords, suggestionOutcome } from '../docs/js/runs.js';
 
 const plans = JSON.parse(readFileSync(new URL('./fixtures/plans.json', import.meta.url), 'utf8'));
 /** A run record as the pipeline makes it, from a captured envelope. */
@@ -96,6 +96,33 @@ test('the page\'s suggestion run as B: two different questions, said from the tw
   // A run that was stopped has no number and no rung: neither is made up.
   const stopped = { id: 9, status: 'stopped', stopped: { status: 'stopped', reason: 'limit', afterMs: 20010, limitMs: 20000 }, profile: null, rowsTotal: 0 };
   assert.match(suggestionOutcome(a, stopped).text, /Run 9 \(B\) counted the distinct nodes at the ends of those paths\. A: kernel\.rung walker, execute_ms 9\.84 s\. B: stopped after 20\.0 s\.$/);
+});
+
+test('a suggestion that keeps the question: said whether the answers are in fact equal, with both times', () => {
+  const a = record(plans.fused, { id: 4, rowsTotal: 1 }), b = record(plans.walker, { id: 5, rowsTotal: 1 });
+  a.profile.rows = [{ paths: 11880 }]; a.profile.execute_ms = 190.4; b.profile.rows = [{ paths: 11880 }]; b.profile.execute_ms = 31.2;
+  assert.deepEqual(suggestionOutcome(a, b, 'unnamed'), { same: true, text: "The same question: run 5 (B) is run 4 (A) without the path's name. Both runs returned 11,880. A: kernel.rung walker, execute_ms 190.4 ms. B: kernel.rung walker, execute_ms 31.2 ms. One run each, in this browser." });
+  b.profile.rows = [{ paths: 11879 }];
+  const differs = suggestionOutcome(a, b, 'unnamed');
+  assert.equal(differs.same, false);
+  assert.match(differs.text, /The answers differ: 11,880 and 11,879\./);
+});
+
+test('a suggestion that bounds the pattern: said whether the rows were equal', () => {
+  const rows = [{ flights: 1, airports: 137 }, { flights: 2, airports: 1418 }];
+  const a = record(plans.opening, { id: 1, rowsTotal: 2 }), b = record(plans.opening, { id: 2, rowsTotal: 2 });
+  a.profile.rows = rows; b.profile.rows = structuredClone(rows);
+  assert.match(suggestionOutcome(a, b, 'bounded').text, /^Another statement: run 2 \(B\) is run 1 \(A\) with the pattern bounded\. The two runs returned the same 2 rows\. A: kernel\.rung walker, execute_ms 10\.0 ms\. B: kernel\.rung walker, execute_ms 10\.0 ms\. One run each, in this browser\.$/);
+  b.profile.rows = [rows[0]]; b.rowsTotal = 1;
+  assert.match(suggestionOutcome(a, b, 'bounded').text, /The two runs did not return the same rows\./);
+  // More rows than the page keeps: it says how many it compared. A run that was stopped cannot be compared.
+  const long = record(plans.opening, { id: 3, rowsTotal: 900 }); long.profile.rows = rows;
+  const long2 = record(plans.opening, { id: 4, rowsTotal: 900 }); long2.profile.rows = structuredClone(rows);
+  assert.deepEqual(sameRows(long, long2), { same: true, total: 900, kept: 2 });
+  assert.match(suggestionOutcome(long, long2, 'bounded').text, /returned the same 900 rows \(the first 2 were compared\)/);
+  const stopped = { id: 9, status: 'stopped', stopped: { status: 'stopped', reason: 'limit', afterMs: 20010, limitMs: 20000 }, profile: null, rowsTotal: 0 };
+  assert.equal(sameRows(a, stopped), null);
+  assert.match(suggestionOutcome(a, stopped, 'bounded').text, /One of the two runs did not run to its end, so their answers cannot be compared\. A: .* B: stopped after 20\.0 s\./);
 });
 
 test('the parameters of a run are one of its facts, and differ when they differ', () => {

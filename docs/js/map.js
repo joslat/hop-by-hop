@@ -239,6 +239,30 @@ export class GraphMap {
 
   #clear(ctx) { ctx.clearRect(0, 0, this.width, this.height); }
 
+  /**
+   * True when each relationship carries an arrowhead: on a small diagram, where the direction a relationship is
+   * stored in is data the reader needs and can see. Not on the map of flights, where thousands of lines cross.
+   */
+  #arrows() { return this.small && (this.kind === 'plane' || this.kind === 'circle'); }
+
+  /**
+   * Adds a relationship's arrowhead to the path being built: a triangle that points at the node the relationship
+   * is stored as ending at, set back from it so that the node's own mark does not cover it.
+   */
+  #arrowhead(ctx, arc, size) {
+    const p = arc.pieces[arc.pieces.length - 1], n = p.length / 2;
+    const ex = this.#sx(p[(n - 1) * 2]), ey = this.#sy(p[(n - 1) * 2 + 1]);
+    // The direction the line arrives in: from the last point before the end that is not the end itself.
+    let d = 0, bx = ex, by = ey;
+    for (let k = n - 2; k >= 0 && d < 1e-6; k--) { bx = this.#sx(p[k * 2]); by = this.#sy(p[k * 2 + 1]); d = Math.hypot(ex - bx, ey - by); }
+    if (d < 1e-6) return;
+    const ux = (ex - bx) / d, uy = (ey - by) / d, tx = ex - ux * 13, ty = ey - uy * 13;
+    ctx.moveTo(tx, ty);
+    ctx.lineTo(tx - ux * size - uy * size * 0.55, ty - uy * size + ux * size * 0.55);
+    ctx.lineTo(tx - ux * size + uy * size * 0.55, ty - uy * size - ux * size * 0.55);
+    ctx.closePath();
+  }
+
   #drawBase() {
     const started = performance.now();
     const ctx = this.base, c = CHROME[scheme()];
@@ -255,6 +279,7 @@ export class GraphMap {
     let n = 0; ctx.beginPath();
     for (const arc of this.arcs.values()) { this.#trace(ctx, arc.pieces); if (++n % 1500 === 0) { ctx.stroke(); ctx.beginPath(); } }
     ctx.stroke();
+    if (this.#arrows()) { ctx.fillStyle = c.faint; ctx.globalAlpha = 0.8; ctx.beginPath(); for (const arc of this.arcs.values()) this.#arrowhead(ctx, arc, 12); ctx.fill(); }
     // Every node: one with a relationship as a dot, one without as a fainter, smaller dot.
     ctx.fillStyle = c.faint;
     for (const [id, [x, y]] of this.pos) {
@@ -282,6 +307,9 @@ export class GraphMap {
       ctx.globalAlpha = alpha * multiply; ctx.beginPath();
       for (const step of groups[g]) { const arc = this.arcs.get(step.rel); if (arc) this.#trace(ctx, arc.pieces); }
       ctx.stroke();
+      // The arrowhead of a lit relationship takes the hop's colour. It points the way the relationship is stored,
+      // which is not always the way the path walked it.
+      if (this.#arrows()) { ctx.fillStyle = hopColor(hop.hop); ctx.beginPath(); for (const step of groups[g]) { const arc = this.arcs.get(step.rel); if (arc) this.#arrowhead(ctx, arc, 16); } ctx.fill(); }
     });
     ctx.globalAlpha = 1;
   }
@@ -357,7 +385,9 @@ export class GraphMap {
     if (this.elements) {                               // nodes and relationships with no hop order: one colour
       ctx.strokeStyle = hopColor(1); ctx.lineWidth = this.small ? 4 : 1.2; ctx.globalAlpha = 0.9; ctx.beginPath();
       for (const id of this.elements.rels) { const arc = this.arcs.get(id); if (arc) this.#trace(ctx, arc.pieces); }
-      ctx.stroke(); ctx.globalAlpha = 1;
+      ctx.stroke();
+      if (this.#arrows()) { ctx.fillStyle = hopColor(1); ctx.beginPath(); for (const id of this.elements.rels) { const arc = this.arcs.get(id); if (arc) this.#arrowhead(ctx, arc, 16); } ctx.fill(); }
+      ctx.globalAlpha = 1;
       for (const id of this.elements.nodes) this.#dot(ctx, id, this.small ? 2 : 3, hopColor(1));
       return;
     }
@@ -599,7 +629,7 @@ export class GraphMap {
   stats() {
     const sorted = [...this.frames].sort((a, b) => a - b);
     const at = (q) => (sorted.length ? sorted[Math.min(sorted.length - 1, Math.floor(q * sorted.length))] : null);
-    return { nodes: this.pos.size, relationships: this.arcs.size, kind: this.kind, named: Boolean(this.named), baseMs: this.baseMs, shown: this.shown, hops: this.model?.hops.length ?? 0, playing: this.anim.playing,
+    return { nodes: this.pos.size, relationships: this.arcs.size, kind: this.kind, arrows: this.#arrows(), named: Boolean(this.named), baseMs: this.baseMs, shown: this.shown, hops: this.model?.hops.length ?? 0, playing: this.anim.playing,
       frames: { count: sorted.length, median: at(0.5), p95: at(0.95), max: sorted.at(-1) ?? null } };
   }
 }

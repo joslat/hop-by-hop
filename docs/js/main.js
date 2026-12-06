@@ -13,7 +13,7 @@ import { indexesOf, runStatement } from './pipeline.js';
 import { whatRan } from './planmodel.js';
 import { engineStopped, haltedAt, remedyOutcome, suggestionOutcome } from './runs.js';
 import { splitScript } from './script.js';
-import { suggestDistinctEnds } from './suggest.js';
+import { suggestionsFor } from './suggest.js';
 import { el, renderCompare, renderHops, renderNotices, renderPlan, renderResult, renderRuns, renderSuggestion, renderTimings } from './views.js';
 
 const $ = (id) => document.getElementById(id);
@@ -205,6 +205,7 @@ function draw() {
   renderSuggestion($('suggestion'), record, { onRun: runSuggestion });
   renderNotices($('notices'), record, { onSelect: selectOperator, onApply: applyRemedy });
   $('engine-line').textContent = engineLine(record);
+  $('lit-order').textContent = litOrder(record);
   drawHops();
   renderResult($('result'), record);
   drawRuns();
@@ -219,6 +220,16 @@ function engineLine(record) {
   const did = whatRan(record?.profile?.plan), lens = record?.lens;
   const capped = lens?.capped ? `The map shows the first ${number(lens.paths.length)} paths, not all of them.` : '';
   return [did, capped].filter(Boolean).join(' ');
+}
+
+/**
+ * Where the lit paths come from and in which order they light, in one sentence that holds whenever paths are
+ * lit: the lighting is not a recording of Relate's walk.
+ */
+function litOrder(record) {
+  const lens = record?.lens;
+  if (!lens?.paths?.length) return '';
+  return `${lens.source === 'result' ? 'The lit paths are taken from the result' : 'The lit paths were fetched by a second, read-only statement'}, and they light in order of hop number, not in the order Relate walked them.`;
 }
 
 /** The colour of each hop, under the map: the same five steps the map and the hop table use. */
@@ -361,8 +372,10 @@ async function run({ explainOnly = false, repeat = 1, label = null, held = false
     if (wrote(record)) { $('changed').hidden = false; readGraph(); }
     if (record.lens?.paths) record.hops = hopModel(record.lens.paths, (await state.graph).ends);
     else if (record.lens) await state.graph;
-    // The page's own suggestion for this statement, if its plan and its text give one (suggest.js).
-    record.suggestion = record.status === 'ok' ? suggestDistinctEnds(record.statement, record.profile.plan) : null;
+    // The page's own suggestions for this statement, if its plan, its notices and its text give any (suggest.js).
+    // The longest lit path bounds a pattern only when every path was lit and each could be walked.
+    const lit = record.hops && !record.hops.broken ? { source: record.lens.source, capped: record.lens.capped, joined: record.lens.joined ?? 0, longest: record.hops.hops.length } : null;
+    record.suggestions = record.status === 'ok' ? suggestionsFor({ statement: record.statement, plan: record.profile.plan, notifications: record.profile.notifications, lit }) : [];
   } finally {
     clearInterval(ticker);
     if (!held) state.busy = false;
@@ -438,20 +451,21 @@ async function applyRemedy(remedy) {
 }
 
 /**
- * Runs the page's suggestion for the run on screen: that run stays as A, the suggested statement is run with the
- * same parameters as B, and the two are put side by side with a sentence that says they ask different questions.
+ * Runs one of the page's suggestions for the run on screen: that run stays as A, the suggested statement is run
+ * with the same parameters as B, and the two are put side by side with a sentence built from both: whether they
+ * ask the same question, what each returned, and how Relate ran each.
  */
-async function runSuggestion() {
-  const a = state.current, suggestion = a?.suggestion;
+async function runSuggestion(kind) {
+  const a = state.current, suggestion = a?.suggestions?.find((s) => s.kind === kind);
   if (!suggestion || !state.ready || state.busy) return;
   state.busy = true; setControls();
   try {
     setStatement(suggestion.statement);
     setParams(a.params);
-    const b = await run({ label: 'the page\'s suggestion', held: true });
+    const b = await run({ label: { distinct: 'the page\'s suggestion', unnamed: 'the page\'s suggestion: no path name', bounded: 'the page\'s suggestion: bounded' }[kind], held: true });
     if (!b) return;
     state.pinA = a.id; state.pinB = b.id;
-    state.outcome = { a: a.id, b: b.id, ...suggestionOutcome(a, b) };
+    state.outcome = { a: a.id, b: b.id, ...suggestionOutcome(a, b, kind) };
     drawRuns();
     say(`Run ${a.id} is A and the page's suggestion, run ${b.id}, is B. They are side by side under Runs.`);
     $('compare').scrollIntoView({ block: 'nearest', behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });

@@ -68,7 +68,14 @@ and 100 for the first one.
 - **Found in Relate 1.5.0: a shortest path with a filter on each leg and no upper bound ends the process.**
   `SHORTEST 1 (…)-[r:ROUTE WHERE r.km < 6000]->+(…)` stopped the command line with "thread 'relate-query' has
   overflowed its stack" and no answer. With `{1,3}` in place of `+` it answered. Both statements and what came
-  back are in `spike/results/06-two-ways.json`. In the browser the same statement stops Relate's engine with
+  back are in `spike/results/06-two-ways.json`. The command and all it printed, on Windows:
+
+  ```text
+  > tools/bin/relate-windows-amd64.exe query -d demo/flights.rl --read-only --json --max-rows 0 "MATCH p = SHORTEST 1 (:Airport {iata: 'ZRH'})-[r:ROUTE WHERE r.km < 6000]->+(:Airport {iata: 'LHR'}) RETURN [n IN nodes(p) | n.iata] AS via"
+  thread 'relate-query' (57928) has overflowed its stack
+  (exit code -1073741571; the number in brackets differs on each run)
+  ```
+ In the browser the same statement stops Relate's engine with
   "Maximum call stack size exceeded"; the page says so, starts the engine again and fills the store again, and
   the browser check covers that. This is offered to the Relate team as a report, with the store to repeat it on.
 
@@ -78,11 +85,37 @@ and 100 for the first one.
 
 - `node tools/check-mcp.mjs` asks the server as a client would: its two tools, a read, a refused write, and that
   the store file is unchanged afterwards.
-- `node spike/07-agent-over-mcp.mjs` had a coding agent (Claude Code, run with no person) answer a question with
-  only that server's tools. It read the schema, ran `read_cypher`, and answered with the two numbers this page
-  gives for example 2 and example 3. Its tool calls and Relate's answers are in
-  `spike/results/07-agent-over-mcp.json`. It is one run, and it is not part of the checks, because it costs a
-  model call.
+- `node spike/07-agent-over-mcp.mjs` had a coding agent (Claude Code, run with no person) answer a question on
+  the flights with only that server's tools. It read the schema and ran `read_cypher` three times. Its first
+  statement returned the two numbers this page gives for examples 2 and 3; its final answer led with the same
+  counts without Zurich itself, and gave both. Its tool calls and Relate's answers are in
+  `spike/results/07-agent-over-mcp.json`. The statement it wrote is example 11 on the page.
+- `node spike/09-agent-on-the-decision-trace.mjs` did the same on the decision trace (the second server in
+  `.mcp.json`): which decisions does D9 rest on that have since been superseded? It walked `CITES` to any depth
+  with a parameter, and answered with the two the page's third example finds
+  (`spike/results/09-agent-on-the-decision-trace.json`). The trace is invented; the run shows an agent reading
+  connected context through Relate, not that the context is real.
+- Both are single runs, and neither is part of the checks, because each costs a model call. The server is
+  Relate's own and unchanged; the page is not involved.
+- `node spike/10-mcp-and-the-plan.mjs` asked the server's read tool for a plan: it answers a statement and
+  refuses the same statement with `EXPLAIN` or `PROFILE`. So over MCP an agent gets an answer and not the reason
+  it was slow. `node tools/why.mjs "<statement>" --store <file.rl>` prints the reason on the command line: Relate's
+  plan, the page's reading of it, and the page's suggestion.
+
+## What we needed from Relate and worked around
+
+Offered as feedback, from building this in two days. Each is what we saw in 1.5.0, with where it is recorded.
+
+- **No way to cancel a statement in the WebAssembly build.** The page runs Relate on a worker and replaces the
+  worker when a time limit passes, then fills the store again (`docs/js/engine.js`).
+- **Notices only with `PROFILE` and `EXPLAIN`.** A plain run carries none, so the page profiles every run.
+- **A subquery's body is not in the plan.** A write inside `CALL { }` cannot be told from the plan, so the page
+  does not run such a statement a second time to light it.
+- **The MCP read tool refuses `EXPLAIN` and `PROFILE`** (`spike/results/10-mcp-and-the-plan.json`). An agent
+  cannot ask why a statement was slow through it.
+- **`strategy:` in a plan's details does not name what ran.** The rung that ran is in `kernel.rung`; the page
+  adds a sentence to say so.
+- **The stack overflow above.**
 
 ## The checks, and what was run
 

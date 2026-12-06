@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
 import { HOP_STEPS, hopColorIn, RAMP, SURFACE } from '../docs/js/palette.js';
-import { suggestDistinctEnds } from '../docs/js/suggest.js';
+import { suggestBounded, suggestDistinctEnds, suggestionsFor, suggestUnnamedPath } from '../docs/js/suggest.js';
 
 const plans = JSON.parse(readFileSync(new URL('./fixtures/plans.json', import.meta.url), 'utf8'));
 // plans.walker: count(*) over a quantified pattern; its Expand has frontier_decline path-count.
@@ -12,7 +12,7 @@ const offered = (statement, plan = declined) => suggestDistinctEnds(statement, p
 
 test('a count of paths that made the frontier decline: the count of distinct end nodes is offered', () => {
   const s = suggestDistinctEnds("MATCH (:Airport {iata: 'ZRH'})-[:ROUTE]->{1,3}(x:Airport)\nRETURN count(*) AS paths", declined);
-  assert.deepEqual(s, { statement: "MATCH (:Airport {iata: 'ZRH'})-[:ROUTE]->{1,3}(x:Airport)\nRETURN count(DISTINCT x) AS distinct_x", endVariable: 'x', counted: 'count(*)' });
+  assert.deepEqual(s, { kind: 'distinct', statement: "MATCH (:Airport {iata: 'ZRH'})-[:ROUTE]->{1,3}(x:Airport)\nRETURN count(DISTINCT x) AS distinct_x", endVariable: 'x', counted: 'count(*)' });
   assert.equal(offered('MATCH (a)-[]->{1,3}(b) RETURN count(*)'), 'MATCH (a)-[]->{1,3}(b) RETURN count(DISTINCT b) AS distinct_b');
   assert.equal(offered('PROFILE match (a)-[:R]->+(b) where a.n = 1 return COUNT( * ) as n;'), 'match (a)-[:R]->+(b) where a.n = 1 RETURN count(DISTINCT b) AS distinct_b');
 });
@@ -60,6 +60,89 @@ test('when anything is in doubt, nothing is offered', () => {
     'UNWIND [1] AS i MATCH (a)-[:R]->{1,3}(x) RETURN count(*)',
     '',
   ]) assert.equal(offered(statement), null, statement);
+});
+
+test('a path that was named and only counted: the same statement without the name', () => {
+  // Example 4 of the flights: it becomes example 3, with its alias kept.
+  assert.deepEqual(suggestUnnamedPath("MATCH p = (:Airport {iata: 'ZRH'})-[:ROUTE]->{1,2}(x:Airport)\nRETURN count(p) AS paths"),
+    { kind: 'unnamed', statement: "MATCH (:Airport {iata: 'ZRH'})-[:ROUTE]->{1,2}(x:Airport)\nRETURN count(*) AS paths", pathName: 'p', counted: 'count(p)' });
+  assert.deepEqual(suggestUnnamedPath('MATCH walk = (a)-[:R]->+(b) WHERE a.n = 1 RETURN count(*)'),
+    { kind: 'unnamed', statement: 'MATCH (a)-[:R]->+(b) WHERE a.n = 1 RETURN count(*)', pathName: 'walk', counted: 'count(*)' });
+  assert.equal(suggestUnnamedPath('profile match p=(a)-->(b) return COUNT(p) as n;').statement, 'match (a)-->(b) RETURN count(*) as n');
+  // No end variable is needed for this one, and no plan.
+  assert.equal(suggestUnnamedPath('MATCH p = (:A)-[:R]->{1,3}(:B) RETURN count(p)').statement, 'MATCH (:A)-[:R]->{1,3}(:B) RETURN count(*)');
+});
+
+test('the path\'s name is left alone when it is used, or when anything is in doubt', () => {
+  for (const statement of [
+    'MATCH (a)-[:R]->(b) RETURN count(*)',                                  // no name to drop
+    'MATCH p = (a)-[:R]->+(b) WHERE length(p) > 1 RETURN count(p)',         // used in WHERE
+    'MATCH p = (a)-[:R]->+(b) RETURN length(p) AS hops, count(*) AS paths', // used in RETURN
+    'MATCH p = (a)-[:R]->+(b) RETURN count(DISTINCT p)',
+    'MATCH p = (a)-[:R]->+(b) RETURN count(b)',
+    'MATCH p = (a)-[:R]->+(b) RETURN count(p) ORDER BY 1',
+    'MATCH p = ANY SHORTEST (a)-[:R]->+(b) RETURN count(p)',                // a selector stands between
+    'MATCH p = shortestPath((a)-[*]->(b)) RETURN count(p)',
+    'MATCH p = (a)-[:R]->(b), (b)-[:R]->(c) RETURN count(p)',               // two patterns
+    'MATCH p = (a)-[:R]->(b) WITH p RETURN count(p)',
+    'OPTIONAL MATCH p = (a)-[:R]->(b) RETURN count(p)',                     // count(p) is not count(*) there
+    'MATCH p = (a)-[:R]->(b) // why\nRETURN count(p)',
+    '',
+  ]) assert.equal(suggestUnnamedPath(statement), null, statement);
+});
+
+const notice = [{ code: 'Neo.ClientNotification.Statement.UnboundedVariableLengthPattern', title: 'Unbounded variable-length pattern' }];
+const all = { source: 'statement', capped: false, joined: 0, longest: 7 };
+
+test('an unbounded pattern Relate noticed: the same statement bounded by the longest path the run lit', () => {
+  const s = suggestBounded("MATCH p = ANY SHORTEST (:Airport {iata: 'ZRH'})-[:ROUTE]->+(x:Airport)\nRETURN length(p) AS flights, count(*) AS airports\nORDER BY flights", notice, all);
+  assert.deepEqual(s, { kind: 'bounded', statement: "MATCH p = ANY SHORTEST (:Airport {iata: 'ZRH'})-[:ROUTE]->{1,7}(x:Airport)\nRETURN length(p) AS flights, count(*) AS airports\nORDER BY flights", bound: 7, was: '+', now: '{1,7}' });
+  // A star starts at no hop; an undirected and a left-pointing relationship; a pattern that goes on after it.
+  assert.equal(suggestBounded('MATCH (a)-[:R]->*(b) RETURN b', notice, { ...all, longest: 3 }).statement, 'MATCH (a)-[:R]->{0,3}(b) RETURN b');
+  assert.equal(suggestBounded('MATCH (a)-[:R]-+(b) RETURN b LIMIT 5', notice, { ...all, longest: 2 }).statement, 'MATCH (a)-[:R]-{1,2}(b) RETURN b LIMIT 5');
+  assert.equal(suggestBounded("MATCH p = (:D {key: 'D9'})-[:CITES]->+(d:D)<-[:SUPERSEDES]-(n:D) RETURN DISTINCT d.name", notice, { ...all, longest: 5 }).statement, "MATCH p = (:D {key: 'D9'})-[:CITES]->{1,5}(d:D)<-[:SUPERSEDES]-(n:D) RETURN DISTINCT d.name");
+  assert.equal(suggestBounded('MATCH (a)<-[:R]-+(b) WHERE a.n = 1 RETURN b', notice, { ...all, longest: 4 }).statement, 'MATCH (a)<-[:R]-{1,4}(b) WHERE a.n = 1 RETURN b');
+  // A plus in a string or a property map is not the quantifier.
+  assert.equal(suggestBounded("MATCH (a {name: 'a+b', n: 1 + 1})-[:R]->+(b) RETURN b", notice, { ...all, longest: 2 }).statement, "MATCH (a {name: 'a+b', n: 1 + 1})-[:R]->{1,2}(b) RETURN b");
+  // Paths taken from the result bound the pattern too, when the result is the whole of them.
+  assert.equal(suggestBounded('MATCH p = (a)-[:R]->+(b) RETURN p', notice, { ...all, source: 'result', longest: 2 }).statement, 'MATCH p = (a)-[:R]->{1,2}(b) RETURN p');
+});
+
+test('no bound is offered without the notice, without every path, or when the pattern is in doubt', () => {
+  const s = 'MATCH (a)-[:R]->+(b) RETURN b';
+  assert.equal(suggestBounded(s, [], all), null);
+  assert.equal(suggestBounded(s, [{ code: 'Relate.Notification.Statement.MissingIndex' }], all), null);
+  assert.equal(suggestBounded(s, null, all), null);
+  assert.equal(suggestBounded(s, notice, { ...all, capped: true }), null);          // more paths than were lit
+  assert.equal(suggestBounded(s, notice, { ...all, longest: 0 }), null);            // nothing was lit
+  assert.equal(suggestBounded(s, notice, null), null);
+  assert.equal(suggestBounded(s, notice, { ...all, source: 'elements' }), null);
+  assert.equal(suggestBounded('MATCH p = (a)-[:R]->+(b) RETURN p LIMIT 3', notice, { ...all, source: 'result' }), null);   // the result is not every path
+  assert.equal(suggestBounded('MATCH p = (a)-[:R]->+(b) RETURN p', notice, { ...all, source: 'result', joined: 1 }), null);
+  for (const statement of [
+    'MATCH (a)-[:R*]->(b) RETURN b',                         // the older form
+    'MATCH (a)-[:R*2..]->(b) RETURN b',
+    'MATCH (a)-[:R]->{2,}(b) RETURN b',                      // open at the top, written with braces
+    'MATCH (a)-[:R]->+(b)-[:S]->+(c) RETURN c',              // two of them
+    'MATCH ((a)-[:R]->(b))+ RETURN b',                       // a quantified group
+    'MATCH (a)-[:R]->{1,3}(b) RETURN b',                     // bounded already
+    'MATCH (a)-[:R]->+(b), (b)-[:S]->(c) RETURN c',
+    'MATCH (a)-[:R]->+(b) WITH b RETURN b',
+    'MATCH (a)-[:R]->+(b) // all of them\nRETURN b',
+    'MATCH (a)-[:R]->+(b WHERE b.n + 1 > 2) RETURN b',
+    '',
+  ]) assert.equal(suggestBounded(statement, notice, all), null, statement);
+});
+
+test('the suggestions of a run, the one that keeps the question first', () => {
+  const lit = { source: 'statement', capped: false, joined: 0, longest: 2 };
+  // Example 4: the path is named and only counted, and counting made the frontier decline. Both are offered.
+  const four = suggestionsFor({ statement: "MATCH p = (:Airport {iata: 'ZRH'})-[:ROUTE]->{1,2}(x:Airport)\nRETURN count(p) AS paths", plan: declined, notifications: [], lit });
+  assert.deepEqual(four.map((s) => s.kind), ['unnamed', 'distinct']);
+  // Example 3: no name, so one. The opening example: its pattern is unbounded and Relate said so.
+  assert.deepEqual(suggestionsFor({ statement: "MATCH (:Airport {iata: 'ZRH'})-[:ROUTE]->{1,2}(x:Airport)\nRETURN count(*) AS paths", plan: declined, notifications: [], lit }).map((s) => s.kind), ['distinct']);
+  assert.deepEqual(suggestionsFor({ statement: plans.opening.plan.statement.replace(/^PROFILE /, ''), plan: plans.opening.plan, notifications: plans.opening.notifications, lit: { ...lit, longest: 7 } }).map((s) => s.kind), ['bounded']);
+  assert.deepEqual(suggestionsFor({ statement: 'RETURN 1', plan: declined, notifications: notice, lit }), []);
 });
 
 // ---- The hop colours, computed: contrast against the map's surface, lightness in one direction, and every pair

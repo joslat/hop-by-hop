@@ -1,0 +1,121 @@
+{
+  "about": "A coding agent asked demo/decisions.rl, an invented decision trace, a question over Relate's MCP server. One run; an agent may word its statements differently on another run.",
+  "date": "2026-12-06",
+  "agent": "Claude Code 2.1.337, run without a person (claude -p)",
+  "model": "claude-fable-5-2",
+  "server": "relate serve -d demo/decisions.rl --read-only --mcp stdio, started by .mcp.json (\"decisions\") through tools/serve-mcp.mjs. It is Relate's own server, unchanged; the page is not involved.",
+  "allowedTools": [
+    "read_cypher",
+    "get_schema"
+  ],
+  "question": "You are connected to an MCP server named \"decisions\": it is the Relate graph database serving a small decision trace of a team of agents, read-only. Use only that server. First read the schema. A new task must follow the decision whose key is D9. Before it starts, answer with Cypher: which decisions does D9 rest on, directly or through other decisions it cites, that have since been superseded, and by which decision? Reply with one line per case and the Cypher statements you ran, and nothing else.",
+  "calls": [
+    {
+      "tool": "get_schema",
+      "input": {
+        "sample_size": -1
+      },
+      "rows": null,
+      "answer": "{\"Agent\":{\"type\":\"node\",\"count\":3,\"properties\":{\"name\":{\"type\":\"String\"},\"x\":{\"type\":\"Float\"},\"y\":{\"type\":\"Float\"}},\"relationships\":{\"PROPOSED\":{\"direction\":\"out\",\"labels\":[\"Decision\"]}}},\"Decision\":{\"type\":\"node\",\"count\":9,\"properties\":{\"day\":{\"type\":\"Integer\"},\"key\":{\"type\":\"String\"},\"name\":{\"type\":\"String\"},\"x\":{\"type\":\"Float\"},\"y\":{\"type\":\"Integer\"}},\"relationships\":{\"CITES\":{\"direction\":\"out\",\"labels\":[\"Decision\"]},\"SUPERSEDES\":{\"direction\":\"out\",\"labels\":[\"Decision\"]}}},\"Role\":{\"type\":\"node\",\"count\":2,\"properties\":{\"name\":{\"type\":\"String\"},\"x\":{\"type\":\"Integer\"},\"y\":{\"type\":\"Float\"}},\"relationships\":{\"APPROVED\":{\"direction\":\"out\",\"labels\":[\"Decision\"]}}},\"Task\":{\"type\":\"node\",\"count\":6,\"properties\":{\"key\":{\"type\":\"String\"},\"name\":{\"type\":\"String\"},\"x\":{\"type\":\"Float\"},\"y\":{\"type\":\"Float\"}},\"relationships\":{\"FOLLOWED\":{\"direction\":\"out\",\"labels\":[\"Decision\"]}}}}"
+    },
+    {
+      "tool": "read_cypher",
+      "input": {
+        "statement": "MATCH (d:Decision {key: $key})-[:CITES*1..]->(p:Decision)<-[:SUPERSEDES]-(s:Decision) RETURN DISTINCT p.key AS superseded, p.name AS superseded_name, p.day AS superseded_day, s.key AS superseded_by, s.name AS superseded_by_name, s.day AS superseded_by_day ORDER BY superseded, superseded_by",
+        "parameters": {
+          "key": "D9"
+        }
+      },
+      "rows": [
+        {
+          "superseded": "D3",
+          "superseded_name": "D3 retry twice",
+          "superseded_day": 2,
+          "superseded_by": "D5",
+          "superseded_by_name": "D5 retry thrice",
+          "superseded_by_day": 5
+        },
+        {
+          "superseded": "D4",
+          "superseded_name": "D4 cache 60 s",
+          "superseded_day": 3,
+          "superseded_by": "D7",
+          "superseded_by_name": "D7 cache 10 s",
+          "superseded_by_day": 8
+        }
+      ],
+      "answer": "{\"columns\":[\"superseded\",\"superseded_name\",\"superseded_day\",\"superseded_by\",\"superseded_by_name\",\"superseded_by_day\"],\"columnTypes\":[\"STRING\",\"STRING\",\"INTEGER\",\"STRING\",\"STRING\",\"INTEGER\"],\"rows\":[{\"superseded\":\"D3\",\"superseded_name\":\"D3 retry twice\",\"superseded_day\":2,\"superseded_by\":\"D5\",\"superseded_by_name\":\"D5 retry thrice\",\"superseded_by_day\":5},{\"superseded\":\"D4\",\"superseded_name\":\"D4 cache 60 s\",\"superseded_day\":3,\"superseded_by\":\"D7\",\"superseded_by_name\":\"D7 cache 10 s\",\"superseded_by_day\":8}],\"stats\":{\"nodes_created\":0,\"nodes_deleted\":0,\"relationships_created\":0,\"relationships_deleted\":0,\"properties_set\":0,\"labels_added\":0,\"labels_removed\":0,\"indexes_added\":0,\"indexes_removed\":0,\"constraints_added\":0,\"constraints_removed\":0},\"notifications\":[{\"code\":\"Neo.ClientNotification.Statement.UnboundedVariableLengthPattern\",\"gql_status\":\"03N91\",\"severity\":\"INFORMATION\",\"category\":\"PERFORMANCE\",\"title\":\"Unbounded variable-length pattern\",\"description\":\"the variable-length pattern (d:Decision)-[:CITES*1..]->(p:Decision)<-[:SUPERSEDES]-(s:Decision) has no upper bound\",\"remedy\":\"Bound the expansion (`[:R*1..5]`) where arbitrary length is not required, or add a selective endpoint/label predicate and a `LIMIT`.\",\"operator_id\":1},{\"code\":\"Relate.Notification.Statement.MissingIndex\",\"gql_status\":\"03C91\",\"severity\":\"INFORMATION\",\"category\":\"PERFORMANCE\",\"title\":\"Missing index\",\"descript … (3475 characters)"
+    },
+    {
+      "tool": "read_cypher",
+      "input": {
+        "statement": "MATCH (a:Decision)-[r:CITES|SUPERSEDES]->(b:Decision) RETURN a.key AS from_key, type(r) AS rel, b.key AS to_key ORDER BY from_key, rel, to_key"
+      },
+      "rows": [
+        {
+          "from_key": "D2",
+          "rel": "CITES",
+          "to_key": "D1"
+        },
+        {
+          "from_key": "D3",
+          "rel": "CITES",
+          "to_key": "D1"
+        },
+        {
+          "from_key": "D4",
+          "rel": "CITES",
+          "to_key": "D2"
+        },
+        {
+          "from_key": "D5",
+          "rel": "CITES",
+          "to_key": "D3"
+        },
+        {
+          "from_key": "D5",
+          "rel": "SUPERSEDES",
+          "to_key": "D3"
+        },
+        {
+          "from_key": "D6",
+          "rel": "CITES",
+          "to_key": "D2"
+        },
+        {
+          "from_key": "D6",
+          "rel": "CITES",
+          "to_key": "D4"
+        },
+        {
+          "from_key": "D7",
+          "rel": "CITES",
+          "to_key": "D6"
+        },
+        {
+          "from_key": "D7",
+          "rel": "SUPERSEDES",
+          "to_key": "D4"
+        },
+        {
+          "from_key": "D8",
+          "rel": "CITES",
+          "to_key": "D5"
+        },
+        {
+          "from_key": "D9",
+          "rel": "CITES",
+          "to_key": "D7"
+        },
+        {
+          "from_key": "D9",
+          "rel": "CITES",
+          "to_key": "D8"
+        }
+      ],
+      "answer": "{\"columns\":[\"from_key\",\"rel\",\"to_key\"],\"columnTypes\":[\"STRING\",\"STRING\",\"STRING\"],\"rows\":[{\"from_key\":\"D2\",\"rel\":\"CITES\",\"to_key\":\"D1\"},{\"from_key\":\"D3\",\"rel\":\"CITES\",\"to_key\":\"D1\"},{\"from_key\":\"D4\",\"rel\":\"CITES\",\"to_key\":\"D2\"},{\"from_key\":\"D5\",\"rel\":\"CITES\",\"to_key\":\"D3\"},{\"from_key\":\"D5\",\"rel\":\"SUPERSEDES\",\"to_key\":\"D3\"},{\"from_key\":\"D6\",\"rel\":\"CITES\",\"to_key\":\"D2\"},{\"from_key\":\"D6\",\"rel\":\"CITES\",\"to_key\":\"D4\"},{\"from_key\":\"D7\",\"rel\":\"CITES\",\"to_key\":\"D6\"},{\"from_key\":\"D7\",\"rel\":\"SUPERSEDES\",\"to_key\":\"D4\"},{\"from_key\":\"D8\",\"rel\":\"CITES\",\"to_key\":\"D5\"},{\"from_key\":\"D9\",\"rel\":\"CITES\",\"to_key\":\"D7\"},{\"from_key\":\"D9\",\"rel\":\"CITES\",\"to_key\":\"D8\"}],\"stats\":{\"nodes_created\":0,\"nodes_deleted\":0,\"relationships_created\":0,\"relationships_deleted\":0,\"properties_set\":0,\"labels_added\":0,\"labels_removed\":0,\"indexes_added\":0,\"indexes_removed\":0,\"constraints_added\":0,\"constraints_removed\":0},\"notifications\":[],\"elapsed_ms\":0.3058,\"parse_ms\":0.0352,\"plan_ms\":0.019899999999999998,\"execute_ms\":0.2419,\"lex_parse_ms\":0.008199999999999999,\"rewrite_ms\":0.0015,\"lower_ms\":0.0148,\"result_generation_ms\":0.0006,\"plan_cache\":\"miss\",\"error\":null,\"plan\":{\"schema\":\"relate.plan/v1\",\"profiled\":false,\"statement\":\"MATCH (a:Decision)-[r:CITES|SUPERSEDES]->(b:Decision) RETURN a.key AS from_key, type(r) AS rel, b.key AS to_key ORDER BY from_key, rel, to_key\",\"root\":{\"operator\":\"ProduceResults\",\"details\":\"3 item(s), … (1847 characters)"
+    }
+  ],
+  "lastMessage": "- D3 (\"D3 retry twice\", day 2) was superseded by D5 (\"D5 retry thrice\", day 5); D9 reaches it through D8 → D5 → D3.\n- D4 (\"D4 cache 60 s\", day 3) was superseded by D7 (\"D7 cache 10 s\", day 8); D9 reaches it through D7 → D6 → D4.\n\n```cypher\n// the answer; run with parameter key = \"D9\"\nMATCH (d:Decision {key: $key})-[:CITES*1..]->(p:Decision)<-[:SUPERSEDES]-(s:Decision)\nRETURN DISTINCT p.key AS superseded, p.name AS superseded_name, p.day AS superseded_day,\n       s.key AS superseded_by, s.name AS superseded_by_name, s.day AS superseded_by_day\nORDER BY superseded, superseded_by\n```\n\n```cypher\n// check: every CITES and SUPERSEDES edge between decisions\nMATCH (a:Decision)-[r:CITES|SUPERSEDES]->(b:Decision)\nRETURN a.key AS from_key, type(r) AS rel, b.key AS to_key\nORDER BY from_key, rel, to_key\n```",
+  "storeUnchanged": true
+}

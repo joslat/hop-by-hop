@@ -4,7 +4,20 @@
  "answers": [
   {
    "n": 1,
-   "file": "01-what-d9-rests-on.cypher",
+   "file": "01-what-d9-cites-directly.cypher",
+   "rowCount": 2,
+   "rows": [
+    {
+     "decision": "D7 cache 10 s"
+    },
+    {
+     "decision": "D8 alert at 3"
+    }
+   ]
+  },
+  {
+   "n": 2,
+   "file": "02-what-d9-rests-on.cypher",
    "rowCount": 8,
    "rows": [
     {
@@ -42,8 +55,23 @@
    ]
   },
   {
-   "n": 2,
-   "file": "02-work-under-a-replaced-decision.cypher",
+   "n": 3,
+   "file": "03-precedents-of-d9-since-replaced.cypher",
+   "rowCount": 2,
+   "rows": [
+    {
+     "precedent": "D3 retry twice",
+     "replacedBy": "D5 retry thrice"
+    },
+    {
+     "precedent": "D4 cache 60 s",
+     "replacedBy": "D7 cache 10 s"
+    }
+   ]
+  },
+  {
+   "n": 4,
+   "file": "04-work-under-a-replaced-decision.cypher",
    "rowCount": 4,
    "rows": [
     {
@@ -69,8 +97,8 @@
    ]
   },
   {
-   "n": 3,
-   "file": "03-who-approved-what-d9-rests-on.cypher",
+   "n": 5,
+   "file": "05-who-approved-what-d9-rests-on.cypher",
    "rowCount": 2,
    "rows": [
     {
@@ -84,14 +112,14 @@
    ]
   },
   {
-   "n": 4,
-   "file": "04-from-a-task-to-the-first-decision.cypher",
+   "n": 6,
+   "file": "06-from-a-task-to-the-first-decision.cypher",
    "rowCount": 1,
    "note": "the rows hold graph values: only their number is kept"
   },
   {
-   "n": 5,
-   "file": "05-chains-of-precedent.cypher",
+   "n": 7,
+   "file": "07-chains-of-precedent.cypher",
    "rowCount": 5,
    "rows": [
     {
