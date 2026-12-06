@@ -42,8 +42,8 @@ cd hop-by-hop
 node tools/serve.mjs
 ```
 
-Then open <http://127.0.0.1:8080/>. The first example runs by itself. The page is not published online yet: the
-repository is private until its owner publishes it.
+Then open <http://127.0.0.1:8080/>. The first example runs by itself. The page itself is not served
+online yet; the three lines above are the way in.
 
 ![The page after the first example: the map with seven hops lit from Zurich, each hop its own colour, and Relate's timings and plan beside it](docs/img/opening-example.png)
 
