@@ -65,7 +65,10 @@ const handlers = {
   /** Runs one statement as given and returns Relate's envelope, with the rows beyond `keepRows` left out. */
   run({ statement, params, keepRows = KEEP_ROWS, render = false, pathsCap = 0 }) {
     const started = performance.now();
-    const text = execute(statement, params);
+    // Relate reports a statement's own error in the envelope. If execute throws instead, the engine itself
+    // stopped (a stack that ran out, a panic), and this store cannot be trusted again: the page replaces the worker.
+    let text;
+    try { text = execute(statement, params); } catch (error) { throw Object.assign(new Error(String(error?.message ?? error)), { engineStopped: true }); }
     const wallMs = performance.now() - started;
     if (text.length > MAX_PARSE_LENGTH) return { tooLarge: true, jsonLength: text.length, wallMs };
     const envelope = JSON.parse(text);
@@ -108,6 +111,6 @@ self.onmessage = async ({ data }) => {
     const result = await handler(data, (info) => self.postMessage({ id, type: 'progress', ...info }));
     self.postMessage({ id, type: 'done', result });
   } catch (error) {
-    self.postMessage({ id, type: 'failed', message: String(error?.message ?? error), trap: isWasmTrap(error) });
+    self.postMessage({ id, type: 'failed', message: String(error?.message ?? error), trap: error?.engineStopped === true || isWasmTrap(error) });
   }
 };

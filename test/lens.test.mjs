@@ -62,6 +62,51 @@ test('the name the page inserts does not collide, and avoids an OPTIONAL MATCH w
   assert.equal(deriveLens('OPTIONAL MATCH (a)-->(b) RETURN b').statement, `OPTIONAL MATCH hop_path = (a)-->(b)\n${TAIL('hop_path')}`);
 });
 
+test('with no path named, the page names the first pattern that holds a relationship', () => {
+  const head = (statement) => deriveLens(statement).statement.split('\nRETURN id(')[0];
+  const facts = (statement) => { const r = deriveLens(statement); return [r.inserted, r.first, r.patternWalks, r.statementWalks]; };
+  // A MATCH that only finds the start, then the MATCH that walks: the second is named.
+  const two = "MATCH (a:Airport {iata: 'ZRH'})\nMATCH (a)-[:ROUTE]->(b)\nRETURN b.name";
+  assert.equal(head(two), "MATCH (a:Airport {iata: 'ZRH'})\nMATCH hop_path = (a)-[:ROUTE]->(b)");
+  assert.deepEqual(facts(two), [true, false, true, true]);
+  // The same in one MATCH, as two patterns with a comma between them.
+  const comma = "MATCH (a:Airport {iata: 'ZRH'}), (a)-[:ROUTE]->(b) RETURN b.name";
+  assert.equal(head(comma), "MATCH (a:Airport {iata: 'ZRH'}), hop_path = (a)-[:ROUTE]->(b)");
+  assert.deepEqual(facts(comma), [true, false, true, true]);
+  // Only the OPTIONAL MATCH walks: it is named, and a row whose path is null is left out by pathsOfRows.
+  const optional = "MATCH (a:Airport {iata:'GKA'}) OPTIONAL MATCH (a)-[:ROUTE]->(b) RETURN a.name, b.name";
+  assert.equal(head(optional), "MATCH (a:Airport {iata:'GKA'}) OPTIONAL MATCH hop_path = (a)-[:ROUTE]->(b)");
+  assert.deepEqual(facts(optional), [true, false, true, true]);
+  // The walk is inside a subquery: no top-level pattern holds a relationship, so the first is named, and the
+  // result says that this pattern walks nothing while the statement's text does hold a relationship pattern.
+  const call = "MATCH (a:Airport {iata:'GKA'}) CALL { WITH a MATCH (a)-[:ROUTE]->(b) RETURN b } RETURN b.name";
+  assert.equal(head(call), "MATCH hop_path = (a:Airport {iata:'GKA'}) CALL { WITH a MATCH (a)-[:ROUTE]->(b) RETURN b }");
+  assert.deepEqual(facts(call), [true, true, false, true]);
+  const exists = "MATCH (a:Airport) WHERE EXISTS { MATCH (a)-[:ROUTE]->(:Airport {iata:'GKA'}) } RETURN a.name";
+  assert.equal(head(exists), "MATCH hop_path = (a:Airport) WHERE EXISTS { MATCH (a)-[:ROUTE]->(:Airport {iata:'GKA'}) }");
+  assert.deepEqual(facts(exists), [true, true, false, true]);
+  // A statement with no relationship pattern anywhere says so; a dash in a property map or a string is not one.
+  assert.deepEqual(facts("MATCH (a:Airport {iata: 'ZRH'}) RETURN a.name"), [true, true, false, false]);
+  assert.deepEqual(facts("MATCH (a:Airport {altitude: -5, name: 'x)-[y'}) RETURN a.altitude - 1"), [true, true, false, false]);
+});
+
+test('which pattern holds a relationship', () => {
+  const head = (statement) => deriveLens(statement).statement.split('\nRETURN id(')[0];
+  // Left-pointing, undirected, quantified in parentheses, with a comment before the dash, after a property map.
+  assert.equal(head('MATCH (a), (a)<-[:ROUTE]-(z) RETURN z'), 'MATCH (a), hop_path = (a)<-[:ROUTE]-(z)');
+  assert.equal(head('MATCH (a) MATCH (a)--(z) RETURN z'), 'MATCH (a) MATCH hop_path = (a)--(z)');
+  assert.equal(head('MATCH (a) MATCH ((a)-[:ROUTE]->(b)){1,2} RETURN b'), 'MATCH (a) MATCH hop_path = ((a)-[:ROUTE]->(b)){1,2}');
+  assert.equal(head('MATCH (a) MATCH (a) /* out */ -[:ROUTE]->(b) RETURN b'), 'MATCH (a) MATCH hop_path = (a) /* out */ -[:ROUTE]->(b)');
+  assert.equal(head("MATCH (a {name: 'x, y'}), (b {v: [1, 2]})-[:ROUTE]-(a) RETURN b"), "MATCH (a {name: 'x, y'}), hop_path = (b {v: [1, 2]})-[:ROUTE]-(a)");
+  // A pattern outside an OPTIONAL MATCH is taken before one inside it; a path named in a later part is used.
+  assert.equal(head('OPTIONAL MATCH (a)-[:ROUTE]->(b) MATCH (c)-[:ROUTE]->(d) RETURN d'), 'OPTIONAL MATCH (a)-[:ROUTE]->(b) MATCH hop_path = (c)-[:ROUTE]->(d)');
+  const named = deriveLens('MATCH (a:Airport), q = (a)-[:ROUTE]->(b) RETURN count(*)');
+  assert.deepEqual([named.pathVariable, named.inserted, named.patternWalks], ['q', false, true]);
+  // A path the person named on a pattern of nodes only is still the person's choice.
+  const node = deriveLens('MATCH p = (a:Airport) MATCH (a)-[:ROUTE]->(b) RETURN b');
+  assert.deepEqual([node.pathVariable, node.patternWalks, node.statementWalks], ['p', false, true]);
+});
+
 test('a leading PROFILE or EXPLAIN and a trailing semicolon are dropped', () => {
   assert.equal(deriveLens('PROFILE MATCH p = (a)-->(b) RETURN p;').statement, `MATCH p = (a)-->(b)\n${TAIL('p')}`);
   assert.equal(deriveLens('explain match p = (a)-->(b) return p ; ').statement, `match p = (a)-->(b)\n${TAIL('p')}`);
@@ -104,10 +149,16 @@ test('paths of one row that join end to start are one journey', () => {
   // Three legs that join, as one row: 1 to 2, 2 to 3 to 4, 4 to 1.
   const joined = journeysOfRows([{ p1: leg(1, 2), p2: leg(2, 3, 4), p3: leg(4, 1) }], ['p1', 'p2', 'p3']);
   assert.deepEqual(joined.paths, [{ start: 1, rels: [102, 203, 304, 401] }]);
+  // The journey is one lit path made of three path values, two of them joined on to the one before.
+  assert.deepEqual([joined.values, joined.joined], [3, 2]);
   // Legs that do not join stay separate paths; a null path is skipped; each row is its own journey.
   const apart = journeysOfRows([{ a: leg(1, 2), b: leg(5, 6) }, { a: leg(2, 3), b: null }], ['a', 'b']);
   assert.deepEqual(apart.paths, [{ start: 1, rels: [102] }, { start: 5, rels: [506] }, { start: 2, rels: [203] }]);
-  assert.deepEqual(journeysOfRows([{ a: leg(1, 2) }, { a: leg(1, 3) }, { a: leg(1, 4) }], ['a'], 2), { paths: [{ start: 1, rels: [102] }, { start: 1, rels: [103] }], capped: true });
+  assert.deepEqual([apart.values, apart.joined], [3, 0]);
+  // Past the cap, only the path values of the journeys that are lit are counted.
+  assert.deepEqual(journeysOfRows([{ a: leg(1, 2) }, { a: leg(1, 3) }, { a: leg(1, 4) }], ['a'], 2), { paths: [{ start: 1, rels: [102] }, { start: 1, rels: [103] }], capped: true, values: 2, joined: 0 });
+  const capped = journeysOfRows([{ a: leg(1, 2), b: leg(2, 3) }, { a: leg(4, 5), b: leg(5, 6) }], ['a', 'b'], 1);
+  assert.deepEqual([capped.paths.length, capped.capped, capped.values, capped.joined], [1, true, 2, 1]);
 });
 
 test('the hop model: what is lit at each hop', () => {

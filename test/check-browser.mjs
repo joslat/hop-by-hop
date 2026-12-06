@@ -297,6 +297,27 @@ try {
   const wrong = await runBy(() => page.click('#run'));
   check('a refused statement shows Relate\'s own text, with its caret', wrong.status === 'error' && /expected RightParen/.test(await text('#result pre.error')) && /\^/.test(await text('#result pre.error')), wrong.message.split('\n')[0]);
 
+  // ---- Writes are run once; a node without a position; Relate's engine stopping -------------------------
+  const one = async (statement, timeout) => { await type(statement); return runBy(() => page.click('#run'), timeout); };
+  const sub = await one("MATCH (a:Airport {iata: 'GKA'})-[:ROUTE]->(b) CALL { WITH b CREATE (b)-[:SEEN]->(:Mark) RETURN 1 AS one } RETURN b.name AS name");
+  const whyNotLit = await text('#hops');
+  const marks = await one('MATCH (m:Mark) RETURN count(m) AS marks');
+  check('a write inside CALL { } is run once: such a statement is not lit by a second run, and the page says why', sub.status === 'ok' && sub.rowsTotal === 4 && marks.profile.rows[0].marks === 4 && /CallSubquery/.test(whyNotLit), `${marks.profile.rows[0].marks} marks for ${sub.rowsTotal} rows`);
+  await type('CREATE (:Scratch {n: 1})');
+  await runBy(() => page.click('#repeat'));
+  const notRepeated = await text('#not-repeated').catch(() => '');
+  const scratch = await one('MATCH (s:Scratch) RETURN count(s) AS n');
+  check('"Run 5 times" does not repeat a statement that writes, and says so', scratch.profile.rows[0].n === 1 && /not repeated/.test(notRepeated), `${scratch.profile.rows[0].n} node; ${notRepeated}`);
+  check('nodes without a position are counted and the others are still drawn', /5 of the store's [\d,]+ nodes have no position/.test(await text('#mapnote')) && (await page.evaluate(() => window.hopByHop.map.pos.size)) > 7000, (await text('#mapnote')).slice(0, 150));
+  // A shortest path with a filter on each leg and no upper bound: Relate 1.5.0's engine overflows its stack.
+  const trap = await one("MATCH p = SHORTEST 1 (:Airport {iata: 'ZRH'})-[r:ROUTE WHERE r.km < 6000]->+(:Airport {iata: 'LHR'}) RETURN [n IN nodes(p) | n.iata] AS via", 150000);
+  check('when Relate\'s engine stops on a statement, the page says so and starts it again', trap.status === 'stopped' && trap.stopped?.reason === 'trap' && /Relate's engine stopped on this statement/.test(await text('#result')), `${trap.status}, ${trap.stopped?.reason ?? 'no reason'}: ${trap.stopped?.message ?? trap.message ?? ''}`.slice(0, 150));
+  await ready();
+  if (await page.$eval('#changed', (e) => !e.hidden).catch(() => false)) { await page.click('#refill'); await ready(); }
+  const after = await one('MATCH (m:Mark) RETURN count(m) AS marks');
+  const again = await runBy(() => page.click('#examples button[data-example="1"]'));
+  check('and the next run works, on a store filled again without what was written', after.profile.rows[0].marks === 0 && again.status === 'ok' && again.rowsTotal === 7 && again.lens.paths === 3166, `${after.profile.rows[0].marks} marks; ${again.rowsTotal} rows, ${again.lens.paths} paths`);
+
   // ---- A walk that does not end in time ------------------------------------------------------------------
   await type("MATCH p = (:Airport {iata: 'ZRH'})-[:ROUTE]->{1,3}(x:Airport) RETURN count(p) AS paths");
   await page.$eval('#limit', (e) => { e.value = '1'; });
@@ -333,7 +354,7 @@ try {
   const overMap = async () => ((await page.$eval('#mapmsg', (e) => e.hidden)) ? null : await text('#mapmsg'));
   check('and the map says so in words, with the example\'s explanation', /Nothing lights up: no path matches\..*Euler's answer/.test(await overMap() ?? ''), (await overMap() ?? '').slice(0, 110));
   const degrees = await runBy(() => page.click('#examples button[data-example="3"]'));
-  check('a statement that walks no relationship says that over the map', degrees.rowsTotal === 4 && /No relationship is walked\..*the 4 it matches are ringed/.test(await overMap() ?? ''), (await overMap() ?? '').slice(0, 110));
+  check('a statement whose named pattern walks no relationship says that over the map, and no more', degrees.rowsTotal === 4 && /No relationship is lit\..*only where they start is ringed \(4 of the land masses\)/.test(await overMap() ?? ''), (await overMap() ?? '').slice(0, 150));
   await runBy(() => page.click('#examples button[data-example="1"]'));
   check('when hops play there is no message over the map', (await overMap()) === null);
   await played();

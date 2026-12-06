@@ -1,7 +1,7 @@
 // One run of a statement, as design section 6 describes it:
 //   1. EXPLAIN  <statement>: Relate's error, or the plan before anything runs, and the notices;
 //   2. PROFILE  <statement>: rows, timings, the plan with what happened, the notices;
-//   3. the lens: the paths to light (not built yet).
+//   3. the lens: the paths to light, from the result or from a second, read-only statement (lens.js).
 // The result is a run record. Nothing here touches the document.
 
 import { CAP, deriveLens, pathsOfRows } from './lens.js';
@@ -15,36 +15,64 @@ export function bare(text) {
   return text.trim().replace(/^(?:PROFILE|EXPLAIN)\s+/i, '').trim();
 }
 
+/** True when a result's stats say the statement changed the store. */
+const wrote = (envelope) => Object.values(envelope?.stats ?? {}).some((v) => v);
+
+/** True when the person pressed Stop on this engine call: the whole run ends there, not only the call. */
+const byPerson = (result) => result.status === 'stopped' && result.reason === 'stop';
+
+/** How an engine call that did not end is said: stopped by the person, by Relate's engine, or by its time limit. */
+const ended = (what, r) => (r.reason === 'stop' ? `You stopped ${what} after ${(r.afterMs / 1000).toFixed(1)} s.`
+  : r.reason === 'trap' ? `Relate's engine stopped on ${what} (${r.message}).`
+    : `${what[0].toUpperCase()}${what.slice(1)} passed its limit of ${r.limitMs / 1000} s and was stopped.`);
+
 /**
  * Asks Relate whether each remedy of the notices is a statement it could run: EXPLAIN <remedy> either gives a
- * plan (a statement) or an error (advice in words). EXPLAIN never runs the statement.
+ * plan (a statement) or an error (advice in words). EXPLAIN never runs the statement. A check that did not end
+ * says neither: the remedy is kept as not checked. Returns the stopped call if the person pressed Stop, else null.
  */
-async function classifyRemedies(engine, notifications) {
-  const kinds = new Map();
+async function classifyRemedies(engine, notifications, kinds) {
   for (const remedy of new Set((notifications ?? []).map((n) => n.remedy).filter(Boolean))) {
+    if (kinds.has(remedy)) continue;
     const r = await engine.run('EXPLAIN ' + remedy, { limitMs: 5000, keepRows: 0 });
+    if (byPerson(r)) return r;
     const isStatement = r.status === 'ok' && !r.envelope.error && !!r.envelope.plan;
-    kinds.set(remedy, { isStatement, operator: isStatement ? r.envelope.plan.root.operator : null });
+    kinds.set(remedy, { isStatement, checked: r.status === 'ok', operator: isStatement ? r.envelope.plan.root.operator : null });
   }
-  return kinds;
+  return null;
 }
 
 /**
  * @param onStage  called with ('explained', record) when the plan is known and before the statement runs
  * @returns a run record:
- *   { id, at, statement, status, explain, profile, rowsTotal, jsonLength, wallMs, rendered, remedies, stopped, message }
+ *   { id, at, statement, status, explain, profile, rowsTotal, jsonLength, wallMs, rendered, remedies, stopped, message,
+ *     lens, repeats, notRepeated, halted, indexes }
  *   status: 'error' (Relate refused the statement; message is its text), 'explained' (Explain only),
- *           'ok', 'stopped' (limit, Stop or a trap; `explain` is still there), 'too-large', 'failed'
+ *           'ok', 'stopped' (limit, Stop or a trap, before the statement had run to its end), 'too-large', 'failed'
+ *   stopped: the engine call that was stopped, with `stage` when it was not the statement itself:
+ *            'explain' (no plan yet) or 'remedies' (the plan is there; the statement was not run)
+ *   halted:  the statement ran to its end and the person pressed Stop afterwards: 'remedies', 'repeat' or 'lens'.
+ *            Nothing more was run for this record.
+ *   notRepeated: a repeat was asked for and the statement writes, so it was run once
  */
 export async function runStatement(engine, text, { limitMs = 20000, explainOnly = false, cap = CAP, repeat = 1, label = null, onStage } = {}) {
   const statement = bare(text);
-  const record = { id: nextRun++, at: new Date().toISOString(), statement, label, status: 'running', explain: null, profile: null, rowsTotal: 0, jsonLength: 0, wallMs: null, rendered: null, remedies: new Map(), stopped: null, message: null, lens: null, repeats: null, indexes: null };
+  const record = { id: nextRun++, at: new Date().toISOString(), statement, label, status: 'running', explain: null, profile: null, rowsTotal: 0, jsonLength: 0, wallMs: null, rendered: null, remedies: new Map(), stopped: null, message: null, lens: null, repeats: null, notRepeated: false, halted: null, indexes: null };
+  const began = performance.now();
+  // The person pressed Stop after the statement had run to its end: nothing more is run, and nothing is lit.
+  const halt = (stage) => {
+    record.halted = stage;
+    record.lens ??= { source: 'none', why: 'You stopped the run before the page asked for the paths to light.' };
+    return record;
+  };
 
   const explained = await engine.run('EXPLAIN ' + statement, { limitMs: 10000, keepRows: 0 });
-  if (explained.status !== 'ok') { record.status = explained.status; record.stopped = explained; record.message = explained.message ?? null; return record; }
+  if (explained.status !== 'ok') { record.status = explained.status; record.stopped = explained.status === 'stopped' ? { ...explained, stage: 'explain' } : explained; record.message = explained.message ?? null; return record; }
   if (explained.envelope.error) { record.status = 'error'; record.message = String(explained.envelope.error); return record; }
   record.explain = explained.envelope;
-  record.remedies = await classifyRemedies(engine, explained.envelope.notifications);
+  const stoppedCheck = await classifyRemedies(engine, explained.envelope.notifications, record.remedies);
+  // Stop while a remedy was being checked: the run ends here, with the time since it began. The statement was not run.
+  if (stoppedCheck) { record.status = 'stopped'; record.stopped = { ...stoppedCheck, stage: 'remedies', afterMs: performance.now() - began }; return record; }
   onStage?.('explained', record);
   if (explainOnly) { record.status = 'explained'; return record; }
 
@@ -54,7 +82,7 @@ export async function runStatement(engine, text, { limitMs = 20000, explainOnly 
     record.status = 'stopped'; record.stopped = profiled;
     onStage?.('lighting', record);
     record.lens = await light(engine, record, null, cap);
-    record.indexes = await indexesOf(engine);
+    if (record.lens.stopped?.reason !== 'stop') record.indexes = await indexesOf(engine);
     return record;
   }
   if (profiled.status === 'too-large') { record.status = 'too-large'; record.jsonLength = profiled.jsonLength; record.wallMs = profiled.wallMs; return record; }
@@ -66,20 +94,24 @@ export async function runStatement(engine, text, { limitMs = 20000, explainOnly 
   record.wallMs = profiled.wallMs;
   record.rendered = profiled.rendered ?? null;
   // A notice that only the profiled run carries (an estimate that missed, for example) may bring a new remedy.
-  for (const [remedy, kind] of await classifyRemedies(engine, profiled.envelope.notifications.filter((n) => !record.remedies.has(n.remedy)))) record.remedies.set(remedy, kind);
   record.status = 'ok';
+  if (await classifyRemedies(engine, profiled.envelope.notifications, record.remedies)) return halt('remedies');
   // Run again, to see how much the time varies: only Relate's execute time of each run is kept.
-  if (repeat > 1) {
+  // A statement that writes is not run again: each run would write once more, and only the first is reported.
+  if (repeat > 1 && wrote(profiled.envelope)) record.notRepeated = true;
+  else if (repeat > 1) {
     record.repeats = [profiled.envelope.execute_ms];
     for (let i = 1; i < repeat; i++) {
       onStage?.('repeating', record);
       const again = await engine.run('PROFILE ' + statement, { limitMs, keepRows: 0 });
+      if (byPerson(again)) return halt('repeat');
       if (again.status !== 'ok' || again.envelope.error) break;
       record.repeats.push(again.envelope.execute_ms);
     }
   }
   onStage?.('lighting', record);
   record.lens = await light(engine, record, profiled, cap);
+  if (record.lens.stopped?.reason === 'stop') return halt('lens');
   record.indexes = await indexesOf(engine);
   return record;
 }
@@ -109,13 +141,14 @@ function elementsOf(envelope) {
  * Finds what to light for a run (design section 7). In order: the paths in the result itself; the paths a
  * derived statement returns; the nodes and relationships in the rows, with no hop order; nothing.
  *
- * @returns { source: 'result' | 'statement' | 'elements' | 'none', why, paths?, capped?, statement?, pathVariable?,
- *            inserted?, executeMs?, wallMs?, jsonLength?, planCache?, nodes?, rels? }
+ * @returns { source: 'result' | 'statement' | 'elements' | 'none', why, paths?, capped?, values?, joined?, statement?,
+ *            pathVariable?, inserted?, first?, patternWalks?, statementWalks?, executeMs?, wallMs?, jsonLength?,
+ *            planCache?, nodes?, rels?, stopped? }     stopped: the engine call of the lighting that did not end
  */
 export async function light(engine, record, profiled, cap = CAP) {
   if (profiled?.resultPaths) {
-    const { paths, capped, columns } = profiled.resultPaths;
-    return { source: 'result', paths, capped, columns, why: null };
+    const { paths, capped, columns, values, joined } = profiled.resultPaths;
+    return { source: 'result', paths, capped, columns, values, joined, why: null };
   }
   // Without paths, fall back to the nodes and relationships the rows hold, or to nothing, and say why.
   const without = (why, extra = {}) => {
@@ -125,16 +158,17 @@ export async function light(engine, record, profiled, cap = CAP) {
 
   const derived = deriveLens(record.statement, { cap });
   if (!derived.ok) return without(derived.why);
-  const lens = { statement: derived.statement, pathVariable: derived.pathVariable, inserted: derived.inserted };
+  const lens = { statement: derived.statement, pathVariable: derived.pathVariable, inserted: derived.inserted, first: derived.first, patternWalks: derived.patternWalks, statementWalks: derived.statementWalks };
 
   const explained = await engine.run('EXPLAIN ' + derived.statement, { limitMs: 5000, keepRows: 0 });
+  if (explained.status === 'stopped') return without(ended('the EXPLAIN of the statement the page derived for the lighting', explained), { ...lens, stopped: explained });
   if (explained.status !== 'ok') return without('Relate could not explain the statement the page derived for the lighting.', lens);
   if (explained.envelope.error) return without(`Relate does not accept the statement the page derived for the lighting: ${String(explained.envelope.error).split('\n')[0]}`, lens);
   const model = planModel(explained.envelope.plan);
   if (!model.readOnly) return without(`The statement's plan has ${model.unknownOperators.length === 1 ? 'the operator' : 'the operators'} ${model.unknownOperators.join(', ')}, which the page does not know to be read-only. It does not run such a statement a second time.`, lens);
 
   const ran = await engine.run(derived.statement, { limitMs: LENS_LIMIT_MS, keepRows: cap + 1 });
-  if (ran.status === 'stopped') return without(`The statement for the lighting passed its limit of ${LENS_LIMIT_MS / 1000} s and was stopped.`, lens);
+  if (ran.status === 'stopped') return without(ended('the statement for the lighting', ran), { ...lens, stopped: ran });
   if (ran.status !== 'ok') return without('The statement for the lighting could not be run.', lens);
   if (ran.envelope.error) return without(`The statement for the lighting failed: ${String(ran.envelope.error).split('\n')[0]}`, lens);
   const changed = Object.entries(ran.envelope.stats ?? {}).filter(([, v]) => v);

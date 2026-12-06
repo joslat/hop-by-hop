@@ -6,6 +6,7 @@
 //   await engine.start({ steps, tables });               // boot and fill
 //   const r = await engine.run('PROFILE MATCH ...', { limitMs: 20000 });
 //   r.status: 'ok' (envelope, rowsTotal, jsonLength, wallMs) | 'too-large' | 'stopped' (reason, afterMs) | 'failed' (message)
+//   r.reason of 'stopped': 'limit' (the time limit), 'stop' (the person), 'trap' (Relate's engine threw: message says what)
 
 const DEFAULT_LIMIT_MS = 20000;
 
@@ -74,31 +75,42 @@ export class Engine extends EventTarget {
     this.#emit('ready', { bootMs: boot.ms, fillMs: fill.ms, counts: fill.counts, components: boot.components, reapplied: this.applied.length });
   }
 
+  /**
+   * Ends the worker, starts another and fills it. A fill that this one replaces is rejected, and says nothing:
+   * it was replaced on purpose, so the engine is not broken. Only the fill in flight reports that it failed.
+   */
+  #fill() {
+    this.#end();
+    const ready = this.ready = this.#bootAndFill();
+    ready.catch((error) => { if (this.ready === ready) this.#emit('broken', { message: error.message }); });
+    return ready;
+  }
+
+  /** Resolves when the store is filled. A fill that was replaced is not waited for: the one that replaced it is. */
+  async #filled() {
+    for (;;) {
+      const ready = this.ready;
+      try { await ready; return; } catch (error) { if (this.ready === ready) throw error; }
+    }
+  }
+
   /** Boots a worker and fills its store with a data set. Resolves when the store is ready. */
   start(dataset) {
-    this.#end();
     this.dataset = dataset;
     this.applied = [];
-    this.ready = this.#bootAndFill();
-    this.ready.catch((error) => this.#emit('broken', { message: error.message }));
-    return this.ready;
+    return this.#fill();
   }
 
   /** Replaces the worker and fills the store again, with the remedies that had been applied. */
-  #restart() {
-    this.#end();
-    this.ready = this.#bootAndFill();
-    this.ready.catch((error) => this.#emit('broken', { message: error.message }));
-    return this.ready;
-  }
+  #restart() { return this.#fill(); }
 
   /**
-   * Runs one statement. Never rejects for something the statement did: the result says what happened.
+   * Runs one statement. Never rejects: the result says what happened, also when the engine could not be started.
    * A statement's own error is in result.envelope.error, as Relate reports it.
    */
   run(statement, { params = null, limitMs = DEFAULT_LIMIT_MS, keepRows, render = false, pathsCap = 0 } = {}) {
     const task = async () => {
-      await this.ready;
+      try { await this.#filled(); } catch (error) { return { status: 'failed', message: error.message }; }
       const started = performance.now();
       return new Promise((resolve) => {
         let settled = false;
@@ -115,6 +127,7 @@ export class Engine extends EventTarget {
           (r) => settle(r.tooLarge ? { status: 'too-large', jsonLength: r.jsonLength, wallMs: r.wallMs } : { status: 'ok', ...r }),
           (error) => {
             if (settled) return;                       // the worker was ended by stop(): already reported
+            // Relate's engine threw on the statement: this worker's store is not used again.
             if (error.trap) { this.#restart(); settle({ status: 'stopped', reason: 'trap', message: error.message, afterMs: performance.now() - started, limitMs }); }
             else settle({ status: 'failed', message: error.message });
           },
@@ -144,7 +157,7 @@ export class Engine extends EventTarget {
 
   /** Every node and relationship in the store, read back for the drawing. */
   snapshot() {
-    const task = async () => { await this.ready; return this.#request('snapshot'); };
+    const task = async () => { await this.#filled(); return this.#request('snapshot'); };
     const result = this.queue.then(task, task);
     this.queue = result.catch(() => {});
     return result;

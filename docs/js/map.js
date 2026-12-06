@@ -33,7 +33,7 @@ export class GraphMap {
    * @param onPick    called with a node when it is pressed without a drag
    */
   constructor(root, { describe, onState, onPick } = {}) {
-    this.root = root; this.describe = describe; this.onState = onState; this.onPick = onPick; this.follow = false;
+    this.root = root; this.describe = describe; this.onState = onState; this.onPick = onPick; this.follow = false; this.held = false;
     root.classList.add('map');
     this.layers = ['base', 'lit', 'motion'].map((name) => { const c = document.createElement('canvas'); c.className = `layer ${name}`; root.append(c); return c; });
     [this.base, this.lit, this.motion] = this.layers.map((c) => c.getContext('2d'));
@@ -71,15 +71,18 @@ export class GraphMap {
     this.view = { scale, tx: this.width / 2 - ((b.x0 + b.x1) / 2) * scale, ty: this.height / 2 + ((b.y0 + b.y1) / 2) * scale };
   }
 
+  /** Ends a glide in flight: the person took the view in hand, and a glide would overwrite what they did. */
+  #endGlide() { cancelAnimationFrame(this.glideRaf); }
+
   /** The whole world again. */
-  world() { this.moved = false; this.#fitWorld(); this.redraw(); }
+  world() { this.#endGlide(); this.moved = false; this.#fitWorld(); this.redraw(); }
 
   /** Fits the view to what is lit; the whole world if nothing is. */
   fitLit() {
     const ids = this.model ? [...this.model.firstReached.keys()] : this.elements ? this.elements.nodes : [];
     const view = this.#viewFor(ids);
     if (!view) { this.world(); return; }
-    this.view = view; this.moved = true; this.redraw();
+    this.#endGlide(); this.view = view; this.moved = true; this.redraw();
   }
 
   /** The view that holds the given nodes with a margin; null if fewer than two of them are drawn. */
@@ -108,7 +111,7 @@ export class GraphMap {
 
   /** With "follow" on, the view moves to hold everything reached up to a hop, so that the hop in flight stays in view. */
   #followTo(hop) {
-    if (!this.follow || !this.model) return;
+    if (!this.follow || !this.model || this.held) return;   // not while the person holds the map: it would pull it away
     const ids = [];
     for (const [id, first] of this.model.firstReached) if (first <= hop) ids.push(id);
     const view = this.#viewFor(ids);
@@ -118,6 +121,7 @@ export class GraphMap {
   setFollow(on) { this.follow = Boolean(on); }
 
   zoom(factor, cx = this.width / 2, cy = this.height / 2) {
+    this.#endGlide();
     const v = this.view, scale = Math.max(20, Math.min(40000, v.scale * factor)), k = scale / v.scale;
     this.view = { scale, tx: cx - (cx - v.tx) * k, ty: cy - (cy - v.ty) * k };
     this.moved = true; this.redraw();
@@ -130,31 +134,37 @@ export class GraphMap {
 
   /**
    * Draws the graph as the store holds it. `graph`: { nodes: Map id → { id, labels, properties }, rels: [{ id, start, end }] }.
-   * Returns how many nodes have no position (no lat and lon) and are therefore not drawn.
+   * Returns how many nodes have no position and are therefore not drawn. A relationship that touches such a node
+   * is not drawn either; `stats().relationships` says how many are.
    */
   setGraph(graph) {
     this.fill = null;
     this.nodes = graph.nodes; this.pos = new Map(); this.arcs = new Map(); this.connected = new Set();
-    // Where the nodes go: on the map if every node has lat and lon; as a diagram if every node has x and y.
+    // Where the nodes go: on the map by lat and lon, or as a diagram by x and y, whichever more of the nodes have
+    // (the map if as many). A node without that pair has no position and is not drawn; the others still are, so
+    // that one node a statement created does not take the whole drawing away.
     const all = [...graph.nodes.values()];
-    const every = (a, b) => all.length > 0 && all.every((n) => typeof n.properties[a] === 'number' && typeof n.properties[b] === 'number');
-    const kind = every('lat', 'lon') ? 'geographic' : every('x', 'y') ? 'plane' : 'none';
+    const has = (n, a, b) => typeof n.properties[a] === 'number' && typeof n.properties[b] === 'number';
+    const placed = all.filter((n) => has(n, 'lat', 'lon')).length, drawn = all.filter((n) => has(n, 'x', 'y')).length;
+    const kind = placed === 0 && drawn === 0 ? 'none' : placed >= drawn ? 'geographic' : 'plane';
     for (const node of all) {
       const p = node.properties;
-      if (kind === 'geographic') this.pos.set(node.id, project(p.lon, p.lat));
-      else if (kind === 'plane') this.pos.set(node.id, [p.x, p.y]);
+      if (kind === 'geographic' && has(node, 'lat', 'lon')) this.pos.set(node.id, project(p.lon, p.lat));
+      else if (kind === 'plane' && has(node, 'x', 'y')) this.pos.set(node.id, [p.x, p.y]);
     }
+    // A node with a relationship in the store is drawn as such, also when that relationship has no place to be drawn.
+    for (const rel of graph.rels) { this.connected.add(rel.start); this.connected.add(rel.end); }
+    const bothPlaced = (rel) => this.pos.has(rel.start) && this.pos.has(rel.end);
     if (kind === 'geographic') {
       for (const rel of graph.rels) {
-        const a = graph.nodes.get(rel.start)?.properties, b = graph.nodes.get(rel.end)?.properties;
-        if (!a || !b) continue;
+        if (!bothPlaced(rel)) continue;
+        const a = graph.nodes.get(rel.start).properties, b = graph.nodes.get(rel.end).properties;
         this.arcs.set(rel.id, { pieces: projectedArc(a.lon, a.lat, b.lon, b.lat), start: rel.start, end: rel.end });
-        this.connected.add(rel.start); this.connected.add(rel.end);
       }
     } else if (kind === 'plane') {
       // Relationships between the same two nodes are drawn as curves side by side, so that each can be seen.
       const between = new Map();
-      for (const rel of graph.rels) { const key = rel.start < rel.end ? `${rel.start}|${rel.end}` : `${rel.end}|${rel.start}`; (between.get(key) ?? between.set(key, []).get(key)).push(rel); }
+      for (const rel of graph.rels.filter(bothPlaced)) { const key = rel.start < rel.end ? `${rel.start}|${rel.end}` : `${rel.end}|${rel.start}`; (between.get(key) ?? between.set(key, []).get(key)).push(rel); }
       for (const rels of between.values()) rels.forEach((rel, k) => {
         const [low, high] = rel.start < rel.end ? [rel.start, rel.end] : [rel.end, rel.start];
         const [ax, ay] = this.pos.get(low), [bx, by] = this.pos.get(high);
@@ -166,7 +176,6 @@ export class GraphMap {
           points[i * 2] = u * u * ax + 2 * u * t * cx + t * t * bx; points[i * 2 + 1] = u * u * ay + 2 * u * t * cy + t * t * by;
         }
         this.arcs.set(rel.id, { pieces: [points], start: rel.start, end: rel.end });
-        this.connected.add(rel.start); this.connected.add(rel.end);
       });
     }
     let bounds = { x0: -X_MAX, x1: X_MAX, y0: -Y_MAX, y1: Y_MAX };
@@ -349,7 +358,7 @@ export class GraphMap {
   }
 
   /** Lights nodes and relationships together, with no hop order. */
-  setElements(elements) { this.#stop(); this.model = null; this.elements = elements; this.shown = 0; this.#drawLit(); this.#drawMotion(performance.now()); this.#tell(); }
+  setElements(elements) { this.#stop(); this.model = null; this.elements = elements; this.shown = 0; this.pops = []; this.#drawLit(); this.#drawMotion(performance.now()); this.#tell(); }
 
   clearLit() { this.#stop(); this.model = null; this.elements = null; this.shown = 0; this.pops = []; this.#drawLit(); this.#drawMotion(performance.now()); this.#tell(); }
 
@@ -357,12 +366,14 @@ export class GraphMap {
 
   #frame = (now) => {
     const a = this.anim;
-    if (!a.playing) return;
+    if (!a.playing && !this.pops.length) return;
     const dt = now - a.last; a.last = now;
-    if (dt > 0 && dt < 1000) this.frames.push(dt);
-    const hop = this.model.hops[a.hop];
-    a.t += dt / this.#duration(hop);
-    if (a.t >= 1) {
+    const hop = a.playing ? this.model.hops[a.hop] : null;
+    if (hop) {
+      if (dt > 0 && dt < 1000) this.frames.push(dt);
+      a.t += dt / this.#duration(hop);
+    }
+    if (hop && a.t >= 1) {
       // The hop is complete: it joins the lit layer, and the nodes it reached for the first time are marked.
       for (const [id, first] of this.model.firstReached) if (first === hop.hop) this.pops.push({ id, hop: hop.hop, at: now });
       if (this.pops.length > 400) this.pops.length = 400;
@@ -379,11 +390,17 @@ export class GraphMap {
   play() {
     if (!this.model?.hops.length || this.anim.playing) return;
     if (this.shown >= this.model.hops.length) { this.replay(); return; }
+    cancelAnimationFrame(this.anim.raf);               // a loop may still be fading the last marks: one loop only
     this.anim = { ...this.anim, hop: this.shown, t: 0, playing: true, last: performance.now() };
     this.#tell(); this.anim.raf = requestAnimationFrame(this.#frame);
   }
 
-  pause() { this.#stop(); this.#drawMotion(performance.now()); this.#tell(); }
+  /** Stops the hop in flight. The marks of nodes just reached still fade: the loop goes on until they have. */
+  pause() {
+    this.#stop(); this.#drawMotion(performance.now());
+    if (this.pops.length) this.anim.raf = requestAnimationFrame(this.#frame);
+    this.#tell();
+  }
 
   replay() {
     if (!this.model?.hops.length) return;
@@ -477,11 +494,17 @@ export class GraphMap {
   #pointer() {
     const root = this.root;
     let drag = null;
-    root.addEventListener('pointerdown', (e) => { if (e.button !== 0) return; drag = { x: e.clientX, y: e.clientY, tx: this.view.tx, ty: this.view.ty, moved: false }; root.setPointerCapture(e.pointerId); });
+    root.addEventListener('pointerdown', (e) => {
+      if (e.button !== 0) return;
+      this.#endGlide(); this.held = true;
+      drag = { x: e.clientX, y: e.clientY, tx: this.view.tx, ty: this.view.ty, moved: false }; root.setPointerCapture(e.pointerId);
+    });
+    const release = (e) => { drag = null; this.held = false; root.releasePointerCapture?.(e.pointerId); root.classList.remove('dragging'); };
+    root.addEventListener('pointercancel', release);
     root.addEventListener('pointerup', (e) => {
-      const dragged = drag?.moved; drag = null; root.releasePointerCapture?.(e.pointerId); root.classList.remove('dragging');
-      // A press without a drag on a node chooses it.
-      if (dragged || e.button !== 0 || !this.onPick) return;
+      const pressed = drag !== null, dragged = drag?.moved; release(e);
+      // A press without a drag on a node chooses it. A press that began elsewhere and ends here chooses nothing.
+      if (!pressed || dragged || e.button !== 0 || !this.onPick) return;
       const box = root.getBoundingClientRect(), id = this.#nearest(e.clientX - box.left, e.clientY - box.top);
       if (id !== null) this.onPick(this.nodes.get(id));
     });

@@ -82,6 +82,13 @@ test('a plan that writes is not read-only, and names the operator', () => {
   assert.equal(planModel(plans.twoNotices.plan).readOnly, true);
 });
 
+test('a subquery is not known to be read-only: its body is not in the plan', () => {
+  // As Relate 1.5.0 plans MATCH (a)-[:ROUTE]->(b) CALL { WITH b SET b.flag = 1 RETURN 1 AS one } RETURN b.name.
+  const op = (operator, children = []) => ({ operator, details: '', children, warnings: [] });
+  const model = planModel({ schema: 'relate.plan/v1', profiled: false, root: op('ProduceResults', [op('CallSubquery', [op('Expand')])]) });
+  assert.deepEqual([model.readOnly, model.unknownOperators], [false, ['CallSubquery']]);
+});
+
 test('nothing Relate reported is dropped: an unknown field lands in more', () => {
   const plan = structuredClone(plans.opening.plan);
   plan.root.children[0].something_new = 'x';

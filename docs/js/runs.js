@@ -17,6 +17,15 @@ export function heaviest(record) {
   return ran.length ? ran.reduce((a, b) => (b.timeMs > a.timeMs ? b : a)) : null;
 }
 
+/** True when Relate's engine itself stopped on a run's statement (it threw); the worker was replaced. */
+export const engineStopped = (record) => record?.status === 'stopped' && record.stopped?.reason === 'trap';
+
+/** How a run that did not end is named on a card and in a comparison. */
+export const stoppedWords = (record) => `${engineStopped(record) ? "Relate's engine stopped" : 'stopped'} after ${(record.stopped.afterMs / 1000).toFixed(1)} s`;
+
+/** Where a run was when the person pressed Stop after its statement had run to its end, in words; null if they did not. */
+export const haltedAt = (record) => ({ remedies: 'while the page was asking Relate about a remedy', repeat: 'while the statement was being run again', lens: 'while the page was asking for the paths to light' }[record?.halted] ?? null);
+
 /** The first line of a statement, for a card. */
 export const firstLine = (statement) => { const line = statement.split('\n')[0].trim(); return line.length > 70 ? line.slice(0, 67) + '…' : line; };
 
@@ -30,7 +39,7 @@ export function facts(record) {
   const counter = (name) => (heavy ? Object.fromEntries(heavy.counters)[name] ?? null : null);
   const frontier = (name) => (heavy ? Object.fromEntries(heavy.frontier)[name] ?? null : null);
   const out = [
-    ['outcome', record.status === 'ok' ? 'ran' : record.status === 'stopped' ? `stopped after ${(record.stopped.afterMs / 1000).toFixed(1)} s` : record.status],
+    ['outcome', record.status === 'ok' ? 'ran' : record.status === 'stopped' ? stoppedWords(record) : record.status],
     ['rows returned', record.status === 'ok' ? record.rowsTotal : null],
     ['execute_ms', e?.execute_ms ?? null],
     ['execute_ms, median of the repeated runs', record.repeats?.length > 1 ? median(record.repeats) : null],
@@ -48,7 +57,10 @@ export function facts(record) {
     ['frontier.levels', frontier('levels')],
     ['db_hits', counter('db_hits')],
     ['notices', (e ?? record.explain)?.notifications?.length ? [...new Set((e ?? record.explain).notifications.map((n) => n.title))].join(', ') : 'none'],
-    ['paths lit', record.lens?.paths ? `${number(record.lens.paths.length)}${record.lens.capped ? ' (the cap)' : ''}` : null],
+    // Paths of a result that join are lit as one journey: the count is of the paths, and the journeys are named.
+    ['paths lit', !record.lens?.paths ? null : record.lens.joined
+      ? `${number(record.lens.values)}, as ${number(record.lens.paths.length)} ${record.lens.paths.length === 1 ? 'journey' : 'journeys'}${record.lens.capped ? ' (the cap)' : ''}`
+      : `${number(record.lens.paths.length)}${record.lens.capped ? ' (the cap)' : ''}`],
     ['indexes in the store', record.indexes ? (record.indexes.length ? record.indexes.join(', ') : 'none') : null],
   ];
   return out;
@@ -82,10 +94,12 @@ export function remedyOutcome(before, after) {
   const parts = [planChanged ? `The plan changed: ${ops(before)} became ${ops(after)}.` : 'The plan did not change.'];
   if (a.length && b.length) {
     parts.push(`Execute time, median of ${b.length} runs before and ${a.length} after: ${ms(mb)} and ${ms(ma)}.`);
+    // A median of 0 ms (a timer too coarse for the run) gives no ratio: the ranges are said and the ratio is left out.
+    const times = (slow, fast, word) => (fast > 0 ? `: ${(slow / fast).toFixed(1)} times ${word} by the medians.` : '.');
     parts.push(overlap
       ? `The two sets of runs overlap (${range(b)} before, ${range(a)} after), so the time did not change measurably here.`
-      : ma < mb ? `Every run after was faster than every run before (${range(b)} before, ${range(a)} after): ${(mb / ma).toFixed(1)} times faster by the medians.`
-        : `Every run after was slower than every run before (${range(b)} before, ${range(a)} after): ${(ma / mb).toFixed(1)} times slower by the medians.`);
+      : ma < mb ? `Every run after was faster than every run before (${range(b)} before, ${range(a)} after)${times(mb, ma, 'faster')}`
+        : `Every run after was slower than every run before (${range(b)} before, ${range(a)} after)${times(ma, mb, 'slower')}`);
   }
   return { planChanged, medianBefore: mb, medianAfter: ma, overlap, text: parts.join(' ') };
 }

@@ -2,7 +2,7 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
-import { differences, facts, firstLine, heaviest, median, remedyOutcome, show } from '../docs/js/runs.js';
+import { differences, engineStopped, facts, firstLine, haltedAt, heaviest, median, remedyOutcome, show, stoppedWords } from '../docs/js/runs.js';
 
 const plans = JSON.parse(readFileSync(new URL('./fixtures/plans.json', import.meta.url), 'utf8'));
 /** A run record as the pipeline makes it, from a captured envelope. */
@@ -62,6 +62,31 @@ test('a remedy that makes every run faster, or slower, is said as it fell', () =
   const slower = remedyOutcome(record(plans.walker, { repeats: [10, 11, 12] }), record(plans.walker, { repeats: [20, 22, 24] }));
   assert.match(slower.text, /^The plan did not change\./);
   assert.match(slower.text, /Every run after was slower .*: 2\.0 times slower by the medians\.$/);
+});
+
+test('a median of 0 ms gives no ratio', () => {
+  const faster = remedyOutcome(record(plans.walker, { repeats: [1, 1, 2, 1, 1] }), record(plans.walker, { repeats: [0, 0, 0, 0, 0] }));
+  assert.equal(faster.overlap, false);
+  assert.match(faster.text, /Every run after was faster than every run before \(1\.00 ms to 2\.00 ms before, 0 ms to 0 ms after\)\.$/);
+  assert.doesNotMatch(faster.text, /Infinity|NaN|times faster/);
+  const slower = remedyOutcome(record(plans.walker, { repeats: [0, 0, 0] }), record(plans.walker, { repeats: [1, 2, 3] }));
+  assert.match(slower.text, /Every run after was slower than every run before \(0 ms to 0 ms before, 1\.00 ms to 3\.00 ms after\)\.$/);
+});
+
+test('paths that were joined into journeys are counted as paths, and the journeys are named', () => {
+  const lit = (lens) => new Map(facts(record(plans.walker, { lens }))).get('paths lit');
+  assert.equal(lit({ source: 'result', paths: [{ start: 1, rels: [1, 2, 3, 4, 5, 6] }], capped: false, values: 4, joined: 3 }), '4, as 1 journey');
+  assert.equal(lit({ source: 'result', paths: [{ start: 1, rels: [1] }, { start: 2, rels: [2] }], capped: false, values: 2, joined: 0 }), '2');
+  assert.equal(lit({ source: 'statement', paths: [{ start: 1, rels: [1] }], capped: true }), '1 (the cap)');
+});
+
+test('how a run that did not end, or that the person stopped, is named', () => {
+  const stopped = (reason) => ({ status: 'stopped', stopped: { status: 'stopped', reason, afterMs: 2340, limitMs: 20000, message: 'Maximum call stack size exceeded' } });
+  assert.deepEqual([engineStopped(stopped('trap')), engineStopped(stopped('limit')), engineStopped(stopped('stop')), engineStopped({ status: 'ok' })], [true, false, false, false]);
+  assert.equal(stoppedWords(stopped('trap')), "Relate's engine stopped after 2.3 s");
+  assert.equal(stoppedWords(stopped('limit')), 'stopped after 2.3 s');
+  assert.equal(haltedAt({ halted: 'repeat' }), 'while the statement was being run again');
+  assert.equal(haltedAt({ halted: null }), null);
 });
 
 test('how a fact is written', () => {

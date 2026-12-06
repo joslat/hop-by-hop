@@ -2,7 +2,7 @@
 // record and draws only what Relate reported; field names are Relate's, unchanged.
 import { cell, ms, number } from './format.js';
 import { planModel, readings } from './planmodel.js';
-import { differences, firstLine, heaviest, median, show } from './runs.js';
+import { differences, engineStopped, firstLine, haltedAt, heaviest, median, show, stoppedWords } from './runs.js';
 
 /** Makes an element. `props`: class, text, and any attribute; on<event> adds a listener. */
 export function el(tag, props = {}, ...children) {
@@ -36,7 +36,7 @@ export function renderTimings(box, record) {
   box.replaceChildren();
   const e = record?.profile;
   if (!e) {
-    box.append(el('p', { class: 'muted', text: record?.status === 'explained' ? 'Explained only: the statement was not run, so there are no timings.' : record?.status === 'stopped' ? 'The statement was stopped, so Relate reported no timings.' : 'No run yet.' }));
+    box.append(el('p', { class: 'muted', text: record?.status === 'explained' ? 'Explained only: the statement was not run, so there are no timings.' : engineStopped(record) ? "Relate's engine stopped on the statement, so it reported no timings." : record?.status === 'stopped' ? 'The statement was stopped, so Relate reported no timings.' : 'No run yet.' }));
     return;
   }
   const parts = [['parse', e.parse_ms], ['plan', e.plan_ms], ['execute', e.execute_ms]];
@@ -59,6 +59,8 @@ export function renderTimings(box, record) {
         el('b', { style: `left: ${(100 * mid / top).toFixed(2)}%`, title: `median ${ms(mid)}` })),
       el('p', { class: 'small', id: 'repeats-text', text: `execute_ms of ${record.repeats.length} runs of this statement: ${record.repeats.map((v) => ms(v).replace(' ms', '')).join(', ')} ms. Median ${ms(mid)} (the bar). The scale starts at zero.` }));
   }
+  if (record.notRepeated) box.append(el('p', { class: 'small', id: 'not-repeated', text: 'Run once: a statement that writes to the store is not repeated.' }));
+  if (record.halted === 'repeat') box.append(el('p', { class: 'small', text: `You stopped the run while the statement was being run again: ${number(record.repeats.length)} ${record.repeats.length === 1 ? 'run' : 'runs'} had finished.` }));
 }
 
 // ---- Plan ---------------------------------------------------------------------------------------------------
@@ -103,10 +105,10 @@ function operatorCard(op, selected, onSelect, idPrefix) {
 export function renderPlan(box, record, { selected = null, onSelect, idPrefix = 'op' } = {}) {
   box.replaceChildren();
   const envelope = record?.profile ?? record?.explain;
-  if (!envelope?.plan) { box.append(el('p', { class: 'muted', text: record?.status === 'error' ? 'Relate refused the statement, so there is no plan.' : 'No plan yet.' })); return null; }
+  if (!envelope?.plan) { box.append(el('p', { class: 'muted', text: record?.status === 'error' ? 'Relate refused the statement, so there is no plan.' : record?.status === 'stopped' ? 'The run was stopped before Relate explained the statement, so there is no plan.' : 'No plan yet.' })); return null; }
   const model = planModel(envelope.plan);
   box.append(
-    el('p', { class: 'muted small', text: model.profiled ? 'The plan with what happened in this run, as Relate reports it.' : record?.status === 'stopped' ? 'The plan as Relate explained it before the run. The run was stopped, so there are no actual numbers.' : 'The plan as Relate explains it. The statement was not run.' }),
+    el('p', { class: 'muted small', text: model.profiled ? 'The plan with what happened in this run, as Relate reports it.' : engineStopped(record) ? "The plan as Relate explained it before the run. Relate's engine stopped on the run, so there are no actual numbers." : record?.status === 'stopped' ? 'The plan as Relate explained it before the run. The run was stopped, so there are no actual numbers.' : 'The plan as Relate explains it. The statement was not run.' }),
     el('div', { class: 'ops' }, model.operators.map((op) => operatorCard(op, op.id === selected, onSelect, idPrefix))),
     el('details', { class: 'raw' }, el('summary', { text: 'The plan as JSON' }), el('pre', { text: JSON.stringify(envelope.plan, null, 1) })));
   return model;
@@ -132,7 +134,9 @@ export function renderNotices(box, record, { onSelect, onApply } = {}) {
           el('p', { class: 'small', text: 'Remedy: a statement Relate can run.' }),
           el('code', { text: n.remedy }),
           onApply && el('button', { type: 'button', class: 'apply', text: 'Apply', onclick: () => onApply(n.remedy) }))
-        : el('div', { class: 'remedy advice' }, el('p', { class: 'small', text: 'Remedy: advice in words.' }), el('p', { text: n.remedy }))));
+        : kind?.checked ? el('div', { class: 'remedy advice' }, el('p', { class: 'small', text: 'Remedy: advice in words.' }), el('p', { text: n.remedy }))
+          // The question to Relate did not end (Stop, a limit): the page does not know which of the two it is.
+          : el('div', { class: 'remedy advice' }, el('p', { class: 'small', text: 'Remedy, not checked: the page could not ask Relate whether it is a statement.' }), el('p', { text: n.remedy }))));
   })));
 }
 
@@ -146,7 +150,7 @@ export function renderRuns(box, runs, { current = null, a = null, b = null, onSh
   box.append(el('ol', { class: 'runs' }, runs.map((r) => {
     const heavy = heaviest(r);
     const time = r.repeats?.length > 1 ? `${ms(median(r.repeats))}, median of ${r.repeats.length}` : r.profile ? ms(r.profile.execute_ms)
-      : r.status === 'stopped' ? `stopped after ${(r.stopped.afterMs / 1000).toFixed(1)} s` : r.status === 'explained' ? 'explained only' : r.status === 'error' ? 'refused' : r.status;
+      : r.status === 'stopped' ? stoppedWords(r) : r.status === 'explained' ? 'explained only' : r.status === 'error' ? 'refused' : r.status;
     return el('li', { class: `run${r.id === current ? ' is-current' : ''}`, 'data-run': r.id },
       el('button', { type: 'button', class: 'run-show', title: r.statement, onclick: () => onShow?.(r.id) },
         el('span', { class: 'run-id', text: `Run ${r.id}` }),
@@ -197,6 +201,7 @@ export function renderHops(box, record, { nodeWord = 'nodes', current = null, on
       : record.status === 'explained' ? 'Explained only: nothing was run, so nothing is lit.'
       : record.status === 'error' ? 'Relate refused the statement, so nothing is lit.'
       : record.status === 'too-large' || record.status === 'failed' ? 'The statement gave no result the page could read, so nothing is lit.'
+      : record.status === 'stopped' && record.stopped?.stage ? 'The run was stopped before the statement was run, so nothing is lit.'
       : 'Asking Relate for the paths to light…';
     box.append(el('p', { class: 'muted', text }));
     return;
@@ -211,15 +216,17 @@ export function renderHops(box, record, { nodeWord = 'nodes', current = null, on
     const n = number(lens.paths.length), plural = lens.paths.length === 1 ? 'path' : 'paths';
     if (lens.paths.length === 0) parts.push(el('p', { id: 'lit-summary', text: lens.source === 'result' ? 'Nothing is lit: the result holds no path.' : `Nothing is lit: no path matches the pattern of ${lens.pathVariable}.` }));
     else parts.push(el('p', { id: 'lit-summary', text: lens.source === 'result'
-      ? `Lit: the ${n} ${plural} in the result${lens.columns?.length ? ` (${lens.columns.join(', ')})` : ''}.`
+      // Paths of one row that join are lit as one journey: say how many journeys, and of how many paths.
+      ? lens.joined ? `Lit: ${n} ${lens.paths.length === 1 ? 'journey' : 'journeys'} made of ${number(lens.values)} paths in the result${lens.columns?.length ? ` (${lens.columns.join(', ')})` : ''}. Paths of one row that join end to start are lit as one journey.`
+      : `Lit: the ${n} ${plural} in the result${lens.columns?.length ? ` (${lens.columns.join(', ')})` : ''}.`
       : `Lit: the ${n} ${plural} that ${lens.pathVariable} matched before the final RETURN.${record.status === 'ok' ? ` The RETURN kept ${number(record.rowsTotal)} ${record.rowsTotal === 1 ? 'row' : 'rows'}.` : ''}` }));
     if (lens.capped) parts.push(el('p', { class: 'capped', id: 'lit-capped', text: `More than ${n} paths match. The first ${n} that Relate produced are lit. They are the engine's order, not a sample.` }));
-    if (record.status === 'stopped') parts.push(el('p', { class: 'small', text: 'The statement itself was stopped. These are paths its pattern matches, asked for with a limit.' }));
+    if (record.status === 'stopped') parts.push(el('p', { class: 'small', text: `${engineStopped(record) ? "Relate's engine stopped on the statement itself." : 'The statement itself was stopped.'} These are paths its pattern matches, asked for with a limit.` }));
     if (model?.broken) parts.push(el('p', { class: 'small', text: `${number(model.broken)} ${model.broken === 1 ? 'path was' : 'paths were'} left out: the store's relationships do not join them up.` }));
     if (model?.hops.length) {
       parts.push(el('div', { class: 'tablewrap' }, el('table', { id: 'hop-table' },
         el('caption', { class: 'small muted', text: 'One row per hop. This table says in numbers what the map shows.' }),
-        el('thead', {}, el('tr', {}, ['hop', 'relationships lit', `${nodeWord} reached`, 'reached for the first time', 'paths ending here'].map((h) => el('th', { scope: 'col', class: 'num', text: h })))),
+        el('thead', {}, el('tr', {}, ['hop', 'relationships lit', `${nodeWord} reached`, 'reached for the first time', lens.joined ? 'journeys ending here' : 'paths ending here'].map((h) => el('th', { scope: 'col', class: 'num', text: h })))),
         el('tbody', {}, model.hops.map((h) => choosable(el('tr', { class: current === h.hop ? 'is-current' : '', 'data-hop': h.hop, 'aria-label': `Hop ${h.hop}: show the map up to this hop` },
           [h.hop, h.relationships, h.reached, h.newlyReached, h.pathsEnding].map((v, i) => (i === 0
             ? el('th', { class: 'num', scope: 'row' }, colorOf && el('i', { class: 'swatch', style: `background: ${colorOf(h.hop)}`, 'aria-hidden': 'true' }), number(v))
@@ -230,7 +237,7 @@ export function renderHops(box, record, { nodeWord = 'nodes', current = null, on
     parts.push(el('details', { class: 'raw', id: 'lens-statement' },
       el('summary', { text: lens.source === 'statement' ? 'The statement the lighting ran' : 'The statement the page derived for the lighting' }),
       el('p', { class: 'small', text: lens.inserted
-        ? `The statement names no path, so the page named its first pattern ${lens.pathVariable}. It kept everything before the final RETURN and replaced the RETURN.`
+        ? `The statement names no path, so the page named ${lens.first !== false ? 'its first pattern' : lens.patternWalks ? 'a pattern of it that holds a relationship' : 'its first pattern outside an OPTIONAL MATCH'} ${lens.pathVariable}. It kept everything before the final RETURN and replaced the RETURN.`
         : `The page kept everything before the final RETURN and replaced the RETURN, using the path ${lens.pathVariable}.` }),
       el('pre', { text: lens.statement }),
       lens.source === 'statement' && el('p', { class: 'small muted', text: `Relate's times for it, in this browser: execute ${ms(lens.executeMs)}, in all ${ms(lens.elapsedMs)}; ${number(lens.jsonLength)} characters of JSON; plan_cache ${lens.planCache}.` })));
@@ -246,10 +253,15 @@ export function renderResult(box, record) {
   if (!record) { box.append(el('p', { class: 'muted', text: 'No result yet.' })); return; }
   if (record.status === 'error') { box.append(el('p', { class: 'small', text: 'Relate refused the statement:' }), el('pre', { class: 'error', text: record.message })); return; }
   if (record.status === 'explained') { box.append(el('p', { class: 'muted', text: 'Explained only: the statement was not run.' })); return; }
+  if (record.status === 'running') { box.append(el('p', { class: 'muted', text: 'Running…' })); return; }
   if (record.status === 'stopped') {
     const s = record.stopped;
-    box.append(el('p', { text: s.reason === 'limit' ? `Stopped after ${(s.afterMs / 1000).toFixed(1)} s: the statement passed the limit of ${s.limitMs / 1000} s. The store was filled again.`
-      : s.reason === 'trap' ? `Relate stopped with an error it cannot recover from (${s.message}). The store was filled again.`
+    box.append(el('p', { text: s.reason !== 'trap' && s.stage === 'explain' ? (s.reason === 'limit'
+        ? `Stopped after ${(s.afterMs / 1000).toFixed(1)} s: Relate did not explain the statement within the limit of ${s.limitMs / 1000} s, so it was not run. The store was filled again.`
+        : `Stopped by you after ${(s.afterMs / 1000).toFixed(1)} s, while Relate was explaining the statement, so it was not run. The store was filled again.`)
+      : s.stage === 'remedies' ? `Stopped by you after ${(s.afterMs / 1000).toFixed(1)} s, while the page was asking Relate about a remedy. The statement itself was not run. The store was filled again.`
+      : s.reason === 'limit' ? `Stopped after ${(s.afterMs / 1000).toFixed(1)} s: the statement passed the limit of ${s.limitMs / 1000} s. The store was filled again.`
+      : s.reason === 'trap' ? `Relate's engine stopped on this statement: ${s.message}. The engine was started again and the store was filled again.`
       : `Stopped by you after ${(s.afterMs / 1000).toFixed(1)} s. The store was filled again.` }));
     return;
   }
@@ -268,6 +280,7 @@ export function renderResult(box, record) {
   const stats = Object.entries(e.stats ?? {}).filter(([, v]) => v);
   // Node.append writes anything that is not a node as text, so a part that is absent is filtered out first.
   box.append(...[summary,
+    record.halted && el('p', { class: 'small', id: 'halted', text: `You stopped the run ${haltedAt(record)}. These are the rows of the run that had finished. The store was filled again.` }),
     stats.length > 0 && el('p', { class: 'small', text: `The statement changed the store: ${stats.map(([k, v]) => `${k} ${number(v)}`).join(', ')}.` }),
     e.columns.length ? table : el('p', { class: 'muted', text: 'The statement returns no columns.' }),
     record.rendered?.text && el('details', { class: 'raw' }, el('summary', { text: `As Relate renders it (${record.rendered.kind})` }), el('pre', { text: record.rendered.text })),

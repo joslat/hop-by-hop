@@ -7,7 +7,7 @@ import { number } from './format.js';
 import { hopModel } from './hops.js';
 import { GraphMap, hopColor } from './map.js';
 import { indexesOf, runStatement } from './pipeline.js';
-import { remedyOutcome } from './runs.js';
+import { engineStopped, haltedAt, remedyOutcome } from './runs.js';
 import { el, renderCompare, renderHops, renderNotices, renderPlan, renderResult, renderRuns, renderTimings } from './views.js';
 
 const $ = (id) => document.getElementById(id);
@@ -16,7 +16,8 @@ const REPEATS = 5;
 const engine = new Engine();
 const state = {
   ready: false,       // the store is filled
-  busy: false,        // a statement, or a sequence of them, is running
+  busy: false,        // a statement, or a sequence of them, is running, or a data set is being opened
+  opening: false,     // a data set is being opened: its files are loading or its store is filling
   dataset: null,      // the entry of data/datasets.json in use
   tables: null,       // the data file's tables, as sent to the store
   examples: [],
@@ -80,7 +81,8 @@ window.hopByHop = { engine, state, map };   // for the browser check and the con
  * play, 3 when there is something to read. The example whose run is on screen is marked in the list.
  */
 function setStep() {
-  const step = state.runs.length === 0 && !state.busy ? 1 : state.busy || state.lighting.playing ? 2 : 3;
+  const running = state.busy && !state.opening;
+  const step = state.runs.length === 0 && !running ? 1 : running || state.lighting.playing ? 2 : 3;
   $('steps').dataset.active = String(step);
   const shown = state.current ? exampleOf(state.current.statement)?.n ?? null : null;
   for (const button of document.querySelectorAll('#examples button')) button.classList.toggle('is-shown', Number(button.dataset.example) === shown);
@@ -123,7 +125,10 @@ function readGraph() {
   state.graph = engine.snapshot().then((snapshot) => {
     const graph = { nodes: new Map(snapshot.nodes.map((n) => [n.id, n])), ends: new Map(snapshot.rels.map((r) => [r.id, [r.start, r.end]])), rels: snapshot.rels, ms: snapshot.ms };
     graph.notDrawn = map.setGraph(graph);
-    $('mapnote').textContent = graph.notDrawn ? `${number(graph.notDrawn)} of the store's ${number(graph.nodes.size)} nodes have no position (lat and lon, or x and y) and are not drawn.` : '';
+    // A relationship that touches a node without a position has nowhere to be drawn either.
+    const one = graph.notDrawn === 1, undrawn = graph.rels.length - map.stats().relationships;
+    $('mapnote').textContent = graph.notDrawn ? `${number(graph.notDrawn)} of the store's ${number(graph.nodes.size)} nodes ${one ? 'has' : 'have'} no position (lat and lon, or x and y) and ${one ? 'is' : 'are'} not drawn`
+      + `${undrawn ? `, nor ${undrawn === 1 ? 'is the 1 relationship that touches' : `are the ${number(undrawn)} relationships that touch`} ${one ? 'it' : 'them'}` : ''}.` : '';
     return graph;
   });
   state.graph.catch(() => {});
@@ -202,7 +207,16 @@ function mapMessage(record) {
   if (lens.source === 'none') return ['Nothing lights up.', lens.why];
   if (lens.source === 'elements') return ['No hops to play.', `The statement gives no paths the page can order, so the ${number(lens.nodes.length)} nodes and ${number(lens.rels.length)} relationships in its rows are marked together.`];
   if (lens.paths.length === 0) return ['Nothing lights up: no path matches.', `Relate found no path for this pattern, so there is no hop to show. ${note}`];
-  if (record.hops && record.hops.hops.length === 0) return ['No relationship is walked.', `This statement matches ${nodeWord} only, so the ${number(record.hops.starts.size)} it matches are ringed and nothing travels. ${note}`];
+  if (record.hops && record.hops.hops.length === 0) {
+    const starts = number(record.hops.starts.size);
+    // That the statement matches nodes only is said only when its text holds no relationship pattern anywhere.
+    if (lens.source === 'statement' && lens.statementWalks === false) return ['No relationship is walked.', `This statement matches ${nodeWord} only, so the ${starts} it matches are ringed and nothing travels. ${note}`];
+    // Otherwise only what is known: the paths that were lit hold no relationship. The statement may walk some
+    // in a pattern the lighting does not follow (a subquery, or another pattern than the named one).
+    const which = lens.source === 'result' ? 'The paths in the result' : `The paths that ${lens.inserted ? `the pattern the page named ${lens.pathVariable}` : lens.pathVariable} matched`;
+    const elsewhere = lens.source === 'statement' && !lens.patternWalks ? ' The statement has a relationship pattern elsewhere, which the page did not light.' : '';
+    return ['No relationship is lit.', `${which} hold no relationship, so only where they start is ringed (${starts} of the ${nodeWord}) and nothing travels.${elsewhere} ${note}`];
+  }
   return null;
 }
 
@@ -282,8 +296,7 @@ async function run({ explainOnly = false, repeat = 1, label = null, held = false
       state.current = partial; draw();
     } });
     // A statement that changed the store: read the graph again, and say that the store is no longer the data set.
-    const changed = Object.values(record.profile?.stats ?? {}).some((v) => v);
-    if (changed) { $('changed').hidden = false; readGraph(); }
+    if (wrote(record)) { $('changed').hidden = false; readGraph(); }
     if (record.lens?.paths) record.hops = hopModel(record.lens.paths, (await state.graph).ends);
     else if (record.lens) await state.graph;
   } finally {
@@ -295,33 +308,56 @@ async function run({ explainOnly = false, repeat = 1, label = null, held = false
   setAddress(record.statement);
   draw();
   light(record);
-  say(record.status === 'ok' ? `Run ${record.id} finished: ${number(record.rowsTotal)} ${record.rowsTotal === 1 ? 'row' : 'rows'}${record.repeats?.length > 1 ? `, run ${record.repeats.length} times` : ''}.`
+  const rows = `${number(record.rowsTotal)} ${record.rowsTotal === 1 ? 'row' : 'rows'}`;
+  say(record.status === 'ok' && record.halted ? `Run ${record.id}: ${rows} from the run that finished. You stopped it ${haltedAt(record)}, and the store was filled again.`
+    : record.status === 'ok' ? `Run ${record.id} finished: ${rows}${record.repeats?.length > 1 ? `, run ${record.repeats.length} times` : ''}.${record.notRepeated ? ' It was run once: a statement that writes to the store is not repeated.' : ''}`
     : record.status === 'explained' ? `Run ${record.id}: explained, not run.`
     : record.status === 'error' ? `Run ${record.id}: Relate refused the statement.`
+    : engineStopped(record) ? `Run ${record.id}: Relate's engine stopped on this statement. The engine was started again and the store was filled again.`
     : record.status === 'stopped' ? `Run ${record.id} was stopped, and the store was filled again.`
     : `Run ${record.id} did not finish.`);
   return record;
 }
 
+/** True when a run's statement changed the store, by the stats Relate reported for it. */
+const wrote = (record) => Object.values(record?.profile?.stats ?? {}).some((v) => v);
+
+/** True when the person pressed Stop during a run: a sequence of runs ends there. */
+const stoppedByPerson = (record) => Boolean(record?.halted) || (record?.status === 'stopped' && record.stopped?.reason === 'stop');
+
 /**
  * Applies a notice's remedy with a before and an after: the statement on screen is run five times, the remedy
  * is run, the statement is run five times again, and the two runs are put side by side. What is said about the
- * outcome is built from those numbers.
+ * outcome is built from those numbers. A statement that writes is not run again for this: each run would write
+ * once more. Stop ends the whole sequence, wherever it is.
  */
 async function applyRemedy(remedy) {
   if (!state.ready || state.busy || !state.current) return;
   setStatement(state.current.statement);
   state.busy = true; setControls();
   try {
-    const before = await run({ repeat: REPEATS, label: 'before the remedy', held: true });
-    if (before?.status !== 'ok') { say('The remedy was not applied: the statement did not run to its end before it.'); return; }
+    // The run on screen says whether the statement writes. If it was only explained, the run before the remedy says.
+    const writes = wrote(state.current);
+    let before = null;
+    if (!writes) {
+      before = await run({ repeat: REPEATS, label: 'before the remedy', held: true });
+      if (stoppedByPerson(before)) { say('The remedy was not applied: you stopped the runs before it.'); return; }
+      if (before?.status !== 'ok') { say('The remedy was not applied: the statement did not run to its end before it.'); return; }
+    }
     say(`Applying: ${remedy}`);
     const known = new Set(await indexesOf(engine) ?? []);
     const applied = await engine.apply(remedy);
+    if (applied.status === 'stopped') { say(`The remedy was not applied: ${applied.reason === 'stop' ? 'you stopped it' : applied.reason === 'trap' ? `Relate's engine stopped on it (${applied.message})` : 'it passed its time limit'}, and the store was filled again.`); return; }
     if (applied.status !== 'ok' || applied.envelope.error) { say(`Relate did not apply the remedy: ${applied.envelope?.error ?? applied.message ?? applied.status}`); return; }
     for (const name of (await indexesOf(engine)) ?? []) if (!known.has(name)) state.added.set(name, remedy);
+    if (writes || before.notRepeated) {
+      await refreshIndexes();
+      say(`The remedy was applied. The statement writes to the store, so it was ${writes ? 'not run again' : 'run once before the remedy and not after it'}: there is no before and after to compare.`);
+      return;
+    }
     const after = await run({ repeat: REPEATS, label: 'after the remedy', held: true });
     if (!after) return;
+    if (stoppedByPerson(after)) { await refreshIndexes(); say('The remedy was applied. You stopped the runs after it, so there is no before and after to compare.'); return; }
     state.pinA = before.id; state.pinB = after.id;
     state.outcome = { a: before.id, b: after.id, remedy, ...remedyOutcome(before, after) };
     await refreshIndexes();
@@ -338,9 +374,14 @@ async function removeIndex(name) {
   if (!state.ready || state.busy) return;
   state.busy = true; setControls();
   try {
-    const dropped = await engine.run(`DROP INDEX ${name}`, { keepRows: 0 });
-    if (dropped.status === 'ok' && !dropped.envelope.error) { engine.unapply(state.added.get(name)); state.added.delete(name); say(`The index ${name} was removed.`); }
-    else say(`Relate did not remove the index: ${dropped.envelope?.error ?? dropped.status}`);
+    // DROP INDEX takes no parameter for the name, so the name is quoted: in backticks, with each backtick doubled.
+    const dropped = await engine.run(`DROP INDEX \`${name.replaceAll('`', '``')}\``, { keepRows: 0 });
+    // Removed only if Relate says it removed one index: a statement can end without an error and remove nothing.
+    if (dropped.status === 'ok' && !dropped.envelope.error && dropped.envelope.stats?.indexes_removed === 1) { engine.unapply(state.added.get(name)); state.added.delete(name); say(`The index ${name} was removed.`); }
+    else {
+      const message = dropped.envelope?.error ?? dropped.message ?? (dropped.status === 'ok' ? null : dropped.status);
+      say(`The index ${name} was not removed${message ? `: ${String(message).split('\n')[0]}` : '.'}`);
+    }
     await refreshIndexes();
   } finally {
     state.busy = false; setControls();
@@ -351,7 +392,8 @@ $('run').addEventListener('click', () => run());
 $('explain').addEventListener('click', () => run({ explainOnly: true }));
 $('repeat').addEventListener('click', () => run({ repeat: REPEATS }));
 $('stop').addEventListener('click', () => engine.stop());
-$('refill').addEventListener('click', () => { if (!state.busy) { map.clearLit(); engine.refill(); } });
+// Not while the store is being filled: a second press would only start the same fill again.
+$('refill').addEventListener('click', () => { if (!state.busy && state.ready) { map.clearLit(); engine.refill(); } });
 $('statement').addEventListener('keydown', (event) => { if (event.key === 'Enter' && (event.ctrlKey || event.metaKey)) { event.preventDefault(); run(); } });
 $('share').addEventListener('click', async () => {
   // The address already carries the last run's question. Copy it, or show it to be copied by hand.
@@ -393,32 +435,53 @@ function drawExamples() {
       el('span', { class: 'n', text: x.n }), el('span', { text: x.title })))));
 }
 
-/** Opens a data set and fills the store. If the address carries a question, it is put in the box and run. */
+let opened = 0;         // how many times open() was called: a call that is no longer the last gives way
+
+/**
+ * Opens a data set and fills the store. If the address carries a question, it is put in the box and run.
+ * The page is busy from the first line to the last, so that nothing is run on a store that is about to be
+ * replaced, and nothing of the page changes until the new data set's files have arrived.
+ */
 async function open(name, asked = {}) {
+  const call = ++opened, latest = () => call === opened;
   const json = (path) => fetch(path).then((r) => { if (!r.ok) throw new Error(`${path}: HTTP ${r.status}`); return r.json(); });
-  const list = await json('data/datasets.json');
-  const entry = list.datasets.find((d) => d.name === name) ?? list.datasets[0];
-  // Another data set is another store: the runs, the comparison and the indexes of the last one do not carry over.
-  Object.assign(state, { runs: [], current: null, pinA: null, pinB: null, outcome: null, baseIndexes: null, indexes: null, selected: null });
-  state.added.clear();
-  map.clearLit();
-  $('mapmsg').hidden = true;
-  $('indexes').textContent = '';
-  draw();
-  $('dataset').replaceChildren(...list.datasets.map((d) => el('option', { value: d.name, text: d.title })));
-  $('dataset').value = entry.name;
-  state.dataset = entry;
-  $('credit').replaceChildren(entry.credit, ' ', el('a', { href: entry.creditUrl, rel: 'noopener', text: 'Source' }));
-  const [data, load, examples] = await Promise.all([json(entry.data), json(entry.load), json(entry.examples)]);
-  state.examples = examples.examples;
-  state.tables = data;
-  drawExamples();
-  const fromAddress = asked.example !== null && asked.example !== undefined ? state.examples.find((x) => x.n === asked.example)?.statement ?? null : asked.statement ?? null;
-  setStatement(fromAddress ?? state.examples[0].statement);
-  await engine.start({ steps: load.steps, tables: data });
-  // Nobody should have to guess where to start: the question in the address is run, or else the first example.
-  const record = await run();
-  if (record && !fromAddress) say(`The first question was run for you: ${number(record.rowsTotal)} ${record.rowsTotal === 1 ? 'row' : 'rows'}. Pick another under Ask, or change the Cypher and press Run.`);
+  state.busy = true; state.opening = true; setControls();
+  try {
+    const list = await json('data/datasets.json');
+    const entry = list.datasets.find((d) => d.name === name) ?? list.datasets[0];
+    const [data, load, examples] = await Promise.all([json(entry.data), json(entry.load), json(entry.examples)]);
+    if (!latest()) return;
+    // Another data set is another store: the runs, the comparison and the indexes of the last one do not carry over.
+    Object.assign(state, { runs: [], current: null, pinA: null, pinB: null, outcome: null, baseIndexes: null, indexes: null, selected: null });
+    state.added.clear();
+    map.clearLit();
+    $('mapmsg').hidden = true;
+    $('indexes').textContent = '';
+    state.dataset = entry;
+    state.examples = examples.examples;
+    state.tables = data;
+    draw();
+    $('dataset').replaceChildren(...list.datasets.map((d) => el('option', { value: d.name, text: d.title })));
+    $('dataset').value = entry.name;
+    $('credit').replaceChildren(entry.credit, ' ', el('a', { href: entry.creditUrl, rel: 'noopener', text: 'Source' }));
+    drawExamples();
+    const fromAddress = asked.example !== null && asked.example !== undefined ? state.examples.find((x) => x.n === asked.example)?.statement ?? null : asked.statement ?? null;
+    setStatement(fromAddress ?? state.examples[0].statement);
+    await engine.start({ steps: load.steps, tables: data });
+    if (!latest()) return;
+    state.opening = false;
+    // Nobody should have to guess where to start: the question in the address is run, or else the first example.
+    const record = await run({ held: true });
+    if (record?.status === 'ok' && !record.halted && !fromAddress) say(`The first question was run for you: ${number(record.rowsTotal)} ${record.rowsTotal === 1 ? 'row' : 'rows'}. Pick another under Ask, or change the Cypher and press Run.`);
+  } catch (error) {
+    // A call that gave way has nothing to report: its fill was replaced on purpose by the call after it.
+    if (!latest()) return;
+    // The files did not arrive, so nothing was changed: the list shows the data set that is still in the store.
+    if (state.dataset && state.opening) $('dataset').value = state.dataset.name;
+    throw error;
+  } finally {
+    if (latest()) { state.busy = false; state.opening = false; setControls(); }
+  }
 }
 
 draw();

@@ -6,10 +6,12 @@ import { number } from './format.js';
 /**
  * Operators that only read, as seen in plans of Relate 1.5.0 (spike 3). The page reruns a statement for the
  * lighting only if every operator of its plan is on this list. The list grows only by an observed plan.
+ * CallSubquery is not on it: the plan does not show a subquery's body, and a body may write
+ * (CALL { WITH b SET b.flag = 1 … } plans as ProduceResults > CallSubquery > Expand).
  */
 export const READ_OPERATORS = new Set([
   'ProduceResults', 'EagerAggregation', 'Projection', 'Expand', 'Optional(Expand)', 'NodeByLabelScan', 'NodeByLabelSeek',
-  'NodeIndexSeek', 'NodeIndexSeekByRange', 'Unwind', 'Union', 'CallSubquery',
+  'NodeIndexSeek', 'NodeIndexSeekByRange', 'Unwind', 'Union',
 ]);
 
 /** Counters of `actual` that are shown when they are not zero, in this order. */
