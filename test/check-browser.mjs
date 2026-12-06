@@ -13,6 +13,7 @@ import os from 'node:os';
 import path from 'node:path';
 import puppeteer from 'puppeteer-core';
 import { serve } from '../tools/serve.mjs';
+import { endLeftBehind } from '../tools/browser.mjs';
 import { findRelate, jsonLines, relate, root } from '../tools/relate.mjs';
 
 const args = Object.fromEntries(process.argv.slice(2).reduce((acc, a, i, all) => (a.startsWith('--') ? [...acc, [a.slice(2), all[i + 1]]] : acc), []));
@@ -31,7 +32,12 @@ const server = args.url ? null : await serve();
 const url = args.url || server.url;
 const profile = mkdtempSync(path.join(os.tmpdir(), 'hop-by-hop-chrome-'));
 const extraArgs = (process.env.HOPBYHOP_CHROME_ARGS ?? '').split(/\s+/).filter(Boolean);
+const leftBehind = endLeftBehind();
+if (leftBehind) console.log(`ended ${leftBehind} headless browser${leftBehind === 1 ? '' : 's'} left behind by an earlier run`);
 const browser = await puppeteer.launch({ executablePath, headless: true, userDataDir: profile, args: ['--no-first-run', '--no-default-browser-check', ...extraArgs] });
+// The browser must not outlive this script, however the script ends (a time limit, a closed terminal).
+const browserProcess = browser.process();
+process.once('exit', () => { try { if (browserProcess && browserProcess.exitCode === null) browserProcess.kill(); } catch { /* already gone */ } });
 const problems = [];
 try {
   const page = await browser.newPage();

@@ -131,12 +131,16 @@ On 6 December 2026, one Windows 11 laptop, Node 22.22, Relate 1.5.0, after the l
 last line each command printed:
 
 ```text
-npm test                                  # tests 66, # pass 66, # fail 0
-node tools/check-numbers.mjs              65 passed, 0 failed
+npm test                                  # tests 78, # pass 78, # fail 0
+node tools/check-numbers.mjs              74 passed, 0 failed
 node tools/check-mcp.mjs                  6 passed, 0 failed
-node test/check-browser.mjs               127 passed, 0 failed    (headless Chrome 158)
-node test/check-browser.mjs --chrome …    127 passed, 0 failed    (headless Microsoft Edge 158)
+node test/check-browser.mjs               135 passed, 0 failed    (headless Chrome 158)
 ```
+
+Microsoft Edge was not checked on this last state. Headless Edge 158.0.4370.61 exited with code 0 as soon as
+it was started, handing off to a second process the check cannot reach ("Failed to launch the browser process:
+Code: 0"); three tries gave the same. Earlier the same day, on the state before the last round of changes, the
+browser check passed all 127 of its checks in that same Edge.
 
 Also run that day: the three scripts `spike/06`, `spike/07` and `spike/08` (their output is in
 `spike/results/`), and `node tools/make-images.mjs`, which opens the page and photographs it for the pictures.
