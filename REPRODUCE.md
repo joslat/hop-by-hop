@@ -171,8 +171,12 @@ Also run that day: the three scripts `spike/06`, `spike/07` and `spike/08` (thei
 On 5 December `.github/workflows/judge-path.yml` ran on GitHub's runners: the unit tests, the numbers check
 and the MCP check on Windows, Ubuntu 24.04 and macOS, and the browser check on Ubuntu. Every job passed on its
 second run. Its first run had failed one browser check: the check assumed the dark colour scheme, which the
-runner's Chrome does not start in. The check was corrected; the page was not changed. The workflow now runs
-only when started by hand, and it has not been run on the changes of 6 December.
+runner's Chrome does not start in. The check was corrected; the page was not changed. The workflow runs only
+when started by hand.
+
+On 6 December it was run on the final commit (`2d9c3a1`), and every job passed: the unit tests, the numbers
+check and the MCP check on Windows, Ubuntu 24.04 and macOS, and the browser check in headless Chrome on Ubuntu
+([run 47655696728](https://github.com/joslat/hop-by-hop/actions/runs/47655696728)).
 
 The first five scripts in `spike/` were run on 5 December; their output is in `spike/results/`.
 
