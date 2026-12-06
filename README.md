@@ -17,7 +17,52 @@ number, and you do not know whether the number or the wait is right. Hop by Hop 
 shows what happened: the paths its pattern matches light on the graph one hop at a time (fetched by a second,
 read-only query), and Relate's own plan, timings and notices sit beside them.
 
-What you get from it:
+<table>
+  <tr>
+    <td width="47%"><img src="docs/img/hops.png" alt="The world map of the flights graph with the paths of the first example lit from Zurich, each hop in its own colour"></td>
+    <td width="53%"><img src="docs/img/two-questions.png" alt="Two runs side by side: a count of paths that Relate's walker took seconds over, and a count of the airports those paths reach that its frontier rung answered in milliseconds, with the elapsed times as bars on one scale"></td>
+  </tr>
+  <tr>
+    <td>The first example, as it opens: the fewest flights from Zurich to everywhere, each hop its own colour.</td>
+    <td>A slow count of <!-- fact:zrh.paths3 -->856,757<!-- /fact --> paths, and the page's suggestion run beside it: the <!-- fact:zrh.within3 -->2,792<!-- /fact --> airports they reach. Two different questions, and the page says so. One run each, in a browser tab.</td>
+  </tr>
+</table>
+
+## Contents
+
+- [Try it now](#try-it-now): five steps on the live page
+- [What you get from it](#what-you-get-from-it)
+- [For judges](#for-judges): what to look at for each criterion, and how long it takes
+- [Three ways in](#three-ways-in): the browser, the command line, an agent over MCP
+- [Use case](#use-case) · [How it uses Relate](#how-it-uses-relate) · [Setup and run](#setup-and-run) ·
+  [Where the data lives](#where-the-data-lives)
+- [What the examples show](#what-the-examples-show-on-the-flights-graph) ·
+  [The seven bridges of Königsberg](#the-seven-bridges-of-königsberg) ·
+  [What was measured](#what-was-measured-in-short) · [What works and what does not](#what-works-and-what-does-not)
+- [Data, licences and credits](#data-licences-and-credits) · [How this was made](#how-this-was-made)
+- [REPRODUCE.md](REPRODUCE.md): every check, the command that runs it, and what it printed
+
+## Try it now
+
+On the live page, with nothing to install (checked in headless Chrome; Firefox, Safari and phones not tried):
+
+1. **[Open it](https://azuresamurai.blog/hop-by-hop/).** The store fills in a few seconds and the first example plays by itself: the fewest
+   flights from Zurich, hop by hop. Press **Apply** on Relate's notice "Missing index": the page runs the query
+   five times, adds the index, runs it five times again, and says what changed.
+2. **[A slow count of paths](https://azuresamurai.blog/hop-by-hop/#d=flights&e=10)** (example 10). Read the line under the map and the plan
+   card: Relate's walker followed every path. Press **Run it as B** on the page's suggestion: the airports, a
+   different question, side by side.
+3. **[A decision trace](https://azuresamurai.blog/hop-by-hop/#d=decisions&e=4)**, a small graph of context for agents: the work that followed a
+   decision later replaced.
+4. **[The bridges of Königsberg](https://azuresamurai.blog/hop-by-hop/#d=konigsberg&e=2)**: a walk over all seven bridges. Relate finds none,
+   because a path never uses the same relationship twice.
+5. **Your own graph.** In the data-set picker, choose "Your own graph (paste a script)", press **Use a sample**,
+   then **Load it**. Change the Cypher in the statement box and press **Run**.
+
+Every run is kept under Runs; pin any two as A and B to compare them. The address carries the question on
+screen, so you can copy it to share it (a statement or script too long for a link is said so).
+
+## What you get from it
 
 - **Why it was slow.** Relate's plan names the rung that ran the pattern (`kernel.rung`) and why the faster one
   declined (`frontier_decline`). The page puts that in one sentence, marked as its own reading of the plan.
