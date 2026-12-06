@@ -1,4 +1,4 @@
-// Starts the headless browser for the scripts that photograph or film the page, and makes sure it ends.
+// Ends headless browsers that a script of ours left behind, and starts one that ends with its script.
 //
 // A browser a script started must not outlive the script. If a script is ended from outside (a time limit, a
 // closed terminal), its browser can be left running, and a page with Relate's WebAssembly build in it keeps a

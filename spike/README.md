@@ -1,7 +1,8 @@
 # Measurements
 
-Scripts that measured Relate 1.5.0's WebAssembly build on the flights data before the page was designed, and
-their recorded output. `design/technical-design.md`, section 2, cites them.
+Scripts that measured Relate 1.5.0 on the flights data, and their recorded output. The first five measured the
+WebAssembly build before the page was designed; the later ones record the findings the README and REPRODUCE.md
+quote, and the agent runs.
 
 | Script | Question | Output |
 |---|---|---|

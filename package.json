@@ -19,8 +19,7 @@
     "check:mcp": "node tools/check-mcp.mjs",
     "check:browser": "node test/check-browser.mjs",
     "test": "node --test \"test/**/*.test.mjs\"",
-    "query": "node tools/query.mjs",
-    "images": "node tools/make-images.mjs"
+    "query": "node tools/query.mjs"
   },
   "devDependencies": {
     "puppeteer-core": "^26.0.0"

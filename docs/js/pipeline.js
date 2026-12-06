@@ -1,4 +1,4 @@
-// One run of a statement, as design section 6 describes it:
+// One run of a statement:
 //   1. EXPLAIN  <statement>: Relate's error, or the plan before anything runs, and the notices;
 //   2. PROFILE  <statement>: rows, timings, the plan with what happened, the notices;
 //   3. the lens: the paths to light, from the result or from a second, read-only statement (lens.js).
@@ -139,7 +139,7 @@ function elementsOf(envelope) {
 }
 
 /**
- * Finds what to light for a run (design section 7). In order: the paths in the result itself; the paths a
+ * Finds what to light for a run. In order: the paths in the result itself; the paths a
  * derived statement returns; the nodes and relationships in the rows, with no hop order; nothing.
  *
  * @returns { source: 'result' | 'statement' | 'elements' | 'none', why, paths?, capped?, values?, joined?, statement?,

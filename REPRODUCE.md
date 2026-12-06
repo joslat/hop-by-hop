@@ -17,9 +17,7 @@ compared with the stores, or with a recorded run, by `node tools/check-numbers.m
 | `docs/vendor/relate-wasm/` | Relate's WebAssembly package 1.5.0, vendored, so the page depends on no CDN |
 | `data/` | the scripts that fetch the source and build the data file and the stores |
 | `tools/`, `test/` | the checks, the pinned-binary download, the query runner, the static server |
-| `design/technical-design.md` | the design, and the measurements it rests on. Where it and the README differ, the README says what is built |
 | `spike/` | the measurement scripts and their recorded output in `spike/results/` |
-| `video/` | the animated scenes of the demo video, as pages; `tools/render-video.mjs`, `tools/record-demo.mjs` and `tools/assemble-video.mjs` film them and the page |
 
 ## Rebuild the data and the stores
 
@@ -165,8 +163,7 @@ it was started, handing off to a second process the check cannot reach ("Failed 
 Code: 0"); three tries gave the same. Earlier the same day, on the state before the last round of changes, the
 browser check passed all 127 of its checks in that same Edge.
 
-Also run that day: the three scripts `spike/06`, `spike/07` and `spike/08` (their output is in
-`spike/results/`), and `node tools/make-images.mjs`, which opens the page and photographs it for the pictures.
+Also run that day: the scripts `spike/06` to `spike/12`; their output is in `spike/results/`.
 
 On 5 December `.github/workflows/judge-path.yml` ran on GitHub's runners: the unit tests, the numbers check
 and the MCP check on Windows, Ubuntu 24.04 and macOS, and the browser check on Ubuntu. Every job passed on its
@@ -179,14 +176,3 @@ check and the MCP check on Windows, Ubuntu 24.04 and macOS, and the browser chec
 ([the run on GitHub](https://github.com/joslat/hop-by-hop/actions/runs/47655696728)).
 
 The first five scripts in `spike/` were run on 5 December; their output is in `spike/results/`.
-
-## The pictures and the video
-
-- `node tools/make-images.mjs` renders `docs/img/`: the mark, an icon, a cover, the architecture, and the page's
-  screenshots (it opens the real page for those).
-- The video is made by three scripts, so it can be made again after any change:
-  `tools/render-video.mjs` draws the animated scenes in `video/` frame by frame; `tools/record-demo.mjs` records
-  the real page being used; `tools/assemble-video.mjs` joins them.
-- What the recorder adds to the picture, and nothing else: a pointer, a line of words, a frame around the part
-  being talked about, and a camera that enlarges the whole page about one panel. A number in the words is read
-  from the run the page has just made. One wait is shortened, and the words on screen say so.
