@@ -15,10 +15,15 @@ it takes.
 You have just written a path query on [Relate](https://github.com/relatedb/relate). You waited, you got a
 number, and you do not know whether the number or the wait is right. Ask where three flights from Zurich can
 take you, and count: `count(*)` returns <!-- fact:zrh.paths3 -->856,757<!-- /fact -->. Those are paths; they
-reach <!-- fact:zrh.within3 -->2,792<!-- /fact --> airports, Zurich included. Hop by Hop runs your query on Relate
-and shows what happened: the paths its pattern matches light on the graph one hop at a time, and Relate's own
-plan, timings and notices sit beside them, so you can see which question you asked and why it took as long as it
-did.
+reach <!-- fact:zrh.within3 -->2,792<!-- /fact --> airports, Zurich included.
+
+Hop by Hop runs your query on Relate and takes you through it in three hops:
+
+1. **See it.** The paths its pattern matches light on the graph, one hop at a time.
+2. **Know why.** Relate's own plan, timings and notices, with the page's reading of the plan in words.
+3. **Try a fix, and measure it.** Apply one of Relate's remedies, or run one of the page's suggestions beside your
+   query; the page times both and says when a suggestion asks a different question. It never changes your query
+   by itself.
 
 For a developer who writes path queries on Relate, or whose agent writes them.
 
@@ -35,7 +40,7 @@ For a developer who writes path queries on Relate, or whose agent writes them.
 
 ## Contents
 
-- [Try it now](#try-it-now): five steps on the live page
+- [Try it now](#try-it-now): the three hops on the live page, then other graphs
 - [One statement we did not write](#one-statement-we-did-not-write): a shape from Relate's own design record,
   measured two ways
 - [What you get from it](#what-you-get-from-it)
@@ -51,19 +56,26 @@ For a developer who writes path queries on Relate, or whose agent writes them.
 
 ## Try it now
 
-On the live page, with nothing to install (checked in headless Chrome; Firefox, Safari and phones not tried):
+On the live page, with nothing to install (checked in headless Chrome; Firefox, Safari and phones not tried). The
+first three steps are the three hops, on one slow query:
 
-1. **[Open it](https://azuresamurai.blog/hop-by-hop/).** The store fills in a few seconds and the first example plays by itself: the fewest
-   flights from Zurich, hop by hop. Press **Apply** on Relate's notice "Missing index": the page runs the query
-   five times, adds the index, runs it five times again, and says what changed.
-2. **[A slow count of paths](https://azuresamurai.blog/hop-by-hop/#d=flights&e=10)** (example 10). Read the line under the map and the plan
-   card: Relate's walker followed every path. Press **Run it as B** on the page's suggestion: the airports, a
-   different question, side by side.
-3. **[An invented decision trace](https://azuresamurai.blog/hop-by-hop/#d=decisions&e=4)**, a small graph of context for agents: the work that
+1. **See it.** Open [a slow count of paths](https://azuresamurai.blog/hop-by-hop/#d=flights&e=10) (example 10):
+   three flights from Zurich, counting the paths. The store fills in a few seconds, the count takes several
+   seconds in the tab, and then the paths light hop by hop.
+2. **Know why.** Read the line under the map and the plan card: Relate's walker followed every path, and the plan
+   says why the faster rung declined (`path-count`).
+3. **Try a fix, and measure it.** Press **Run it as B** on the page's suggestion: the airports those paths reach,
+   a different question, side by side with yours, each with its time. Then press example 1 and **Apply** on
+   Relate's notice "Missing index": the page runs the query five times, adds the index, runs it five times again,
+   and says what changed.
+
+Then other graphs:
+
+4. **[An invented decision trace](https://azuresamurai.blog/hop-by-hop/#d=decisions&e=4)**, a small graph of context for agents: the work that
    followed a decision later replaced.
-4. **[The bridges of Königsberg](https://azuresamurai.blog/hop-by-hop/#d=konigsberg&e=2)**: a walk over all seven bridges. Relate finds none,
+5. **[The bridges of Königsberg](https://azuresamurai.blog/hop-by-hop/#d=konigsberg&e=2)**: a walk over all seven bridges. Relate finds none,
    because a path never uses the same relationship twice.
-5. **Your own graph.** In the data-set picker, choose "Your own graph (paste a script)", press **Use a sample**,
+6. **Your own graph.** In the data-set picker, choose "Your own graph (paste a script)", press **Use a sample**,
    then **Load it**. Change the Cypher in the statement box and press **Run**.
 
 Every run is kept under Runs; pin any two as A and B to compare them. The address carries the question on
@@ -123,7 +135,7 @@ Then open <http://127.0.0.1:8080/>. It is the same page, served from your machin
 | What is scored | Do this | Time |
 |---|---|---|
 | Relate and connected context | [Open the page](https://azuresamurai.blog/hop-by-hop/): example 1 runs by itself. The fields in the Timings, Plan and Notices panels are Relate's `PROFILE` output; the sentences marked as the page's reading are ours. Then [the invented decision trace: what D9 rests on, at any depth](https://azuresamurai.blog/hop-by-hop/#d=decisions&e=2). The same graphs are `.rl` files for the command line and an agent | 2 minutes |
-| Functionality and completeness | [Example 10](https://azuresamurai.blog/hop-by-hop/#d=flights&e=10): wait for it, read the line under the map, press **Run it as B**. Then the checklist below | 4 minutes |
+| Functionality and completeness | [Example 10](https://azuresamurai.blog/hop-by-hop/#d=flights&e=10), in the three hops: wait for it and watch the paths light (see it), read the line under the map and the plan card (know why), press **Run it as B** (try a fix, and measure it). Then the checklist below | 4 minutes |
 | Usefulness | Example 10 and its **Run it as B**: the paths and the airports side by side, and Relate's plan saying why the work differs | 1 minute |
 | Documentation and reproducibility | This file, then [REPRODUCE.md](REPRODUCE.md). `node tools/check-numbers.mjs` compares every marked number with the stores, or with the recorded run for a timing | 2 minutes |
 | Creativity | The matched paths, lit hop by hop and drawn only from the data. Then [the seven bridges of Königsberg](https://azuresamurai.blog/hop-by-hop/#d=konigsberg&e=2): Relate finds no walk over all seven | 1 minute |
@@ -199,15 +211,15 @@ question written another way is not.
 
 **What the page does about it.**
 
-- **The run.** The matched paths light on the graph one hop at a time, coloured by hop. A table beside
+- **See it: the run.** The matched paths light on the graph one hop at a time, coloured by hop. A table beside
   the map says the same in numbers, and one line says how Relate ran the pattern.
-- **Relate's report.** One card per plan operator with estimated and actual rows and its time; which of Relate's
-  strategies ran the pattern and why it declined the faster one (the plan fields `kernel.rung` and
+- **Know why: Relate's report.** One card per plan operator with estimated and actual rows and its time; which
+  of Relate's strategies ran the pattern and why it declined the faster one (the plan fields `kernel.rung` and
   `frontier_decline`), with a sentence that is marked as the page's reading and links the Relate decision record
   it is read from. The parse, plan and execute times. Relate's notices: its warnings about a query, each with
   what Relate calls a remedy, which is either advice in words or a statement the page can apply.
-- **Two runs side by side.** Every run of a visit is kept. Put two next to each other and what differs is
-  marked. Applying a remedy runs the statement five times before and five times after, and the page's verdict is
+- **Try a fix, and measure it: two runs side by side.** Every run of a visit is kept. Put two next to each
+  other and what differs is marked. Applying a remedy runs the statement five times before and five times after, and the page's verdict is
   computed from the ten timings.
 
 Relate's own website has a playground with an editor and results as a graph, a table or JSON. This page does
