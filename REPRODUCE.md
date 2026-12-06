@@ -164,14 +164,14 @@ npm install                        # once: puppeteer-core, the only dependency, 
 node test/check-browser.mjs        # opens the page in headless Chrome or Edge and checks what a visitor sees
 ```
 
-On 6 December 2026, one Windows 11 laptop, Node 22.22, Relate 1.5.0, after the last change to the page (commit
-416f08a, the three steps). The last line each command printed:
+On 6 December 2026, one Windows 11 laptop, Node 22.22, Relate 1.5.0, after the last change to the page (the three
+steps, on one row at the width the film is recorded at). The last line each command printed:
 
 ```text
 npm test                                  # tests 82, # pass 82, # fail 0
 node tools/check-numbers.mjs              98 passed, 0 failed
 node tools/check-mcp.mjs                  6 passed, 0 failed
-node test/check-browser.mjs               140 passed, 0 failed    (headless Chrome 158, the page served locally)
+node test/check-browser.mjs               141 passed, 0 failed    (headless Chrome 158, the page served locally)
 node test/check-browser.mjs --url https://azuresamurai.blog/hop-by-hop/
                                           136 passed, 0 failed    (the live page as published before 416f08a;
                                                                    to be run again once it is published)

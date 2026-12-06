@@ -90,6 +90,9 @@ try {
   check('the header has the mark and the three steps', await count('.top .logo .rabbit') === 1 && await count('#steps li[data-step]') === 3);
   const stepNames = await page.$$eval('#steps li[data-step] strong', (list) => list.map((e) => e.textContent));
   check('the three steps are the three hops: see it, know why, try a fix and measure it', JSON.stringify(stepNames) === JSON.stringify(['See it', 'Know why', 'Try a fix, and measure it']), stepNames.join(' | '));
+  // The film is recorded at 1440 CSS px: the header's three steps must not wrap there.
+  const stepRows = await page.$$eval('#steps li', (list) => new Set(list.filter((li) => getComputedStyle(li).display !== 'none').map((li) => { const b = li.getBoundingClientRect(); return Math.round((b.top + b.height / 2) / 10); })).size);
+  check('at 1440 px the three steps sit on one row', stepRows === 1, `${stepRows} rows`);
 
   // ---- The opening example, through its button ---------------------------------------------------------
   // Nobody presses anything: once the store is ready the page runs its first example by itself.
