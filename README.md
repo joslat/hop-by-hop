@@ -9,9 +9,20 @@
 
 **See what your path query actually did.**
 
-Type a Cypher path query and watch it run on [Relate](https://github.com/relatedb/relate). The graph lights one
-hop at a time, and Relate's own plan, timings and notices sit beside it. It is for people who write path queries
-on Relate, and for people who build agents that write them.
+A path query comes back slow, or empty, or with a number you cannot trust, and you cannot see what it did. So
+you guess, change something and run it again. Hop by Hop runs the query on
+[Relate](https://github.com/relatedb/relate) and shows what happened: the graph lights one hop at a time, and
+Relate's own plan, timings and notices sit beside it.
+
+What you get from it:
+
+- **Why it was slow, in seconds.** The plan says, in plain words, which strategy Relate used and why.
+- **What to change.** Relate's own remedies, and two ways of asking side by side.
+- **What it saved, measured.** On this graph one changed line took a count from
+  <!-- fact:top.pathsMs -->1,316<!-- /fact --> ms to <!-- fact:top.airportsMs -->14.1<!-- /fact --> ms
+  ([the measurement](#what-the-page-showed-about-how-a-question-is-asked)).
+
+It is for people who write path queries on Relate, and for people who build agents that write them.
 
 **Run it** (needs Node 22 or later, and nothing else):
 
@@ -285,7 +296,7 @@ last line each command printed:
 
 ```text
 npm test                                  # tests 46, # pass 46, # fail 0
-node tools/check-numbers.mjs              47 passed, 0 failed
+node tools/check-numbers.mjs              49 passed, 0 failed
 node tools/check-mcp.mjs                  6 passed, 0 failed
 node test/check-browser.mjs               96 passed, 0 failed     (headless Chrome 158)
 node test/check-browser.mjs --chrome …    96 passed, 0 failed     (headless Microsoft Edge 158)

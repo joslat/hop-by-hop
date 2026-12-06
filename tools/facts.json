@@ -24,6 +24,8 @@
     { "name": "zrh.shortLegs", "file": "demo/queries/08-short-legs-only.cypher", "column": "airports" },
     { "name": "zrh.roundTrips", "file": "demo/queries/09-round-trips-of-three.cypher", "column": "roundTrips" },
     { "name": "zrh.firstAt2", "statement": "MATCH p = ANY SHORTEST (:Airport {iata: 'ZRH'})-[:ROUTE]->+(x:Airport) WHERE length(p) = 2 AND coalesce(x.iata, '') <> 'ZRH' RETURN count(*) AS value" },
+    { "name": "top.pathsMs", "recorded": "spike/results/06-two-ways.json", "key": "statements.paths3.medianMs" },
+    { "name": "top.airportsMs", "recorded": "spike/results/06-two-ways.json", "key": "statements.airports3.medianMs" },
     { "name": "ways.airportsMs", "recorded": "spike/results/06-two-ways.json", "key": "statements.airports3.medianMs" },
     { "name": "ways.pathsMs", "recorded": "spike/results/06-two-ways.json", "key": "statements.paths3.medianMs" },
     { "name": "ways.times", "recorded": "spike/results/06-two-ways.json", "key": "ratios.pathsOverAirports" },
