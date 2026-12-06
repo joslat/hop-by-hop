@@ -14,8 +14,8 @@ key, no server of ours. The first example runs by itself.
 
 You have just written a path query on [Relate](https://github.com/relatedb/relate). You waited, you got a
 number, and you do not know whether the number or the wait is right. Hop by Hop runs the query on Relate and
-shows what happened: the paths it matched light on the graph one hop at a time, and Relate's own plan, timings
-and notices sit beside them.
+shows what happened: the paths its pattern matches light on the graph one hop at a time (fetched by a second,
+read-only query), and Relate's own plan, timings and notices sit beside them.
 
 What you get from it:
 
@@ -24,13 +24,13 @@ What you get from it:
 - **What to change.** Relate's own remedies, and three suggestions of the page's own, each run beside your
   statement: drop a path name you only counted (the same question), bound a pattern Relate says is unbounded,
   or count the places instead of the paths (a different question, and the page says so).
-- **The difference, measured.** On the flights graph, counting the paths of a three-flight pattern took
+- **Two questions, measured.** On the flights graph, counting the paths of a three-flight pattern took
   <!-- fact:top.pathsMs -->1,316<!-- /fact --> ms; counting the airports those paths reach took
   <!-- fact:top.airportsMs -->14.1<!-- /fact --> ms. These are medians of five runs with the native binary; one
   run of the same count can take from about 1 s to 1.5 s there, and several seconds in a browser tab, which is
   what the film shows, each figure from its own run. They are two different questions:
   <!-- fact:zrh.paths3 -->856,757<!-- /fact --> paths lead to only <!-- fact:zrh.within3 -->2,792<!-- /fact -->
-  airports. A row count hides which one you asked; the paths show it.
+  airports, Zurich included. A row count hides which one you asked; the paths show it.
 
 It works on three bundled graphs and on **your own**: paste a script of Cypher statements and it is built in the
 tab. For a store you already have, `node tools/store-to-script.mjs your.rl` writes it out as such a script, and
@@ -75,8 +75,8 @@ Then open <http://127.0.0.1:8080/>. It is the same page, served from your machin
    prints Relate's own plan table, times and notices.
 3. **An agent**, over Relate's own MCP server on the flights file or on the decision trace, read-only. After
    `node tools/get-relate.mjs`, a coding agent that reads the repository's `.mcp.json` gets Relate's two tools,
-   `read_cypher` and `get_schema`. It is Relate's stock server: the page is not involved. Two runs of a coding
-   agent with no person at the keys are recorded in `spike/results/`:
+   `read_cypher` and `get_schema`. It is Relate's stock server: the page is not involved. Three experiments with a
+   coding agent, run with no person at the keys, are recorded in `spike/results/`:
    - On the flights, its first statement returned this page's numbers,
      <!-- fact:zrh.within2 -->1,555<!-- /fact --> airports and <!-- fact:zrh.paths2 -->11,880<!-- /fact -->
      paths. Its final answer led with <!-- fact:agent.airports -->1,554<!-- /fact --> and
@@ -108,6 +108,8 @@ Then open <http://127.0.0.1:8080/>. It is the same page, served from your machin
 **The problem.** A path query returns rows, or nothing, or takes long, and you cannot see what it did: how far
 it walked, which hop multiplied the rows, which strategy the engine chose. Relate reports all of this, as JSON
 in the result of `PROFILE`. Few people read JSON plans.
+
+Every slow statement on the page is one we wrote to show the pitfall; none is taken from a user's report.
 
 **What the page does about it.**
 

@@ -76,15 +76,18 @@ and 100 for the first one.
   ```
  In the browser the same statement stops Relate's engine with
   "Maximum call stack size exceeded"; the page says so, starts the engine again and fills the store again, and
-  the browser check covers that. It needs the filter written inside the relationship pattern and no upper bound:
-  the same question written with `WHERE all(x IN relationships(p) WHERE x.km < 6000)` answers (Relate's execute
-  time: <!-- fact:inline.allMs -->4<!-- /fact --> ms), and on the 20-node decision trace the inline form answers
-  too. Not yet filed with the Relate team. Recorded by `node spike/11-inline-predicate.mjs` in
+  the browser check covers that. It needs a filter on each hop inside the quantified pattern and no upper bound:
+  written in the relationship or in a parenthesized group, `((a)-[r:ROUTE]->(b) WHERE r.km < 6000)+`, it
+  overflows; without the filter the same search answers (Relate's execute time:
+  <!-- fact:inline.noFilterMs -->3<!-- /fact --> ms); on the 20-node decision trace the inline form answers too. A
+  `WHERE` after `SHORTEST 1` is no way round: Relate applies it after the shortest path is chosen, so it asks
+  another question (Zurich to London with `WHERE length(p) > 1` returns no row). Not yet filed with the Relate
+  team. Recorded by `node spike/11-inline-predicate.mjs` in
   `spike/results/11-inline-predicate.json`.
 - **Found in Relate 1.5.0: an inline relationship predicate sends `SHORTEST 1` to full enumeration.** With the
   same inline filter and a bound of `{1,3}`, Relate's profiled plan shows the walker running the pattern in
   <!-- fact:inline.expansions -->534,470<!-- /fact --> hop expansions (`frontier-declined full-enumeration`),
-  <!-- fact:inline.boundedMs -->1,675<!-- /fact --> ms, for an answer of one flight (the same file). Not yet
+  <!-- fact:inline.boundedMs -->1,232<!-- /fact --> ms, for an answer of one flight (the same file). Not yet
   filed.
 
 ## An agent, over Relate's MCP server
@@ -173,8 +176,10 @@ second run. Its first run had failed one browser check: the check assumed the da
 runner's Chrome does not start in. The check was corrected; the page was not changed. The workflow runs only
 when started by hand.
 
-On 6 December it was run on the final commit (`2d9c3a1`), and every job passed: the unit tests, the numbers
+On 6 December it was run on commit `e35aef4`, and every job passed: the unit tests, the numbers
 check and the MCP check on Windows, Ubuntu 24.04 and macOS, and the browser check in headless Chrome on Ubuntu
-([the run on GitHub](https://github.com/joslat/hop-by-hop/actions/runs/47655696728)).
+([the run on GitHub](https://github.com/joslat/hop-by-hop/actions/runs/47659558388)). The commits after it
+change the README, this file and one recorded measurement (`spike/11`), not the page or the tools; the unit tests
+and the numbers check were run on them here.
 
 The first five scripts in `spike/` were run on 5 December; their output is in `spike/results/`.

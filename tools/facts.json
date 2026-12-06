@@ -34,7 +34,7 @@
     { "name": "why.bSeconds", "recorded": "spike/results/12-agent-with-and-without-why.json", "key": "tally.B.medianWallSeconds" },
     { "name": "why.aNamed", "recorded": "spike/results/12-agent-with-and-without-why.json", "key": "tally.A.namedWhatRelateDid" },
     { "name": "why.bNamed", "recorded": "spike/results/12-agent-with-and-without-why.json", "key": "tally.B.namedWhatRelateDid" },
-    { "name": "inline.allMs", "recorded": "spike/results/11-inline-predicate.json", "key": "forms.1.executeMs" },
+    { "name": "inline.noFilterMs", "recorded": "spike/results/11-inline-predicate.json", "key": "forms.2.executeMs" },
     { "name": "inline.expansions", "recorded": "spike/results/11-inline-predicate.json", "key": "boundedProfile.hopExpansions" },
     { "name": "inline.boundedMs", "recorded": "spike/results/11-inline-predicate.json", "key": "boundedProfile.executeMs" },
     { "name": "ways.airportsMs", "recorded": "spike/results/06-two-ways.json", "key": "statements.airports3.medianMs" },
