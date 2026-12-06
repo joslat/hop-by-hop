@@ -176,7 +176,7 @@ when started by hand.
 
 On 6 December it was run on the final commit (`2d9c3a1`), and every job passed: the unit tests, the numbers
 check and the MCP check on Windows, Ubuntu 24.04 and macOS, and the browser check in headless Chrome on Ubuntu
-([run 47655696728](https://github.com/joslat/hop-by-hop/actions/runs/47655696728)).
+([the run on GitHub](https://github.com/joslat/hop-by-hop/actions/runs/47655696728)).
 
 The first five scripts in `spike/` were run on 5 December; their output is in `spike/results/`.
 
