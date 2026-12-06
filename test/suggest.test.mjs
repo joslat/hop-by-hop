@@ -96,11 +96,14 @@ const all = { source: 'statement', capped: false, joined: 0, longest: 7 };
 
 test('an unbounded pattern Relate noticed: the same statement bounded by the longest path the run lit', () => {
   const s = suggestBounded("MATCH p = ANY SHORTEST (:Airport {iata: 'ZRH'})-[:ROUTE]->+(x:Airport)\nRETURN length(p) AS flights, count(*) AS airports\nORDER BY flights", notice, all);
-  assert.deepEqual(s, { kind: 'bounded', statement: "MATCH p = ANY SHORTEST (:Airport {iata: 'ZRH'})-[:ROUTE]->{1,7}(x:Airport)\nRETURN length(p) AS flights, count(*) AS airports\nORDER BY flights", bound: 7, was: '+', now: '{1,7}' });
+  assert.deepEqual(s, { kind: 'bounded', statement: "MATCH p = ANY SHORTEST (:Airport {iata: 'ZRH'})-[:ROUTE]->{1,7}(x:Airport)\nRETURN length(p) AS flights, count(*) AS airports\nORDER BY flights", bound: 7, was: '+', now: '{1,7}', longest: 7, fixed: 0 });
   // A star starts at no hop; an undirected and a left-pointing relationship; a pattern that goes on after it.
   assert.equal(suggestBounded('MATCH (a)-[:R]->*(b) RETURN b', notice, { ...all, longest: 3 }).statement, 'MATCH (a)-[:R]->{0,3}(b) RETURN b');
   assert.equal(suggestBounded('MATCH (a)-[:R]-+(b) RETURN b LIMIT 5', notice, { ...all, longest: 2 }).statement, 'MATCH (a)-[:R]-{1,2}(b) RETURN b LIMIT 5');
-  assert.equal(suggestBounded("MATCH p = (:D {key: 'D9'})-[:CITES]->+(d:D)<-[:SUPERSEDES]-(n:D) RETURN DISTINCT d.name", notice, { ...all, longest: 5 }).statement, "MATCH p = (:D {key: 'D9'})-[:CITES]->{1,5}(d:D)<-[:SUPERSEDES]-(n:D) RETURN DISTINCT d.name");
+  assert.equal(suggestBounded("MATCH p = (:D {key: 'D9'})-[:CITES]->+(d:D)<-[:SUPERSEDES]-(n:D) RETURN DISTINCT d.name", notice, { ...all, longest: 5 }).statement, "MATCH p = (:D {key: 'D9'})-[:CITES]->{1,4}(d:D)<-[:SUPERSEDES]-(n:D) RETURN DISTINCT d.name");
+  // The fixed SUPERSEDES hop is not counted in the bound; a path of only fixed hops leaves nothing to bound.
+  assert.equal(suggestBounded("MATCH p = (t:T)-[:F]->(o:D)<-[:S]-+(n:D) RETURN t", notice, { ...all, longest: 3 }).now, '{1,2}');
+  assert.equal(suggestBounded("MATCH p = (t:T)-[:F]->(o:D)<-[:S]-+(n:D) RETURN t", notice, { ...all, longest: 1 }), null);
   assert.equal(suggestBounded('MATCH (a)<-[:R]-+(b) WHERE a.n = 1 RETURN b', notice, { ...all, longest: 4 }).statement, 'MATCH (a)<-[:R]-{1,4}(b) WHERE a.n = 1 RETURN b');
   // A plus in a string or a property map is not the quantifier.
   assert.equal(suggestBounded("MATCH (a {name: 'a+b', n: 1 + 1})-[:R]->+(b) RETURN b", notice, { ...all, longest: 2 }).statement, "MATCH (a {name: 'a+b', n: 1 + 1})-[:R]->{1,2}(b) RETURN b");

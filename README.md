@@ -19,18 +19,31 @@ read-only query), and Relate's own plan, timings and notices sit beside them.
 
 What you get from it:
 
-- **Why it was slow.** Relate's plan names the strategy it used and why it declined the faster one. The page
-  puts that in one sentence, marked as its own reading of the plan.
+- **Why it was slow.** Relate's plan names the rung that ran the pattern (`kernel.rung`) and why the faster one
+  declined (`frontier_decline`). The page puts that in one sentence, marked as its own reading of the plan.
 - **What to change.** Relate's own remedies, and three suggestions of the page's own, each run beside your
   statement: drop a path name you only counted (the same question), bound a pattern Relate says is unbounded,
   or count the places instead of the paths (a different question, and the page says so).
-- **Two questions, measured.** On the flights graph, counting the paths of a three-flight pattern took
-  <!-- fact:top.pathsMs -->1,316<!-- /fact --> ms; counting the airports those paths reach took
-  <!-- fact:top.airportsMs -->14.1<!-- /fact --> ms. These are medians of five runs with the native binary; one
-  run of the same count can take from about 1 s to 1.5 s there, and several seconds in a browser tab, which is
-  what the film shows, each figure from its own run. They are two different questions:
-  <!-- fact:zrh.paths3 -->856,757<!-- /fact --> paths lead to only <!-- fact:zrh.within3 -->2,792<!-- /fact -->
-  airports, Zurich included. A row count hides which one you asked; the paths show it.
+- **Two questions, measured.** On the flights graph, three flights from Zurich: <!-- fact:zrh.paths3 -->856,757<!-- /fact -->
+  paths lead to only <!-- fact:zrh.within3 -->2,792<!-- /fact --> airports, Zurich included. A row count hides
+  which one you asked; the paths show it. Counting each takes very different work:
+
+  | Execute time, by Relate's own timer | Count the paths | Count the airports |
+  |---|---|---|
+  | Native binary, median of five runs (`spike/results/06-two-ways.json`) | <!-- fact:top.pathsMs -->1,316<!-- /fact --> ms | <!-- fact:top.airportsMs -->14.1<!-- /fact --> ms |
+  | Native binary, one profiled run (`spike/results/08-profile-on-the-command-line.json`) | <!-- fact:cli.pathsMs -->1,483<!-- /fact --> ms | |
+  | Browser tab, one run | several seconds; the film shows the time of its own run | |
+
+- **A statement we did not write.** Relate's design record
+  [ADR-0582](https://github.com/relatedb/relate/blob/main/docs/adr/0582-frontier-boundary-pair-and-decline-reason.md)
+  quotes "the common distinct-reach statements": `WHERE a <> b WITH DISTINCT a, b RETURN count(*)`. With a
+  `MATCH` of ours for three flights from Zurich, Relate 1.5.0 runs that shape on the frontier rung:
+  <!-- fact:adr.fastMs -->20.4<!-- /fact --> ms. Move the comparison after `DISTINCT` and the answer is the same,
+  <!-- fact:adr.reached -->2,791<!-- /fact --> airports, but the frontier declines (`full-enumeration`) and the
+  walker takes <!-- fact:adr.slowMs -->1,246.3<!-- /fact --> ms, <!-- fact:adr.ratio -->61.1<!-- /fact --> times as
+  long (medians of five alternating runs, native binary; `spike/results/13-a-statement-from-relate.json`).
+  Nothing in the two statements' text says which one is slow; Relate's plan does, and `tools/why.mjs` prints it.
+  The page has no suggestion for this case.
 
 It works on three bundled graphs and on **your own**: paste a script of Cypher statements and it is built in the
 tab. For a store you already have, `node tools/store-to-script.mjs your.rl` writes it out as such a script, and
@@ -109,7 +122,9 @@ Then open <http://127.0.0.1:8080/>. It is the same page, served from your machin
 it walked, which hop multiplied the rows, which strategy the engine chose. Relate reports all of this, as JSON
 in the result of `PROFILE`. Few people read JSON plans.
 
-Every slow statement on the page is one we wrote to show the pitfall; none is taken from a user's report.
+Every slow statement on the page is one we wrote to show the pitfall; none is taken from a user's report. The
+one statement we did not write, the shape from Relate's ADR-0582 above, is fast on Relate 1.5.0; the same
+question written another way is not.
 
 **What the page does about it.**
 
@@ -185,8 +200,9 @@ node tools/why.mjs demo/queries/10-three-flights-counting-the-paths.cypher     #
 node tools/store-to-script.mjs demo/konigsberg.rl --out mine.cypher            # a store, as a script for the page
 ```
 
-The checks, the rebuild of the data and the stores, and what was run are in [REPRODUCE.md](REPRODUCE.md). No key
-and no paid service is used anywhere; `.env.example` says so.
+The checks, the rebuild of the data and the stores, and what was run are in [REPRODUCE.md](REPRODUCE.md). The page,
+the checks and the tools need no key and no paid service. The three agent experiments in `spike/` called Claude
+Code, a paid model; they are not part of the checks.
 
 ## Where the data lives
 

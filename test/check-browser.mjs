@@ -248,6 +248,15 @@ try {
     `before ${remedy.before.repeats?.map((v) => v.toFixed(0)).join(', ')} ms; after ${remedy.after.repeats?.map((v) => v.toFixed(0)).join(', ')} ms`);
   check('after the remedy the notice is gone and the plan seeks the index', remedy.before.notices.includes('Missing index') && !remedy.after.notices.includes('Missing index') && remedy.after.operators.includes('NodeIndexSeek') && !remedy.before.operators.includes('NodeIndexSeek'), `${remedy.before.operators.join(' > ')} became ${remedy.after.operators.join(' > ')}`);
   check('the two runs are side by side with a sentence built from their numbers', remedy.pinA === remedy.before.id && remedy.pinB === remedy.after.id && remedy.outcome.planChanged === true && /median of 5 runs before and 5 after/.test(await text('#outcome')) && (await text('#outcome')) === remedy.outcome.text, remedy.outcome.text);
+  const scale = await page.evaluate(() => {
+    const cells = [...document.querySelectorAll('#compare-table .cmpbar')].map((b) => ({ cell: b.getBoundingClientRect().width, bar: b.querySelector('span').getBoundingClientRect().width }));
+    const s = window.hopByHop.state, ms = [s.runs.find((r) => r.id === s.pinA), s.runs.find((r) => r.id === s.pinB)].map((r) => r.profile.elapsed_ms);
+    return { cells, ms };
+  });
+  const [ca, cb] = scale.cells, longer = Math.max(...scale.ms);
+  check('the bars of elapsed_ms are on one scale: equal tracks, each bar its share of the longer time',
+    scale.cells.length === 2 && Math.abs(ca.cell - cb.cell) < 1.5 && [0, 1].every((i) => Math.abs(scale.cells[i].bar - Math.max(0.005, scale.ms[i] / longer) * scale.cells[i].cell) < 2.5),
+    `tracks ${ca.cell.toFixed(0)} and ${cb.cell.toFixed(0)} px; bars ${ca.bar.toFixed(0)} and ${cb.bar.toFixed(0)} px for ${scale.ms.map((v) => v.toFixed(1)).join(' and ')} ms`);
   check('the index is listed as added here, with a way to remove it', remedy.indexes.includes('relate_Airport__iata') && /Added here: relate_Airport__iata/.test(await text('#indexes')) && await count('#indexes button[data-index="relate_Airport__iata"]') === 1, await text('#indexes'));
   await page.screenshot({ path: path.join(shots, 'wide-after-remedy.png'), fullPage: true });
   await page.click('#indexes button[data-index="relate_Airport__iata"]');

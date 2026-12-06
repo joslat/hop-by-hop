@@ -128,12 +128,14 @@ export function suggestDistinctEnds(statement, plan) {
 
 /**
  * Relate noticed a variable-length pattern with no upper bound: the same statement with the quantifier bounded
- * by the number of hops of the longest path this run lit. It is another statement. On the store as it is, no
+ * by the number of hops of the longest path this run lit, less the pattern's fixed relationships (those outside
+ * the quantifier, which every path takes once). It is another statement. On the store as it is, no
  * path the pattern matches is longer, so it returns the same rows; on other data a bound can cut paths.
  * @param statement      the statement as it was run
  * @param notifications  Relate's notices for the run
  * @param lit            what was lit: { source, capped, joined, longest }, longest in hops
- * @returns null, or { kind: 'bounded', statement, bound, was, now }    was: '+' or '*'; now: '{1,N}' or '{0,N}'
+ * @returns null, or { kind: 'bounded', statement, bound, was, now, longest, fixed }    was: '+' or '*';
+ *          now: '{1,N}' or '{0,N}'; longest: hops of the longest lit path; fixed: relationships outside the quantifier
  *
  * Offered only when all of this holds:
  *   - one of the notices is Relate's about an unbounded variable-length pattern;
@@ -161,9 +163,13 @@ export function suggestBounded(statement, notifications, lit) {
   if (inner.includes('*') || /\{\s*\d*\s*,\s*\}/.test(s.pattern)) return null;
   const found = [...outer.matchAll(/-\s*>?\s*([+*])\s*\(/g)];
   if (found.length !== 1 || (outer.match(/[+*]/g) ?? []).length !== 1) return null;
-  const was = found[0][1], now = `{${was === '+' ? 1 : 0},${lit.longest}}`;
+  // Each relationship of the pattern begins after a node: ')-' or ')<-'. All but the quantified one are fixed.
+  const fixed = (outer.match(/\)\s*<?-/g) ?? []).length - 1;
+  const bound = lit.longest - Math.max(0, fixed);
+  if (fixed < 0 || bound < 1) return null;
+  const was = found[0][1], now = `{${was === '+' ? 1 : 0},${bound}}`;
   const at = s.patternAt + found[0].index + found[0][0].indexOf(was);
-  return { kind: 'bounded', statement: s.text.slice(0, at) + now + s.text.slice(at + 1), bound: lit.longest, was, now };
+  return { kind: 'bounded', statement: s.text.slice(0, at) + now + s.text.slice(at + 1), bound, was, now, longest: lit.longest, fixed };
 }
 
 /**
@@ -181,7 +187,8 @@ export function suggestionWords(s, all = [s]) {
     return `Counting paths made Relate walk every path: its plan says the frontier rung declined for that reason (frontier_decline: path-count, on ${s.counted}). If you want the nodes those paths reach, and not the paths, count the distinct end nodes (${s.endVariable}). It is a different question, and its answer will differ.`
       + (both ? ' The suggestion above keeps the question; this one changes it.' : '');
   }
-  return `Relate's notice says this pattern has no upper bound. The longest path this run lit has ${s.bound} ${s.bound === 1 ? 'hop' : 'hops'}, so this is the statement with the quantifier bounded: ${s.now} in place of ${s.was}. It is a different statement. On this store today it returns the same rows, because no path the pattern matches is longer; on other data, or when this store changes, a bound can cut paths.`;
+  const longest = s.longest ?? s.bound, hops = (n) => `${n} ${n === 1 ? 'hop' : 'hops'}`;
+  return `Relate's notice says this pattern has no upper bound. The longest path this run lit has ${hops(longest)}${s.fixed ? `, ${s.bound} of them in the repeated part` : ''}, so this is the statement with the quantifier bounded: ${s.now} in place of ${s.was}. It is a different statement. On this store today it returns the same rows, because no path the pattern matches is longer; on other data, or when this store changes, a bound can cut paths.`;
 }
 
 /**

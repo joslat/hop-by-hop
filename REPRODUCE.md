@@ -10,7 +10,8 @@ compared with the stores, or with a recorded run, by `node tools/check-numbers.m
 |---|---|
 | `demo/flights.rl` | the Relate store, one file of <!-- fact:store.megabytes -->8.8<!-- /fact --> MB |
 | `demo/queries/` | the example queries on it, each with a comment that says what it returns, and `expected.json` |
-| `demo/konigsberg.rl`, `demo/queries/konigsberg/` | the second store and its example queries |
+| `demo/konigsberg.rl`, `demo/queries/konigsberg/` | the bridges of Königsberg, and their example queries |
+| `demo/decisions.rl`, `demo/queries/decisions/` | the invented decision trace, and its example queries |
 | `docs/data/flights.json` | the same graph as data for the page; its `meta` block counts what was kept and left out |
 | `docs/data/flights.load.json` | the three fixed statements that fill a store from that data, in the browser and on the command line |
 | `docs/` | the page: one HTML file, one stylesheet, plain ES modules in `docs/js/`, no build step |
@@ -30,7 +31,9 @@ node tools/write-queries.mjs       # the example queries as files and their expe
 ```
 
 To use your own Relate 1.5.0 instead of the downloaded one, set `HOPBYHOP_RELATE` to its path in your shell.
-`.env.example` lists the four optional variables; no key and no paid service is used anywhere.
+`.env.example` lists the four optional variables. The page, the checks and the tools need no key and no paid
+service; the agent experiments in `spike/` (07, 09, 12) call Claude Code, a paid model, and are not part of the
+checks.
 
 ## What was measured on the flights graph
 
@@ -89,6 +92,13 @@ and 100 for the first one.
   <!-- fact:inline.expansions -->534,470<!-- /fact --> hop expansions (`frontier-declined full-enumeration`),
   <!-- fact:inline.boundedMs -->1,232<!-- /fact --> ms, for an answer of one flight (the same file). Not yet
   filed.
+- **Observed in Relate 1.5.0: the distinct-reach shape is fast only as ADR-0582 writes it.** `WHERE a <> b WITH
+  DISTINCT a, b RETURN count(*)` after a three-flight `MATCH` runs on the frontier rung; the same question with
+  the comparison after `DISTINCT` (`WITH DISTINCT a, b WHERE a <> b RETURN count(*)`) returns the same
+  <!-- fact:adr.reached -->2,791<!-- /fact --> and runs on the walker (`frontier-declined full-enumeration`),
+  <!-- fact:adr.ratio -->61.1<!-- /fact --> times as long by the medians of five alternating runs
+  (`spike/results/13-a-statement-from-relate.json`). This may be by design: the ADR admits the comparison only in
+  the `MATCH`'s `WHERE`. It is a reading of two plans, not a defect report.
 
 ## An agent, over Relate's MCP server
 
@@ -156,11 +166,9 @@ last line each command printed:
 
 ```text
 npm test                                  # tests 78, # pass 78, # fail 0
-node tools/check-numbers.mjs              86 passed, 0 failed
+node tools/check-numbers.mjs              93 passed, 0 failed
 node tools/check-mcp.mjs                  6 passed, 0 failed
-node test/check-browser.mjs               135 passed, 0 failed    (headless Chrome 158)
-node test/check-browser.mjs --url https://azuresamurai.blog/hop-by-hop/
-                                          135 passed, 0 failed    (the live page, served by GitHub Pages)
+node test/check-browser.mjs               136 passed, 0 failed    (headless Chrome 158)
 ```
 
 Microsoft Edge was not checked on this last state. Headless Edge 158.0.4370.61 exited with code 0 as soon as
@@ -168,7 +176,9 @@ it was started, handing off to a second process the check cannot reach ("Failed 
 Code: 0"); three tries gave the same. Earlier the same day, on the state before the last round of changes, the
 browser check passed all 127 of its checks in that same Edge.
 
-Also run that day: the scripts `spike/06` to `spike/12`; their output is in `spike/results/`.
+Also run that day: the scripts `spike/06` to `spike/13`; their output is in `spike/results/`. `spike/13` runs
+the distinct-reach shape quoted in Relate's ADR-0582 (with a `MATCH` of ours) and the same question with the
+comparison moved after `DISTINCT`, five runs of each, alternating, and one `PROFILE` of each.
 
 On 5 December `.github/workflows/judge-path.yml` ran on GitHub's runners: the unit tests, the numbers check
 and the MCP check on Windows, Ubuntu 24.04 and macOS, and the browser check on Ubuntu. Every job passed on its
@@ -179,7 +189,6 @@ when started by hand.
 On 6 December it was run on commit `e35aef4`, and every job passed: the unit tests, the numbers
 check and the MCP check on Windows, Ubuntu 24.04 and macOS, and the browser check in headless Chrome on Ubuntu
 ([the run on GitHub](https://github.com/joslat/hop-by-hop/actions/runs/47659558388)). The commits after it
-change the README, this file and one recorded measurement (`spike/11`), not the page or the tools; the unit tests
-and the numbers check were run on them here.
+change the page's bounded suggestion and the compare bars; the checks above were run on them here.
 
 The first five scripts in `spike/` were run on 5 December; their output is in `spike/results/`.

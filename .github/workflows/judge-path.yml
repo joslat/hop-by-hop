@@ -9,8 +9,7 @@ name: Judge path
 #
 # It runs only when someone starts it: on GitHub under Actions, "Judge path", "Run workflow", or with
 #   gh workflow run judge-path.yml
-# While the repository is private a run uses the account's Actions minutes, and a macOS job counts many times
-# over, so it does not run on every push.
+# It is started by hand (Actions, Run workflow), not on every push: one run takes three systems and a browser.
 
 on:
   workflow_dispatch:

@@ -1,0 +1,58 @@
+{
+  "about": "Two forms of one question on demo/flights.rl, native binary, read-only, 5 plain runs of each, alternating, on one laptop; then one PROFILE of each. The first form's WHERE, WITH and RETURN are the shape quoted in Relate's ADR-0582; the MATCH is ours.",
+  "source": "https://github.com/relatedb/relate/blob/main/docs/adr/0582-frontier-boundary-pair-and-decline-reason.md",
+  "date": "2026-12-06",
+  "relate": "Relate v1.5.0\nLicense: Apache 2.0 (binary)",
+  "forms": [
+    {
+      "name": "the ADR's shape",
+      "statement": "MATCH (a:Airport {iata: 'ZRH'})-[:ROUTE]->{1,3}(b:Airport) WHERE a <> b WITH DISTINCT a, b RETURN count(*) AS reached",
+      "rows": [
+        {
+          "reached": 2791
+        }
+      ],
+      "executeMs": [
+        20.2,
+        20.7,
+        19.3,
+        21.1,
+        20.4
+      ],
+      "medianMs": 20.4,
+      "plan": {
+        "strategy": "FrontierNfa",
+        "kernelRung": "frontier-nfa",
+        "frontierDecline": null,
+        "hopExpansions": 0,
+        "rowsOutOfExpand": null
+      }
+    },
+    {
+      "name": "the comparison moved after DISTINCT",
+      "statement": "MATCH (a:Airport {iata: 'ZRH'})-[:ROUTE]->{1,3}(b:Airport) WITH DISTINCT a, b WHERE a <> b RETURN count(*) AS reached",
+      "rows": [
+        {
+          "reached": 2791
+        }
+      ],
+      "executeMs": [
+        1243.6,
+        1220.1,
+        1253.1,
+        1315.3,
+        1246.3
+      ],
+      "medianMs": 1246.3,
+      "plan": {
+        "strategy": "FrontierNfa",
+        "kernelRung": "walker",
+        "frontierDecline": "full-enumeration",
+        "hopExpansions": 856757,
+        "rowsOutOfExpand": null
+      }
+    }
+  ],
+  "sameAnswer": true,
+  "ratio": 61.1
+}
