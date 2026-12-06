@@ -77,8 +77,9 @@ try {
   await page.goto(url, { waitUntil: 'load' });
   // Before the store is ready, the batches Relate has confirmed are already on the map.
   await page.waitForFunction(() => window.hopByHop?.map.fill?.routesTo > 0 && !window.hopByHop.state.ready, { timeout: 120000 });
-  const filling = await page.evaluate(() => ({ airports: window.hopByHop.map.fill.nodesTo, routes: window.hopByHop.map.fill.routesTo, ready: window.hopByHop.state.ready }));
+  const filling = await page.evaluate(() => ({ airports: window.hopByHop.map.fill.nodesTo, routes: window.hopByHop.map.fill.routesTo, ready: window.hopByHop.state.ready, step: document.getElementById('steps').dataset.active }));
   check('while the store fills, the batches Relate has confirmed are drawn', filling.airports === 7698 && filling.routes > 0 && filling.routes < 36906 && !filling.ready, `${filling.airports} airports and ${filling.routes} of 36,906 routes drawn before the store was ready`);
+  check('while the store fills, the header marks step 1, see it', filling.step === '1', `step ${filling.step}`);
   await ready();
   const info = await page.evaluate(() => window.hopByHop.engine.info);
   console.log(`      ${await browser.version()}; ready ${Date.now() - opened} ms after opening; boot ${info.bootMs.toFixed(0)} ms, fill ${info.fillMs.toFixed(0)} ms`);
@@ -87,6 +88,8 @@ try {
   check('the status line says so', /7,698 airports and 36,906 routes/.test(await text('#status')));
   check('eleven examples are offered', await count('#examples button') === 11);
   check('the header has the mark and the three steps', await count('.top .logo .rabbit') === 1 && await count('#steps li[data-step]') === 3);
+  const stepNames = await page.$$eval('#steps li[data-step] strong', (list) => list.map((e) => e.textContent));
+  check('the three steps are the three hops: see it, know why, try a fix and measure it', JSON.stringify(stepNames) === JSON.stringify(['See it', 'Know why', 'Try a fix, and measure it']), stepNames.join(' | '));
 
   // ---- The opening example, through its button ---------------------------------------------------------
   // Nobody presses anything: once the store is ready the page runs its first example by itself.
@@ -134,7 +137,7 @@ try {
   const legend = await page.$$eval('#hop-legend [data-hop]', (list) => list.map((e) => [e.textContent, getComputedStyle(e.querySelector('.swatch')).backgroundColor]));
   check('a legend under the map names the five hop colours, each different', legend.length === 5 && legend[0][0] === 'hop 1' && legend[4][0] === 'hop 5 and later' && new Set(legend.map((l) => l[1])).size === 5 && legend[0][1] === await page.$eval('#hop-table .swatch', (e) => getComputedStyle(e).backgroundColor), legend.map((l) => l.join(' ')).join(' | '));
   check('by the map, one line says what Relate did: here the walker, and why the frontier declined', /^What Relate did, from its plan: the per-row walker ran the pattern \(the frontier rung declined: path-count\)\.$/.test(await text('#engine-line')), await text('#engine-line'));
-  check('after the hops have played the header marks step 3', (await page.$eval('#steps', (e) => e.dataset.active)) === '3');
+  check('after the hops have played the header marks step 2, know why', (await page.$eval('#steps', (e) => e.dataset.active)) === '2');
   await page.click('#hop-table tbody tr[data-hop="3"]');
   check('choosing a hop in the table shows the map up to that hop', (await page.evaluate(() => window.hopByHop.map.stats().shown)) === 3 && /hops 1 to 3 of 7/.test(await text('#hopstate')) && await count('#hop-table tr.is-current[data-hop="3"]') === 1, await text('#hopstate'));
   await page.click('#next');
@@ -217,6 +220,7 @@ try {
   await page.waitForFunction(() => !window.hopByHop.state.busy && window.hopByHop.state.outcome !== null, { timeout: 30000 });
   const pins = await page.evaluate(() => ({ a: window.hopByHop.state.pinA, b: window.hopByHop.state.pinB }));
   check('"Run it as B" runs it, keeps the first run as A, and says the two are different questions', asB.profile.rows[0].distinct_x === 1555 && asB.label === "the page's suggestion" && pins.a === three.id && pins.b === asB.id && /^Two different questions, so this is not a before and after\. Run \d+ \(A\) counted paths: 11,880\. Run \d+ \(B\) counted the distinct nodes at the ends of those paths: 1,555\./.test(await text('#outcome')), await text('#outcome'));
+  check('with a suggestion run as B beside A, the header marks step 3, try a fix and measure it', (await page.$eval('#steps', (e) => e.dataset.active)) === '3');
   // A path that was named and only counted (example 4): two suggestions, the one that keeps the question first.
   await page.click(`#runs .run[data-run="${four.id}"] .run-show`);
   const cards = await page.$$eval('#suggestion .suggestion-card', (list) => list.map((e) => e.dataset.kind));
@@ -248,6 +252,7 @@ try {
     `before ${remedy.before.repeats?.map((v) => v.toFixed(0)).join(', ')} ms; after ${remedy.after.repeats?.map((v) => v.toFixed(0)).join(', ')} ms`);
   check('after the remedy the notice is gone and the plan seeks the index', remedy.before.notices.includes('Missing index') && !remedy.after.notices.includes('Missing index') && remedy.after.operators.includes('NodeIndexSeek') && !remedy.before.operators.includes('NodeIndexSeek'), `${remedy.before.operators.join(' > ')} became ${remedy.after.operators.join(' > ')}`);
   check('the two runs are side by side with a sentence built from their numbers', remedy.pinA === remedy.before.id && remedy.pinB === remedy.after.id && remedy.outcome.planChanged === true && /median of 5 runs before and 5 after/.test(await text('#outcome')) && (await text('#outcome')) === remedy.outcome.text, remedy.outcome.text);
+  check('with a remedy\'s before and after side by side, the header marks step 3', (await page.$eval('#steps', (e) => e.dataset.active)) === '3');
   const scale = await page.evaluate(() => {
     const cells = [...document.querySelectorAll('#compare-table .cmpbar')].map((b) => ({ cell: b.getBoundingClientRect().width, bar: b.querySelector('span').getBoundingClientRect().width }));
     const s = window.hopByHop.state, ms = [s.runs.find((r) => r.id === s.pinA), s.runs.find((r) => r.id === s.pinB)].map((r) => r.profile.elapsed_ms);

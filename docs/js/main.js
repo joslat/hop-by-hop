@@ -35,6 +35,7 @@ const state = {
   lighting: { hop: 0, hops: 0, playing: false, done: true, fading: false },
   pinA: null, pinB: null,   // the ids of the two runs put side by side
   outcome: null,      // what is said over two runs side by side: { a, b, text, ... }, after a remedy or a suggestion
+  trying: false,      // a remedy or one of the page's suggestions is being run beside the run on screen
   baseIndexes: null,  // the indexes the data set ships with
   indexes: null,      // the indexes in the store now
   added: new Map(),   // index name → the applied statement that created it
@@ -99,12 +100,17 @@ window.hopByHop = { engine, state, map };   // for the browser check and the con
 // ---- Engine state -------------------------------------------------------------------------------------------
 
 /**
- * Marks the step the page is at, in the header: 1 until a question has been run, 2 while it runs and its hops
- * play, 3 when there is something to read. The example whose run is on screen is marked in the list.
+ * Marks the step the page is at, in the header, as the three hops. 1, see it: until a run has played (while the
+ * store fills, a statement runs or its hops light). 2, know why: when there is a run to read. 3, try a fix and
+ * measure it: while a remedy or one of the page's suggestions runs, and when the run on screen is one of two side
+ * by side (a suggestion run as B, a remedy's before and after, or two runs pinned as A and B). The example whose
+ * run is on screen is marked in the list.
  */
 function setStep() {
   const running = state.busy && !state.opening;
-  const step = state.runs.length === 0 && !running ? 1 : running || state.lighting.playing ? 2 : 3;
+  const pinned = [state.pinA, state.pinB].filter((id) => state.runs.some((r) => r.id === id));
+  const compared = pinned.length === 2 && pinned.includes(state.current?.id);
+  const step = state.trying ? 3 : running ? 1 : compared ? 3 : state.runs.length === 0 || state.lighting.playing ? 1 : 2;
   $('steps').dataset.active = String(step);
   const shown = state.current ? exampleOf(state.current.statement)?.n ?? null : null;
   for (const button of document.querySelectorAll('#examples button')) button.classList.toggle('is-shown', Number(button.dataset.example) === shown);
@@ -415,7 +421,7 @@ async function applyRemedy(remedy) {
   if (!state.ready || state.busy || !state.current) return;
   setStatement(state.current.statement);
   setParams(state.current.params);
-  state.busy = true; setControls();
+  state.busy = true; state.trying = true; setControls();
   try {
     // The run on screen says whether the statement writes. If it was only explained, the run before the remedy says.
     const writes = wrote(state.current);
@@ -446,7 +452,7 @@ async function applyRemedy(remedy) {
     say(`The remedy was applied. Runs ${before.id} and ${after.id} are side by side under Runs.`);
     $('compare').scrollIntoView({ block: 'nearest', behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
   } finally {
-    state.busy = false; setControls();
+    state.busy = false; state.trying = false; setControls();
   }
 }
 
@@ -458,7 +464,7 @@ async function applyRemedy(remedy) {
 async function runSuggestion(kind) {
   const a = state.current, suggestion = a?.suggestions?.find((s) => s.kind === kind);
   if (!suggestion || !state.ready || state.busy) return;
-  state.busy = true; setControls();
+  state.busy = true; state.trying = true; setControls();
   try {
     setStatement(suggestion.statement);
     setParams(a.params);
@@ -470,7 +476,7 @@ async function runSuggestion(kind) {
     say(`Run ${a.id} is A and the page's suggestion, run ${b.id}, is B. They are side by side under Runs.`);
     $('compare').scrollIntoView({ block: 'nearest', behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
   } finally {
-    state.busy = false; setControls();
+    state.busy = false; state.trying = false; setControls();
   }
 }
 
