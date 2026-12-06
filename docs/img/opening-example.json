@@ -1,0 +1,52 @@
+{
+  "url": "http://127.0.0.1:58862/",
+  "at": "2026-12-06T20:08:29.135Z",
+  "viewport": {
+    "width": 1280,
+    "height": 900,
+    "deviceScaleFactor": 2
+  },
+  "status": "Relate 1.5.0 is running in this tab: 7,698 airports and 36,906 routes, filled in 1.7 s.",
+  "deviceScaleFactor": 2,
+  "run": {
+    "id": 1,
+    "statement": "MATCH p = ANY SHORTEST (:Airport {iata: 'ZRH'})-[:ROUTE]->+(x:Airport)\nRETURN length(p) AS flights, count(*) AS airports\nORDER BY flights",
+    "rows": [
+      {
+        "flights": 1,
+        "airports": 137
+      },
+      {
+        "flights": 2,
+        "airports": 1418
+      },
+      {
+        "flights": 3,
+        "airports": 1237
+      },
+      {
+        "flights": 4,
+        "airports": 300
+      },
+      {
+        "flights": 5,
+        "airports": 56
+      },
+      {
+        "flights": 6,
+        "airports": 16
+      },
+      {
+        "flights": 7,
+        "airports": 2
+      }
+    ],
+    "elapsed_ms": 45.199999999999996,
+    "parse_ms": 0.3,
+    "plan_ms": 0.1,
+    "execute_ms": 44.699999999999996
+  },
+  "hopstate": "Lit: all 7 hops.",
+  "engineLine": "What Relate did, from its plan: the per-row walker ran the pattern (the frontier rung declined: path-count).",
+  "timings": "parse_ms\n0.30 ms\nplan_ms\n0.10 ms\nexecute_ms\n44.7 ms\nelapsed_ms\n45.2 ms\nplan_cache\nmiss\n\nThis run, in this browser. Another run will differ; a first run after the store is filled is often slower."
+}

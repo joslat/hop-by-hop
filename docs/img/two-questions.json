@@ -1,0 +1,37 @@
+{
+  "url": "http://127.0.0.1:58862/",
+  "at": "2026-12-06T20:08:47.925Z",
+  "viewport": {
+    "width": 960,
+    "height": 1100,
+    "deviceScaleFactor": 2
+  },
+  "status": "Relate 1.5.0 is running in this tab: 7,698 airports and 36,906 routes, filled in 1.7 s.",
+  "deviceScaleFactor": 2,
+  "runs": [
+    {
+      "id": 2,
+      "statement": "MATCH (:Airport {iata: 'ZRH'})-[:ROUTE]->{1,3}(x:Airport)\nRETURN count(*) AS paths",
+      "rows": [
+        {
+          "paths": 856757
+        }
+      ],
+      "elapsed_ms": 2806.2,
+      "execute_ms": 2805.7
+    },
+    {
+      "id": 3,
+      "statement": "MATCH (:Airport {iata: 'ZRH'})-[:ROUTE]->{1,3}(x:Airport)\nRETURN count(DISTINCT x) AS distinct_x",
+      "rows": [
+        {
+          "distinct_x": 2792
+        }
+      ],
+      "elapsed_ms": 10.9,
+      "execute_ms": 10.6
+    }
+  ],
+  "outcome": "Two different questions, so this is not a before and after. Run 2 (A) counted paths: 856,757. Run 3 (B) counted the distinct nodes at the ends of those paths: 2,792. A: kernel.rung walker, execute_ms 2.81 s. B: kernel.rung frontier-nfa, execute_ms 10.6 ms.",
+  "engineLine": "What Relate did, from its plan: the frontier rung ran the pattern, with 32,940 edge visits in 4 levels. The map shows the first 15,000 paths, not all of them."
+}
