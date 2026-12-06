@@ -1,3 +1,10 @@
+/* The colours of Hop by Hop, written down once. The mark and the map share the hop colours (docs/js/palette.js):
+     hops 1, 2, 3 on dark (#14171c)   #fde899  #84e936  #34c7b1
+     hops 1, 2, 3 on light (#ffffff)  #361961  #231abf  #176394
+   Ink, the mark's dots and rabbit: #efefef on dark, #191919 on light (on the page, --fg).
+   Paper, the surface under the mark and the map: #14171c on dark, #ffffff on light (on the page, --bg).
+   Accent, for links, buttons and focus: #74b6ff on dark, #0a62bd on light (--accent).
+   test/mark.test.mjs checks that the mark's colours here and in the small mark are the map's. */
 :root {
   color-scheme: light dark;
   --bg: light-dark(#f7f6f2, #121418);
@@ -27,15 +34,16 @@ a { color: var(--accent); }
 .engine { flex: 1 1 100%; font-size: .87rem; color: var(--muted); }
 .engine progress { width: 100%; height: .4rem; margin-top: .3rem; }
 
-/* The mark: three hops and a rabbit, in three blues of its own. */
-.logo { width: 6rem; height: 2.5rem; flex: none; overflow: visible; }
-.logo .arc { fill: none; stroke-width: 2.2; stroke-linecap: round; stroke-dasharray: 1; stroke-dashoffset: 0; }
-.logo .a1 { stroke: light-dark(#0e3d7e, #cce3fd); }
-.logo .a2 { stroke: light-dark(#1757ac, #9dc8f7); }
-.logo .a3 { stroke: light-dark(#2370cd, #6aabf1); }
+/* The mark: docs/img/logo.svg's shapes, its three hops in the map's colours for hops 1 to 3. Its units are the
+   drawing's, 6 to a CSS pixel at this size: a stroke of 13 is about 2 pixels. */
+.logo { width: 4.46rem; height: 3rem; flex: none; overflow: visible; }
+.logo .arc { fill: none; stroke-width: 13; stroke-linecap: round; stroke-dasharray: 1; stroke-dashoffset: 0; }
+.logo .a1 { stroke: light-dark(#361961, #fde899); }
+.logo .a2 { stroke: light-dark(#231abf, #84e936); }
+.logo .a3 { stroke: light-dark(#176394, #34c7b1); }
 .logo .dot { fill: var(--fg); }
 .logo .rabbit { fill: var(--fg); }
-.logo .tail { fill: var(--bg); stroke: var(--fg); stroke-width: .8; }
+.logo .eye { fill: var(--bg); }
 
 /* The three steps: where to start, and what happens next. The step the page is at is marked. */
 .steps { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; align-items: center; gap: .4rem .5rem; flex: 1 1 34rem; justify-content: flex-end; font-size: .9rem; }
@@ -56,7 +64,7 @@ a { color: var(--accent); }
   .logo .rabbit { animation: hopin .5s ease-out 1.05s both; }
 }
 @keyframes hopdraw { from { stroke-dashoffset: 1; } to { stroke-dashoffset: 0; } }
-@keyframes hopin { from { opacity: 0; translate: -10px 8px; } to { opacity: 1; translate: 0 0; } }
+@keyframes hopin { from { opacity: 0; translate: -60px 48px; } to { opacity: 1; translate: 0 0; } }
 
 .app { display: grid; grid-template-columns: minmax(15rem, 18rem) minmax(0, 1fr) minmax(19rem, 24rem); gap: 1.25rem; padding: 1rem 1.25rem; align-items: start; }
 /* The words on how to read the map: one line always, the rest on request. */
@@ -208,7 +216,7 @@ pre.error { white-space: pre-wrap; border-left: 3px solid var(--most); }
 .switch { font-size: .87rem; color: var(--fg); margin: 0; }
 .switch input { accent-color: var(--accent); }
 @media (prefers-reduced-motion: no-preference) { .logo .rabbit.hopping { animation: hop .5s ease-out; } }
-@keyframes hop { 0% { translate: 0 0; } 40% { translate: 0 -9px; } 100% { translate: 0 0; } }
+@keyframes hop { 0% { translate: 0 0; } 40% { translate: 0 -54px; } 100% { translate: 0 0; } }
 .map .layer { position: absolute; inset: 0; width: 100%; height: 100%; }
 .map .tip { position: absolute; z-index: 2; pointer-events: none; max-width: 16rem; display: flex; flex-direction: column; gap: .1rem; padding: .4rem .55rem; border-radius: 6px; background: var(--panel); border: 1px solid var(--line); box-shadow: 0 4px 14px rgb(0 0 0 / .18); font-size: .8rem; line-height: 1.35; }
 .map .tip[hidden] { display: none; }

@@ -1,74 +1,85 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1400 860" font-family="system-ui, -apple-system, 'Segoe UI', sans-serif" role="img" aria-label="How Hop by Hop is built: a static page with Relate's WebAssembly build on a worker, and the same graph as a Relate file for the command line and for an agent">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1500 1000" font-family="system-ui, -apple-system, 'Segoe UI', sans-serif" role="img" aria-label="How Hop by Hop is built: a static page with Relate's WebAssembly build on a worker, and the same graphs as Relate files for the command line and for an agent">
+  <!-- Relate's parts have a light outline and a "Relate" tab; everything else is plain files. Colours: docs/css/site.css. -->
   <defs>
-    <marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse"><path d="M0 0 L10 5 L0 10 z" fill="#9c9c9c"/></marker>
-    <marker id="arrowb" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse"><path d="M0 0 L10 5 L0 10 z" fill="#6aabf1"/></marker>
+    <marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse"><path d="M0 0 L10 5 L0 10 z" fill="#a0a5ae"/></marker>
   </defs>
-  <rect width="1400" height="860" fill="#14171c"/>
-  <text x="50" y="62" fill="#efefef" font-size="34" font-weight="700">How Hop by Hop is built</text>
-  <text x="50" y="96" fill="#9c9c9c" font-size="19">Blue is Relate. Everything else is plain files: no server of ours, no build step, no key.</text>
+  <rect width="1500" height="1000" fill="#14171c"/>
+  <text x="40" y="66" fill="#efefef" font-size="38" font-weight="700">How Hop by Hop is built</text>
+  <text x="40" y="104" fill="#a0a5ae" font-size="22">The parts marked Relate are Relate's. Everything else is plain files: no server of ours, no build step, no key.</text>
 
   <!-- The browser tab -->
-  <rect x="50" y="130" width="820" height="470" rx="16" fill="#1a1d23" stroke="#30353d" stroke-width="2"/>
-  <text x="74" y="168" fill="#efefef" font-size="22" font-weight="700">In a browser tab</text>
-  <text x="74" y="194" fill="#9c9c9c" font-size="16">static files, served by any web server: one HTML file, ES modules, the data, Relate's .wasm</text>
+  <rect x="40" y="136" width="892" height="556" rx="16" fill="#1a1d23" stroke="#30353d" stroke-width="2"/>
+  <text x="64" y="178" fill="#efefef" font-size="26" font-weight="700">In a browser tab</text>
+  <text x="64" y="208" fill="#a0a5ae" font-size="20">static files from any web server: HTML, ES modules, the data, Relate's .wasm</text>
 
-  <rect x="74" y="220" width="370" height="356" rx="12" fill="#14171c" stroke="#30353d" stroke-width="2"/>
-  <text x="94" y="254" fill="#efefef" font-size="19" font-weight="700">The page</text>
-  <g font-size="16" fill="#efefef">
-    <rect x="94" y="272" width="330" height="46" rx="8" fill="#1a1d23" stroke="#30353d"/><text x="110" y="301">A question: an example, or your own Cypher</text>
-    <rect x="94" y="330" width="330" height="92" rx="8" fill="#1a1d23" stroke="#30353d"/>
-    <text x="110" y="358" font-weight="700">One run</text>
-    <text x="110" y="382" fill="#9c9c9c">1 EXPLAIN   2 PROFILE   3 the lens:</text>
-    <text x="110" y="404" fill="#9c9c9c">a second statement, for the paths to light</text>
-    <rect x="94" y="434" width="330" height="58" rx="8" fill="#1a1d23" stroke="#30353d"/><text x="110" y="460">The map: the graph read back from the</text><text x="110" y="481">store; paths light hop by hop</text>
-    <rect x="94" y="504" width="330" height="58" rx="8" fill="#1a1d23" stroke="#30353d"/><text x="110" y="530">Relate's report: timings, plan, notices,</text><text x="110" y="551">rows; two runs side by side</text>
+  <rect x="64" y="232" width="390" height="436" rx="12" fill="#14171c" stroke="#30353d" stroke-width="2"/>
+  <text x="84" y="268" fill="#efefef" font-size="22" font-weight="700">The page</text>
+  <g font-size="20" fill="#efefef">
+    <rect x="80" y="286" width="358" height="64" rx="8" fill="#1a1d23" stroke="#30353d"/>
+    <text x="96" y="312">A question: an example, or</text><text x="96" y="337">your own Cypher</text>
+    <rect x="80" y="362" width="358" height="116" rx="8" fill="#1a1d23" stroke="#30353d"/>
+    <text x="96" y="389" font-weight="700">One run</text>
+    <text x="96" y="415" fill="#a0a5ae">1 EXPLAIN   2 PROFILE</text>
+    <text x="96" y="440" fill="#a0a5ae">3 a second, read-only statement</text>
+    <text x="96" y="465" fill="#a0a5ae">for the paths to light</text>
+    <rect x="80" y="490" width="358" height="64" rx="8" fill="#1a1d23" stroke="#30353d"/>
+    <text x="96" y="516">The map: the graph read back</text><text x="96" y="541">from the store, lit hop by hop</text>
+    <rect x="80" y="566" width="358" height="90" rx="8" fill="#1a1d23" stroke="#30353d"/>
+    <text x="96" y="592">Relate's report beside the map:</text><text x="96" y="617">timings, plan, notices, rows;</text><text x="96" y="642">two runs side by side</text>
   </g>
 
-  <rect x="520" y="220" width="326" height="356" rx="12" fill="#10233f" stroke="#338ced" stroke-width="2.5"/>
-  <text x="540" y="254" fill="#cce3fd" font-size="19" font-weight="700">A worker: Relate 1.5.0</text>
-  <g font-size="16" fill="#cce3fd">
-    <text x="540" y="284">WebAssembly build, in memory</text>
-    <rect x="540" y="304" width="286" height="46" rx="8" fill="#14171c" stroke="#338ced"/><text x="556" y="333">7,698 airports, 36,906 routes</text>
-    <text x="540" y="384" font-weight="700">What Relate gives back</text>
-    <text x="540" y="410">• the plan, estimated and actual rows</text>
-    <text x="540" y="434">• parse, plan and execute times</text>
-    <text x="540" y="458">• how a pattern ran: kernel, frontier</text>
-    <text x="540" y="482">• notices, each with a remedy</text>
-    <text x="540" y="506">• quantified paths, SHORTEST</text>
-    <text x="540" y="544" fill="#9dc8f7" font-size="14.5">A statement that runs too long is stopped</text>
-    <text x="540" y="563" fill="#9dc8f7" font-size="14.5">by replacing the worker.</text>
+  <path d="M454 410 H542" stroke="#a0a5ae" stroke-width="2.5" marker-end="url(#arrow)"/>
+  <text x="466" y="398" fill="#a0a5ae" font-size="18">Cypher</text>
+  <path d="M542 500 H458" stroke="#a0a5ae" stroke-width="2.5" marker-end="url(#arrow)"/>
+  <text x="466" y="488" fill="#a0a5ae" font-size="18">results</text>
+
+  <rect x="546" y="232" width="370" height="436" rx="12" fill="#1f232b" stroke="#e8e6e0" stroke-width="3"/>
+  <rect x="822" y="218" width="80" height="28" rx="14" fill="#e8e6e0"/><text x="862" y="238" fill="#14171c" font-size="17" font-weight="700" text-anchor="middle">Relate</text>
+  <text x="566" y="276" fill="#efefef" font-size="22" font-weight="700">A worker: Relate 1.5.0</text>
+  <g font-size="20" fill="#efefef">
+    <text x="566" y="304">WebAssembly build, in memory</text>
+    <rect x="566" y="322" width="330" height="48" rx="8" fill="#14171c" stroke="#30353d"/><text x="582" y="353">7,698 airports, 36,906 routes</text>
+    <text x="566" y="408" font-weight="700">What Relate gives back</text>
+    <text x="566" y="436">• the plan: estimated and</text>
+    <text x="582" y="461">actual rows</text>
+    <text x="566" y="487">• parse, plan and execute times</text>
+    <text x="566" y="513">• how a pattern ran: the rung</text>
+    <text x="566" y="539">• notices, each with a remedy</text>
+    <text x="566" y="565">• quantified paths, SHORTEST</text>
+    <text x="566" y="612" fill="#a0a5ae">A statement that runs too long</text>
+    <text x="566" y="637" fill="#a0a5ae">is stopped: the worker is replaced.</text>
   </g>
-  <path d="M444 366 H516" stroke="#6aabf1" stroke-width="2.5" marker-end="url(#arrowb)"/>
-  <text x="452" y="356" fill="#9dc8f7" font-size="14">Cypher</text>
-  <path d="M516 462 H448" stroke="#6aabf1" stroke-width="2.5" marker-end="url(#arrowb)"/>
-  <text x="452" y="452" fill="#9dc8f7" font-size="14">envelopes</text>
 
   <!-- The repository -->
-  <rect x="930" y="130" width="420" height="470" rx="16" fill="#1a1d23" stroke="#30353d" stroke-width="2"/>
-  <text x="954" y="168" fill="#efefef" font-size="22" font-weight="700">In the repository</text>
-  <text x="954" y="194" fill="#9c9c9c" font-size="16">the same graph, as a file anyone can open</text>
-  <g font-size="16" fill="#efefef">
-    <rect x="954" y="220" width="372" height="50" rx="8" fill="#14171c" stroke="#30353d"/><text x="970" y="251">OpenFlights files, pinned by hash</text>
-    <rect x="954" y="300" width="372" height="50" rx="8" fill="#14171c" stroke="#30353d"/><text x="970" y="331">One data file + three fixed statements</text>
-    <rect x="954" y="380" width="372" height="60" rx="8" fill="#10233f" stroke="#338ced" stroke-width="2.5"/><text x="970" y="406" fill="#cce3fd" font-weight="700">demo/flights.rl</text><text x="970" y="428" fill="#cce3fd">a Relate store in one file</text>
-    <rect x="954" y="476" width="178" height="100" rx="8" fill="#10233f" stroke="#338ced" stroke-width="2.5"/><text x="968" y="504" fill="#cce3fd" font-weight="700">relate query</text><text x="968" y="528" fill="#cce3fd">the command line,</text><text x="968" y="550" fill="#cce3fd">read-only</text>
-    <rect x="1148" y="476" width="178" height="100" rx="8" fill="#10233f" stroke="#338ced" stroke-width="2.5"/><text x="1162" y="504" fill="#cce3fd" font-weight="700">relate serve --mcp</text><text x="1162" y="528" fill="#cce3fd">an agent, over</text><text x="1162" y="550" fill="#cce3fd">Relate's MCP server</text>
+  <rect x="982" y="136" width="478" height="556" rx="16" fill="#1a1d23" stroke="#30353d" stroke-width="2"/>
+  <text x="1004" y="178" fill="#efefef" font-size="26" font-weight="700">In the repository</text>
+  <text x="1004" y="208" fill="#a0a5ae" font-size="20">the same graphs, as files anyone can open</text>
+  <g font-size="20" fill="#efefef">
+    <rect x="1004" y="232" width="434" height="52" rx="8" fill="#14171c" stroke="#30353d"/><text x="1020" y="265">OpenFlights files, pinned by hash</text>
+    <rect x="1004" y="312" width="434" height="80" rx="8" fill="#14171c" stroke="#30353d"/><text x="1020" y="343">For each data set: a data file</text><text x="1020" y="369">and fixed statements</text>
+    <rect x="1004" y="448" width="434" height="80" rx="8" fill="#1f232b" stroke="#e8e6e0" stroke-width="3"/>
+    <rect x="1344" y="434" width="80" height="28" rx="14" fill="#e8e6e0"/><text x="1384" y="454" fill="#14171c" font-size="17" font-weight="700" text-anchor="middle">Relate</text>
+    <text x="1020" y="479" font-weight="700">demo/*.rl</text><text x="1020" y="507">three Relate stores, one file each</text>
+    <rect x="1004" y="572" width="209" height="100" rx="8" fill="#1f232b" stroke="#e8e6e0" stroke-width="3"/>
+    <text x="1018" y="602" font-weight="700">relate query</text><text x="1018" y="628">the command line,</text><text x="1018" y="653">read-only</text>
+    <rect x="1229" y="572" width="209" height="100" rx="8" fill="#1f232b" stroke="#e8e6e0" stroke-width="3"/>
+    <text x="1243" y="602" font-weight="700">relate serve --mcp</text><text x="1243" y="628">an agent, over</text><text x="1243" y="653">Relate's MCP server</text>
   </g>
-  <path d="M1140 270 V296" stroke="#9c9c9c" stroke-width="2" marker-end="url(#arrow)"/>
-  <path d="M1140 350 V376" stroke="#6aabf1" stroke-width="2.5" marker-end="url(#arrowb)"/>
-  <text x="1128" y="368" fill="#9dc8f7" font-size="14" text-anchor="end">built by the relate command line</text>
-  <path d="M1043 440 V472" stroke="#6aabf1" stroke-width="2.5" marker-end="url(#arrowb)"/>
-  <path d="M1237 440 V472" stroke="#6aabf1" stroke-width="2.5" marker-end="url(#arrowb)"/>
-  <path d="M954 325 H874" stroke="#9c9c9c" stroke-width="2" marker-end="url(#arrow)"/>
-  <text x="878" y="315" fill="#9c9c9c" font-size="14">fills</text>
+  <path d="M1050 284 V308" stroke="#a0a5ae" stroke-width="2" marker-end="url(#arrow)"/>
+  <path d="M1050 392 V444" stroke="#a0a5ae" stroke-width="2.5" marker-end="url(#arrow)"/>
+  <text x="1066" y="426" fill="#a0a5ae" font-size="18">built by Relate's command line</text>
+  <path d="M1108 528 V568" stroke="#a0a5ae" stroke-width="2.5" marker-end="url(#arrow)"/>
+  <path d="M1334 528 V568" stroke="#a0a5ae" stroke-width="2.5" marker-end="url(#arrow)"/>
+  <path d="M1004 352 H920" stroke="#a0a5ae" stroke-width="2" marker-end="url(#arrow)"/>
+  <text x="957" y="340" fill="#a0a5ae" font-size="18" text-anchor="middle">fills</text>
 
   <!-- The checks -->
-  <rect x="50" y="636" width="1300" height="180" rx="16" fill="#1a1d23" stroke="#30353d" stroke-width="2"/>
-  <text x="74" y="674" fill="#efefef" font-size="22" font-weight="700">What keeps it honest</text>
-  <g font-size="16" fill="#efefef">
-    <rect x="74" y="696" width="296" height="96" rx="8" fill="#14171c" stroke="#30353d"/><text x="90" y="724" font-weight="700">Numbers</text><text x="90" y="748" fill="#9c9c9c">Every marked number is checked</text><text x="90" y="770" fill="#9c9c9c">against a store or a recorded run.</text>
-    <rect x="390" y="696" width="296" height="96" rx="8" fill="#14171c" stroke="#30353d"/><text x="406" y="724" font-weight="700">The page, in a real browser</text><text x="406" y="748" fill="#9c9c9c">Headless Chrome clicks through</text><text x="406" y="770" fill="#9c9c9c">it; rows match the store.</text>
-    <rect x="706" y="696" width="296" height="96" rx="8" fill="#14171c" stroke="#30353d"/><text x="722" y="724" font-weight="700">Three operating systems</text><text x="722" y="748" fill="#9c9c9c">Windows, Linux and macOS ran</text><text x="722" y="770" fill="#9c9c9c">the numbers and MCP checks once.</text>
-    <rect x="1022" y="696" width="304" height="96" rx="8" fill="#14171c" stroke="#30353d"/><text x="1038" y="724" font-weight="700">Only data is drawn</text><text x="1038" y="748" fill="#9c9c9c">A line lights only if a path the</text><text x="1038" y="770" fill="#9c9c9c">pattern matched contains it.</text>
+  <rect x="40" y="718" width="1420" height="256" rx="16" fill="#1a1d23" stroke="#30353d" stroke-width="2"/>
+  <text x="64" y="758" fill="#efefef" font-size="26" font-weight="700">What keeps it honest</text>
+  <g font-size="20" fill="#efefef">
+    <rect x="64" y="778" width="334" height="172" rx="8" fill="#14171c" stroke="#30353d"/><text x="80" y="810" font-weight="700">Numbers</text><text x="80" y="840" fill="#a0a5ae">Every marked number is</text><text x="80" y="866" fill="#a0a5ae">checked against a store or a</text><text x="80" y="892" fill="#a0a5ae">recorded run.</text>
+    <rect x="414" y="778" width="334" height="172" rx="8" fill="#14171c" stroke="#30353d"/><text x="430" y="810" font-weight="700">The page, in a real browser</text><text x="430" y="840" fill="#a0a5ae">Headless Chrome clicks</text><text x="430" y="866" fill="#a0a5ae">through it; the rows match</text><text x="430" y="892" fill="#a0a5ae">the store.</text>
+    <rect x="764" y="778" width="334" height="172" rx="8" fill="#14171c" stroke="#30353d"/><text x="780" y="810" font-weight="700">Three operating systems</text><text x="780" y="840" fill="#a0a5ae">Windows, Linux and macOS ran</text><text x="780" y="866" fill="#a0a5ae">the numbers and MCP checks</text><text x="780" y="892" fill="#a0a5ae">once.</text>
+    <rect x="1114" y="778" width="322" height="172" rx="8" fill="#14171c" stroke="#30353d"/><text x="1130" y="810" font-weight="700">Only data is drawn</text><text x="1130" y="840" fill="#a0a5ae">A line lights only if a path</text><text x="1130" y="866" fill="#a0a5ae">the pattern matched</text><text x="1130" y="892" fill="#a0a5ae">contains it.</text>
   </g>
 </svg>

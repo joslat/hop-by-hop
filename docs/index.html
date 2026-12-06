@@ -5,26 +5,32 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Hop by Hop</title>
   <meta name="description" content="Hop by Hop. See what your path query actually did.">
-  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='6' fill='%2314171c'/%3E%3Cpath d='M5 23 Q10.5 6 16 23 Q21.5 9 27 23' fill='none' stroke='%236aabf1' stroke-width='2.4' stroke-linecap='round'/%3E%3Ccircle cx='5' cy='23' r='2.4' fill='%23cce3fd'/%3E%3Ccircle cx='16' cy='23' r='2.4' fill='%23cce3fd'/%3E%3Ccircle cx='27' cy='23' r='2.4' fill='%23cce3fd'/%3E%3C/svg%3E">
+  <!-- The small mark: the three hops and four dots of docs/img/logo.svg, drawn for 16 to 32 pixels, without the rabbit. -->
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='6' fill='%2314171c'/%3E%3Cg fill='none' stroke-width='2.6' stroke-linecap='round'%3E%3Cpath d='M4.5 20 Q8.35 2 12.2 20' stroke='%23fde899'/%3E%3Cpath d='M12.2 20 Q16 5 19.8 20' stroke='%2384e936'/%3E%3Cpath d='M19.8 20 Q23.65 8 27.5 20' stroke='%2334c7b1'/%3E%3C/g%3E%3Cg fill='%23efefef'%3E%3Ccircle cx='4.5' cy='20' r='2.2'/%3E%3Ccircle cx='12.2' cy='20' r='2.2'/%3E%3Ccircle cx='19.8' cy='20' r='2.2'/%3E%3Ccircle cx='27.5' cy='20' r='2.2'/%3E%3C/g%3E%3C/svg%3E">
   <link rel="stylesheet" href="css/site.css">
 </head>
 <body>
   <header class="top">
     <div class="brand">
-      <!-- The mark: three hops between four dots, and a rabbit over the last one. Drawn for this page. -->
-      <svg class="logo" viewBox="0 0 96 40" aria-hidden="true">
-        <path class="arc a1" pathLength="1" d="M8 32 Q21 4 34 32"/>
-        <path class="arc a2" pathLength="1" d="M34 32 Q47 8 60 32"/>
-        <path class="arc a3" pathLength="1" d="M60 32 Q73 12 86 32"/>
-        <circle class="dot" cx="8" cy="32" r="3"/><circle class="dot" cx="34" cy="32" r="3"/><circle class="dot" cx="60" cy="32" r="3"/><circle class="dot" cx="86" cy="32" r="3"/>
-        <g class="rabbit" transform="translate(72 13) rotate(-12)">
-          <ellipse cx="-5.2" cy="3.6" rx="4.2" ry="1.3" transform="rotate(24 -5.2 3.6)"/>
-          <ellipse cx="5.6" cy="3.8" rx="3.4" ry="1.1" transform="rotate(-32 5.6 3.8)"/>
-          <ellipse cx="0" cy="0" rx="7" ry="4.2"/>
-          <circle cx="7.4" cy="-3" r="3.1"/>
-          <ellipse cx="6.2" cy="-8.6" rx="1.15" ry="4.3" transform="rotate(-22 6.2 -8.6)"/>
-          <ellipse cx="8.8" cy="-8.4" rx="1.15" ry="4.3" transform="rotate(4 8.8 -8.4)"/>
-          <circle class="tail" cx="-7.3" cy="-1.3" r="1.6"/>
+      <!-- The mark, the shapes of docs/img/logo.svg: three hops between four dots, in the map's colours for hops 1
+           to 3, and a rabbit leaping over the second. The view box is the drawing's own extent. -->
+      <svg class="logo" viewBox="45 -4 428 288" aria-hidden="true">
+        <path class="arc a1" pathLength="1" d="M70 262 Q133 96 196 262"/>
+        <path class="arc a2" pathLength="1" d="M196 262 Q259 126 322 262"/>
+        <path class="arc a3" pathLength="1" d="M322 262 Q385 156 448 262"/>
+        <circle class="dot" cx="70" cy="262" r="17"/><circle class="dot" cx="196" cy="262" r="17"/><circle class="dot" cx="322" cy="262" r="17"/><circle class="dot" cx="448" cy="262" r="17"/>
+        <g class="rabbit" transform="translate(262 104) rotate(-14)">
+          <ellipse cx="-34" cy="24" rx="27" ry="8" transform="rotate(26 -34 24)"/>
+          <ellipse cx="-22" cy="30" rx="22" ry="7" transform="rotate(38 -22 30)"/>
+          <ellipse cx="34" cy="24" rx="23" ry="6.5" transform="rotate(-34 34 24)"/>
+          <ellipse cx="44" cy="20" rx="20" ry="6" transform="rotate(-22 44 20)"/>
+          <ellipse cx="0" cy="0" rx="46" ry="27"/>
+          <ellipse cx="-18" cy="-4" rx="30" ry="25"/>
+          <circle cx="48" cy="-20" r="20"/>
+          <ellipse cx="40" cy="-58" rx="7" ry="27" transform="rotate(-20 40 -58)"/>
+          <ellipse cx="57" cy="-58" rx="7" ry="27" transform="rotate(6 57 -58)"/>
+          <circle cx="-51" cy="-12" r="11.5"/>
+          <circle class="eye" cx="55" cy="-24" r="3.2"/>
         </g>
       </svg>
       <div>

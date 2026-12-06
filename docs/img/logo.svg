@@ -1,10 +1,12 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 520 330" role="img" aria-label="Hop by Hop: three hops between four dots, and a rabbit leaping over them">
-  <!-- The mark of Hop by Hop, drawn for this project. The three blues are the first three hop colours of the map
-       on a dark surface. INK is replaced when the picture is rendered: light ink for dark backgrounds, dark for light. -->
+  <!-- The mark of Hop by Hop, drawn for this project. Its three hops have the colours the map gives hops 1, 2 and 3
+       (docs/js/palette.js): HOP1, HOP2 and HOP3 are #fde899, #84e936 and #34c7b1 on a dark surface, and #361961,
+       #231abf and #176394 on a light one. INK is the ink of the dots and the rabbit (light on dark, dark on light),
+       PAPER the surface. These names are replaced when the picture is rendered. -->
   <g fill="none" stroke-linecap="round" stroke-width="13">
-    <path d="M70 262 Q133 96 196 262" stroke="#cce3fd"/>
-    <path d="M196 262 Q259 126 322 262" stroke="#9dc8f7"/>
-    <path d="M322 262 Q385 156 448 262" stroke="#6aabf1"/>
+    <path d="M70 262 Q133 96 196 262" stroke="HOP1"/>
+    <path d="M196 262 Q259 126 322 262" stroke="HOP2"/>
+    <path d="M322 262 Q385 156 448 262" stroke="HOP3"/>
   </g>
   <g fill="INK">
     <circle cx="70" cy="262" r="17"/><circle cx="196" cy="262" r="17"/><circle cx="322" cy="262" r="17"/><circle cx="448" cy="262" r="17"/>
