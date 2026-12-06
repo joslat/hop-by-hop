@@ -169,6 +169,8 @@ npm test                                  # tests 78, # pass 78, # fail 0
 node tools/check-numbers.mjs              93 passed, 0 failed
 node tools/check-mcp.mjs                  6 passed, 0 failed
 node test/check-browser.mjs               136 passed, 0 failed    (headless Chrome 158)
+node test/check-browser.mjs --url https://azuresamurai.blog/hop-by-hop/
+                                          136 passed, 0 failed    (the live page, served by GitHub Pages)
 ```
 
 Microsoft Edge was not checked on this last state. Headless Edge 158.0.4370.61 exited with code 0 as soon as
@@ -186,9 +188,9 @@ second run. Its first run had failed one browser check: the check assumed the da
 runner's Chrome does not start in. The check was corrected; the page was not changed. The workflow runs only
 when started by hand.
 
-On 6 December it was run on commit `e35aef4`, and every job passed: the unit tests, the numbers
+On 6 December it was run on commit `5c012ac`, and every job passed: the unit tests, the numbers
 check and the MCP check on Windows, Ubuntu 24.04 and macOS, and the browser check in headless Chrome on Ubuntu
-([the run on GitHub](https://github.com/joslat/hop-by-hop/actions/runs/47659558388)). The commits after it
-change the page's bounded suggestion and the compare bars; the checks above were run on them here.
+([the run on GitHub](https://github.com/joslat/hop-by-hop/actions/runs/47666365892)). The commit after it
+changes only this file and one sentence of the README.
 
 The first five scripts in `spike/` were run on 5 December; their output is in `spike/results/`.

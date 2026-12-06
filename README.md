@@ -327,7 +327,8 @@ visible (not headless) browser window for frame times.
 
 ## How this was made
 
-Built with an AI coding agent (Claude Code, model Claude Fable 5.2) directed by the repository's owner. The
+Built with an AI coding agent (Claude Code, with the models Claude Fable 5.2 and, later, Claude Opus 5.5) directed
+by the repository's owner. The
 agent measured Relate, wrote the design, the code, the checks, the pictures and this text; the owner reviews it.
 No file was copied from another project. Three approaches are carried over from the owner's earlier project
 Constellate: a pinned Relate binary checked by hash, a store built by fixed statements with parameters, and a
