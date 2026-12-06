@@ -10,7 +10,7 @@
   <!-- The browser tab -->
   <rect x="50" y="130" width="820" height="470" rx="16" fill="#1a1d23" stroke="#30353d" stroke-width="2"/>
   <text x="74" y="168" fill="#efefef" font-size="22" font-weight="700">In a browser tab</text>
-  <text x="74" y="194" fill="#9c9c9c" font-size="16">static files from GitHub Pages: one HTML file, ES modules, the data, Relate's .wasm</text>
+  <text x="74" y="194" fill="#9c9c9c" font-size="16">static files, served by any web server: one HTML file, ES modules, the data, Relate's .wasm</text>
 
   <rect x="74" y="220" width="370" height="356" rx="12" fill="#14171c" stroke="#30353d" stroke-width="2"/>
   <text x="94" y="254" fill="#efefef" font-size="19" font-weight="700">The page</text>
@@ -67,8 +67,8 @@
   <text x="74" y="674" fill="#efefef" font-size="22" font-weight="700">What keeps it honest</text>
   <g font-size="16" fill="#efefef">
     <rect x="74" y="696" width="296" height="96" rx="8" fill="#14171c" stroke="#30353d"/><text x="90" y="724" font-weight="700">Numbers</text><text x="90" y="748" fill="#9c9c9c">Every number in the README is</text><text x="90" y="770" fill="#9c9c9c">a query on the store, rerun.</text>
-    <rect x="390" y="696" width="296" height="96" rx="8" fill="#14171c" stroke="#30353d"/><text x="406" y="724" font-weight="700">The page, in a real browser</text><text x="406" y="748" fill="#9c9c9c">Headless Chrome and Edge click</text><text x="406" y="770" fill="#9c9c9c">through it; rows match the file.</text>
-    <rect x="706" y="696" width="296" height="96" rx="8" fill="#14171c" stroke="#30353d"/><text x="722" y="724" font-weight="700">Three operating systems</text><text x="722" y="748" fill="#9c9c9c">Windows, Linux and macOS run</text><text x="722" y="770" fill="#9c9c9c">the store, numbers and MCP checks.</text>
+    <rect x="390" y="696" width="296" height="96" rx="8" fill="#14171c" stroke="#30353d"/><text x="406" y="724" font-weight="700">The page, in a real browser</text><text x="406" y="748" fill="#9c9c9c">Headless Chrome and Edge click</text><text x="406" y="770" fill="#9c9c9c">through it; rows match the store.</text>
+    <rect x="706" y="696" width="296" height="96" rx="8" fill="#14171c" stroke="#30353d"/><text x="722" y="724" font-weight="700">Three operating systems</text><text x="722" y="748" fill="#9c9c9c">Windows, Linux and macOS ran</text><text x="722" y="770" fill="#9c9c9c">the numbers and MCP checks once.</text>
     <rect x="1022" y="696" width="304" height="96" rx="8" fill="#14171c" stroke="#30353d"/><text x="1038" y="724" font-weight="700">Only data is drawn</text><text x="1038" y="748" fill="#9c9c9c">A line lights only if a path the</text><text x="1038" y="770" fill="#9c9c9c">query matched contains it.</text>
   </g>
 </svg>

@@ -1,0 +1,41 @@
+{
+  "dataset": "decisions",
+  "about": "The questions offered on the decision trace. Each is a path question: the answer depends on walking more than one relationship.",
+  "examples": [
+    {
+      "n": 1,
+      "file": "01-what-d9-rests-on.cypher",
+      "title": "What does decision D9 rest on?",
+      "statement": "MATCH p = (:Decision {key: 'D9'})-[:CITES]->+(d:Decision)\nRETURN d.name AS decision, min(length(p)) AS steps\nORDER BY steps, decision",
+      "shows": "Precedent, however far back: the pattern follows CITES one or more times. Each hop that lights is one step of precedent."
+    },
+    {
+      "n": 2,
+      "file": "02-work-under-a-replaced-decision.cypher",
+      "title": "Which work followed a decision that was later replaced?",
+      "statement": "MATCH p = (t:Task)-[:FOLLOWED]->(old:Decision)<-[:SUPERSEDES]-+(now:Decision)\nRETURN t.name AS task, old.name AS followed, now.name AS replacedBy\nORDER BY task, followed",
+      "shows": "A task, the decision it followed, and what superseded it: one path over two kinds of relationship, in two directions."
+    },
+    {
+      "n": 3,
+      "file": "03-who-approved-what-d9-rests-on.cypher",
+      "title": "Who approved what D9 rests on?",
+      "statement": "MATCH p = (:Decision {key: 'D9'})-[:CITES]->{0,8}(d:Decision)<-[:APPROVED]-(r:Role)\nRETURN r.name AS role, count(DISTINCT d) AS decisions\nORDER BY decisions DESC",
+      "shows": "The walk of example 1, D9 itself included, then one more hop to the role that approved each decision."
+    },
+    {
+      "n": 4,
+      "file": "04-from-a-task-to-the-first-decision.cypher",
+      "title": "How is the price list tied to the first decision?",
+      "statement": "MATCH p = ANY SHORTEST (:Task {key: 'T1'})-[:FOLLOWED|CITES]->+(:Decision {key: 'D1'})\nRETURN [n IN nodes(p) | n.name] AS chain",
+      "shows": "One shortest chain of FOLLOWED and CITES. The result holds the path itself, so the page lights it directly."
+    },
+    {
+      "n": 5,
+      "file": "05-chains-of-precedent.cypher",
+      "title": "Every chain of precedent, by its length",
+      "statement": "MATCH p = (:Decision)-[:CITES]->+(:Decision)\nRETURN length(p) AS steps, count(*) AS chains\nORDER BY steps",
+      "shows": "All paths over CITES. Look at how the pattern ran on the Expand operator."
+    }
+  ]
+}

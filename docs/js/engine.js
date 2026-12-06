@@ -109,6 +109,20 @@ export class Engine extends EventTarget {
    * A statement's own error is in result.envelope.error, as Relate reports it.
    */
   run(statement, { params = null, limitMs = DEFAULT_LIMIT_MS, keepRows, render = false, pathsCap = 0 } = {}) {
+    return this.#call('run', { statement, params, keepRows, render, pathsCap }, limitMs, (r) => (r.tooLarge ? { status: 'too-large', jsonLength: r.jsonLength, wallMs: r.wallMs } : { status: 'ok', ...r }));
+  }
+
+  /**
+   * Asks whether a script's statements are accepted, each in order, on a scratch store of the worker's: the store
+   * in use is not touched. Resolves like run(): status 'ok' with { ok: true, statements, counts } or
+   * { ok: false, at, of, error } (the number of the statement Relate refused, and its message), or 'stopped'.
+   */
+  check(statements, { limitMs = DEFAULT_LIMIT_MS } = {}) {
+    return this.#call('check', { statements }, limitMs, (r) => ({ status: 'ok', ...r }));
+  }
+
+  /** One request to the worker, in its turn, with a time limit; `done` makes the result of a reply. */
+  #call(type, payload, limitMs, done) {
     const task = async () => {
       try { await this.#filled(); } catch (error) { return { status: 'failed', message: error.message }; }
       const started = performance.now();
@@ -123,8 +137,8 @@ export class Engine extends EventTarget {
         };
         const timer = limitMs > 0 ? setTimeout(() => stop('limit'), limitMs) : null;
         this.current = { stop };
-        this.#request('run', { statement, params, keepRows, render, pathsCap }).then(
-          (r) => settle(r.tooLarge ? { status: 'too-large', jsonLength: r.jsonLength, wallMs: r.wallMs } : { status: 'ok', ...r }),
+        this.#request(type, payload).then(
+          (r) => settle(done(r)),
           (error) => {
             if (settled) return;                       // the worker was ended by stop(): already reported
             // Relate's engine threw on the statement: this worker's store is not used again.

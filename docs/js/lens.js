@@ -11,10 +11,10 @@ export const CAP = 15000;
 const WORD = /[A-Za-z0-9_]/;
 const KEYWORDS = ['MATCH', 'RETURN', 'UNION', 'OPTIONAL'];
 // The words that end a MATCH's pattern: the next clause begins there.
-const CLAUSES = [...KEYWORDS, 'WHERE', 'WITH', 'CALL', 'UNWIND', 'SET', 'CREATE', 'MERGE', 'DELETE', 'DETACH', 'REMOVE', 'FOREACH', 'ORDER', 'SKIP', 'LIMIT', 'OFFSET', 'USING', 'YIELD', 'FINISH'];
+export const CLAUSES = [...KEYWORDS, 'WHERE', 'WITH', 'CALL', 'UNWIND', 'SET', 'CREATE', 'MERGE', 'DELETE', 'DETACH', 'REMOVE', 'FOREACH', 'ORDER', 'SKIP', 'LIMIT', 'OFFSET', 'USING', 'YIELD', 'FINISH'];
 
 /** If a string, a backtick name or a comment starts at `i`, the place of its last character; otherwise -1. */
-function quotedEnd(text, i) {
+export function quotedEnd(text, i) {
   const c = text[i];
   if (c === "'" || c === '"') {                         // a string: ends at the same quote, a backslash escapes
     for (i++; i < text.length && text[i] !== c; i++) if (text[i] === '\\') i++;
@@ -36,7 +36,7 @@ function quotedEnd(text, i) {
 }
 
 /** The given words where they stand at the top level of a statement: [{ word, at, end }] in order. */
-function topLevelWords(text, words) {
+export function topLevelWords(text, words) {
   const found = [];
   let depth = 0;
   for (let i = 0; i < text.length; i++) {
@@ -85,7 +85,7 @@ function holdsRelationship(text, from, to, inBrackets = false) {
  * The parts of one MATCH's pattern, which commas at its top level separate: [{ at, end, name, walks }].
  * `name`: the path variable the person gave the part, or null. `walks`: the part holds a relationship.
  */
-function patternParts(text, from, to) {
+export function patternParts(text, from, to) {
   const parts = [];
   const add = (at, end) => parts.push({ at, end, name: NAME.exec(text.slice(at, end))?.[1] ?? null, walks: holdsRelationship(text, at, end) });
   let depth = 0, at = from;

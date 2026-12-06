@@ -11,12 +11,14 @@
       "nodeWord": "airports",
       "relationshipWord": "routes",
       "askFrom": {
-        "about": "Pressing an airport on the map asks this from it. KEY is replaced by the airport's IATA code when it has one of three letters or digits, otherwise by its id.",
+        "about": "Pressing an airport on the map asks this from it. The airport reaches Relate as the parameter $from: its IATA code when it has one of three letters or digits, otherwise its id.",
         "property": "iata",
         "pattern": "^[A-Z0-9]{3}$",
+        "param": "from",
+        "statement": "MATCH p = ANY SHORTEST (:Airport {iata: $from})-[:ROUTE]->+(x:Airport)\nRETURN length(p) AS flights, count(*) AS airports\nORDER BY flights",
         "fallbackProperty": "id",
-        "hint": "Press to ask: fewest flights from here",
-        "statement": "MATCH p = ANY SHORTEST (:Airport {KEY})-[:ROUTE]->+(x:Airport)\nRETURN length(p) AS flights, count(*) AS airports\nORDER BY flights"
+        "fallbackStatement": "MATCH p = ANY SHORTEST (:Airport {id: $from})-[:ROUTE]->+(x:Airport)\nRETURN length(p) AS flights, count(*) AS airports\nORDER BY flights",
+        "hint": "Press to ask: fewest flights from here"
       },
       "phrases": {
         "about": "Typing one of these phrases in the statement box and running it puts the statement below in the box and runs that. It is not listed among the examples.",
@@ -29,6 +31,26 @@
       "creditUrl": "https://openflights.org/data.php"
     },
     {
+      "name": "decisions",
+      "title": "A decision trace (context for an agent)",
+      "data": "data/decisions.json",
+      "load": "data/decisions.load.json",
+      "examples": "data/decisions.examples.json",
+      "store": "demo/decisions.rl",
+      "queries": "demo/queries/decisions",
+      "nodeWord": "nodes",
+      "relationshipWord": "relationships",
+      "askFrom": {
+        "about": "Pressing a node asks this from it. The node reaches Relate as the parameter $from, its name.",
+        "property": "name",
+        "pattern": "^[A-Za-z0-9 ]{1,40}$",
+        "param": "from",
+        "statement": "MATCH p = ({name: $from})-[]->+(d)\nRETURN length(p) AS steps, count(*) AS paths\nORDER BY steps",
+        "hint": "Press to ask: everything this leads to"
+      },
+      "credit": "A small decision trace invented for this page: decisions, the precedents they cite, the agent that proposed and the role that approved each, and the tasks that followed them. No person is in it. The drawing is a diagram: time runs from left to right."
+    },
+    {
       "name": "konigsberg",
       "title": "The seven bridges of Königsberg, 1736",
       "data": "data/konigsberg.json",
@@ -39,15 +61,57 @@
       "nodeWord": "land masses",
       "relationshipWord": "bridges",
       "askFrom": {
-        "about": "Pressing a land mass asks this from it. KEY is replaced by its name.",
+        "about": "Pressing a land mass asks this from it. The land mass reaches Relate as the parameter $from.",
         "property": "name",
         "pattern": "^[A-Za-z ]{1,40}$",
-        "fallbackProperty": "none",
-        "hint": "Press to ask: every walk from here",
-        "statement": "MATCH p = (:Land {KEY})-[:BRIDGE]-{1,7}(:Land)\nRETURN length(p) AS bridges, count(*) AS walks\nORDER BY bridges"
+        "param": "from",
+        "statement": "MATCH p = (:Land {name: $from})-[:BRIDGE]-{1,7}(:Land)\nRETURN length(p) AS bridges, count(*) AS walks\nORDER BY bridges",
+        "hint": "Press to ask: every walk from here"
       },
       "credit": "Four land masses and seven bridges, written by hand for this project from the historical record; the drawing is a diagram, not a map.",
       "creditUrl": "https://de.wikipedia.org/wiki/K%C3%B6nigsberger_Pregelbr%C3%BCcken"
     }
-  ]
+  ],
+  "own": {
+    "name": "own",
+    "title": "Your own graph (paste a script)",
+    "about": "Not a bundled data set: a graph the reader builds in this tab from a script of Cypher statements. It stands beside the list, not in it, because it has no data file, no store and no query files for the tools to read. The first example is run by itself after a script is loaded.",
+    "sample": "data/own.sample.cypher",
+    "nodeWord": "nodes",
+    "relationshipWord": "relationships",
+    "examples": [
+      {
+        "n": 1,
+        "title": "Every path of one to three hops, by its length",
+        "statement": "MATCH p = (a)-[]->{1,3}(b)\nRETURN length(p) AS hops, count(*) AS paths\nORDER BY hops",
+        "shows": "Every relationship type, in its own direction, one to three hops. The Expand operator says how Relate ran it."
+      },
+      {
+        "n": 2,
+        "title": "The same paths, only counted",
+        "statement": "MATCH (a)-[]->{1,3}(b)\nRETURN count(*) AS paths",
+        "shows": "A count of paths. Look at frontier_decline on the Expand operator, and at what the page suggests."
+      },
+      {
+        "n": 3,
+        "title": "How many relationships of each type?",
+        "statement": "MATCH ()-[r]->()\nRETURN type(r) AS type, count(*) AS relationships\nORDER BY relationships DESC, type",
+        "shows": "Every relationship of the graph is a path of one hop."
+      },
+      {
+        "n": 4,
+        "title": "How many nodes of each label?",
+        "statement": "MATCH (n)\nRETURN labels(n)[0] AS label, count(*) AS nodes\nORDER BY nodes DESC, label",
+        "shows": "This statement walks no relationship."
+      }
+    ],
+    "askFrom": {
+      "about": "Pressing a node asks this from it. The node is found by the id the store gave it, passed as the parameter $from: a graph the reader brings has no property the page could know to look it up by.",
+      "byId": true,
+      "param": "from",
+      "hint": "Press to ask: how far is everything from here",
+      "statement": "MATCH p = ANY SHORTEST (a)-[]->+(b)\nWHERE id(a) = $from\nRETURN length(p) AS hops, count(*) AS nodes\nORDER BY hops"
+    },
+    "credit": "Your own graph: built in this tab from the script you gave. The script is not sent anywhere."
+  }
 }

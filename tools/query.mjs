@@ -28,7 +28,9 @@ const statement = text.split('\n').filter((line) => !line.startsWith('//')).join
 const profile = flag('profile'), json = flag('json') || profile;
 const args = ['query', '-d', store, '--read-only', json ? '--json' : '--markdown', '--max-rows', '0', `${profile ? 'PROFILE ' : ''}${statement}`];
 
-console.error(`${path.relative(process.cwd(), binary) || binary} ${args.slice(0, -1).join(' ')} "${profile ? 'PROFILE ' : ''}<the statement>"\n`);
+// The command, as it can be pasted into a shell: the statement on one line, in double quotes.
+const oneLine = args.at(-1).replace(/\s+/g, ' ');
+console.error(`${path.relative(process.cwd(), binary) || binary} ${args.slice(0, -1).join(' ')} "${oneLine.replace(/"/g, '\\"')}"\n`);
 const done = relate(binary, args);
 if (done.stderr) process.stderr.write(done.stderr);
 process.exitCode = done.status ?? 1;

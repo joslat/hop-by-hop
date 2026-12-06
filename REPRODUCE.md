@@ -1,0 +1,128 @@
+# Reproduce and verify
+
+The longer account behind [the README](README.md): where every file is, how to rebuild the data and the stores,
+what was measured and how to repeat it, and which checks were run. Every marked number here and in the README is
+compared with the stores, or with a recorded run, by `node tools/check-numbers.mjs`.
+
+## Where everything lives
+
+| Path | What |
+|---|---|
+| `demo/flights.rl` | the Relate store, one file of <!-- fact:store.megabytes -->8.8<!-- /fact --> MB |
+| `demo/queries/` | the example queries on it, each with a comment that says what it returns, and `expected.json` |
+| `demo/konigsberg.rl`, `demo/queries/konigsberg/` | the second store and its example queries |
+| `docs/data/flights.json` | the same graph as data for the page; its `meta` block counts what was kept and left out |
+| `docs/data/flights.load.json` | the three fixed statements that fill a store from that data, in the browser and on the command line |
+| `docs/` | the page: one HTML file, one stylesheet, plain ES modules in `docs/js/`, no build step |
+| `docs/vendor/relate-wasm/` | Relate's WebAssembly package 1.5.0, vendored, so the page depends on no CDN |
+| `data/` | the scripts that fetch the source and build the data file and the stores |
+| `tools/`, `test/` | the checks, the pinned-binary download, the query runner, the static server |
+| `design/technical-design.md` | the design, and the measurements it rests on. Where it and the README differ, the README says what is built |
+| `spike/` | the measurement scripts and their recorded output in `spike/results/` |
+| `video/` | the animated scenes of the demo video, as pages; `tools/render-video.mjs`, `tools/record-demo.mjs` and `tools/assemble-video.mjs` film them and the page |
+
+## Rebuild the data and the stores
+
+```sh
+node data/fetch-openflights.mjs    # the two OpenFlights files at a pinned commit, hashes checked
+node data/build-data.mjs           # docs/data/flights.json, the same bytes on every run
+node data/build-store.mjs          # demo/flights.rl, counts read back and compared
+node data/build-store.mjs --dataset konigsberg    # demo/konigsberg.rl, from docs/data/konigsberg.json
+node tools/write-queries.mjs       # the example queries as files and their expected.json, from the page's examples
+```
+
+To use your own Relate 1.5.0 instead of the downloaded one, set `HOPBYHOP_RELATE` to its path in your shell.
+`.env.example` lists the four optional variables; no key and no paid service is used anywhere.
+
+## What was measured on the flights graph
+
+These are measurements of single statements on one laptop, not claims about Relate in general. The timings are
+medians of five runs with the native binary, recorded in `spike/results/06-two-ways.json` by
+`node spike/06-two-ways.mjs`. They move from run to run: a rerun on the same laptop gave ratios between about 70
+and 100 for the first one.
+
+- **The same pattern, two different questions, very different work.** "How many airports within three flights?"
+  and "how many paths within three flights?" walk the same pattern. Counting the airports took
+  <!-- fact:ways.airportsMs -->14.1<!-- /fact --> ms; counting the paths took
+  <!-- fact:ways.pathsMs -->1,316<!-- /fact --> ms, about <!-- fact:ways.times -->93<!-- /fact --> times as long.
+  The answers differ, because the questions do: <!-- fact:zrh.paths3 -->856,757<!-- /fact --> paths lead to only
+  <!-- fact:zrh.within3 -->2,792<!-- /fact --> airports (Zurich itself is one of them, reached out and back).
+  Relate's plan says why the work differs. For the airports the `Expand` operator ran as a frontier sweep; for
+  the paths it ran path by path, because a count of paths was asked for. The page shows these as `kernel.rung`
+  and `frontier_decline`; the command line prints them as `[kernel frontier-nfa]`, and as
+  `[kernel walker] [frontier-declined path-count]`. To repeat it:
+
+  ```sh
+  node tools/query.mjs --profile "MATCH (:Airport {iata: 'ZRH'})-[:ROUTE]->{1,3}(x:Airport) RETURN count(DISTINCT x) AS n"
+  node tools/query.mjs --profile "MATCH (:Airport {iata: 'ZRH'})-[:ROUTE]->{1,3}(x:Airport) RETURN count(*) AS n"
+  ```
+
+  One recorded run of the second command is `spike/results/08-profile-on-the-command-line.json`.
+- **The same answer, slower: binding the path to a variable.** Examples 3 and 4 return the same number.
+  Example 4, which writes `MATCH p = …`, took <!-- fact:named.times -->5.9<!-- /fact --> times as long.
+- **The index remedy changes the plan and, on this graph, not the time.** Apply on example 1 turns a scan of
+  all airports into an index lookup. Five runs before and five after overlap. The page's verdict is computed
+  from the ten timings, not written in advance.
+- **Notices come with `PROFILE` and `EXPLAIN`.** A plain run of the same statement carried none, which is why
+  the page profiles every run.
+- **Found in Relate 1.5.0: a shortest path with a filter on each leg and no upper bound ends the process.**
+  `SHORTEST 1 (…)-[r:ROUTE WHERE r.km < 6000]->+(…)` stopped the command line with "thread 'relate-query' has
+  overflowed its stack" and no answer. With `{1,3}` in place of `+` it answered. Both statements and what came
+  back are in `spike/results/06-two-ways.json`. In the browser the same statement stops Relate's engine with
+  "Maximum call stack size exceeded"; the page says so, starts the engine again and fills the store again, and
+  the browser check covers that. This is offered to the Relate team as a report, with the store to repeat it on.
+
+## An agent, over Relate's MCP server
+
+`.mcp.json` starts `relate serve -d demo/flights.rl --read-only --mcp stdio` through `tools/serve-mcp.mjs`.
+
+- `node tools/check-mcp.mjs` asks the server as a client would: its two tools, a read, a refused write, and that
+  the store file is unchanged afterwards.
+- `node spike/07-agent-over-mcp.mjs` had a coding agent (Claude Code, run with no person) answer a question with
+  only that server's tools. It read the schema, ran `read_cypher`, and answered with the two numbers this page
+  gives for example 2 and example 3. Its tool calls and Relate's answers are in
+  `spike/results/07-agent-over-mcp.json`. It is one run, and it is not part of the checks, because it costs a
+  model call.
+
+## The checks, and what was run
+
+```sh
+npm test                           # unit tests of the modules that need no browser
+node tools/check-numbers.mjs       # every marked number, and every example's answer, against the stores
+node tools/check-mcp.mjs           # Relate's MCP server on the store, asked as a client would
+npm install                        # once: puppeteer-core, the only dependency, for the next line
+node test/check-browser.mjs        # opens the page in headless Chrome or Edge and checks what a visitor sees
+```
+
+On 6 December 2026, one Windows 11 laptop, Node 22.22, Relate 1.5.0, after the last change to the page. The
+last line each command printed:
+
+```text
+npm test                                  # tests 66, # pass 66, # fail 0
+node tools/check-numbers.mjs              65 passed, 0 failed
+node tools/check-mcp.mjs                  6 passed, 0 failed
+node test/check-browser.mjs               127 passed, 0 failed    (headless Chrome 158)
+node test/check-browser.mjs --chrome …    127 passed, 0 failed    (headless Microsoft Edge 158)
+```
+
+Also run that day: the three scripts `spike/06`, `spike/07` and `spike/08` (their output is in
+`spike/results/`), and `node tools/make-images.mjs`, which opens the page and photographs it for the pictures.
+
+On 5 December `.github/workflows/judge-path.yml` ran on GitHub's runners: the unit tests, the numbers check
+and the MCP check on Windows, Ubuntu 24.04 and macOS, and the browser check on Ubuntu. Every job passed on its
+second run. Its first run had failed one browser check: the check assumed the dark colour scheme, which the
+runner's Chrome does not start in. The check was corrected; the page was not changed. The workflow now runs
+only when started by hand, and it has not been run on the changes of 6 December.
+
+The first five scripts in `spike/` were run on 5 December; their output is in `spike/results/`.
+
+## The pictures and the video
+
+- `node tools/make-images.mjs` renders `docs/img/`: the mark, an icon, a cover, the architecture, and the page's
+  screenshots (it opens the real page for those).
+- The video is made by three scripts, so it can be made again after any change:
+  `tools/render-video.mjs` draws the animated scenes in `video/` frame by frame; `tools/record-demo.mjs` records
+  the real page being used; `tools/assemble-video.mjs` joins them.
+- What the recorder adds to the picture, and nothing else: a pointer, a line of words, a frame around the part
+  being talked about, and a camera that enlarges the whole page about one panel. A number in the words is read
+  from the run the page has just made. One wait is shortened, and the words on screen say so.

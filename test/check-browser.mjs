@@ -79,7 +79,7 @@ try {
   check('Relate starts on a worker and reports its version', info.components.some((c) => c.name === 'Relate'), JSON.stringify(info.components.find((c) => c.name === 'Relate')));
   check('the store holds the data file\'s counts', info.counts.nodes === 7698 && info.counts.relationships === 36906, `${info.counts.nodes} airports, ${info.counts.relationships} routes`);
   check('the status line says so', /7,698 airports and 36,906 routes/.test(await text('#status')));
-  check('nine examples are offered', await count('#examples button') === 9);
+  check('ten examples are offered', await count('#examples button') === 10);
   check('the header has the mark and the three steps', await count('.top .logo .rabbit') === 1 && await count('#steps li[data-step]') === 3);
 
   // ---- The opening example, through its button ---------------------------------------------------------
@@ -96,7 +96,10 @@ try {
   check('the plan has a card for each operator', await count('#plan .op') === 2 && /Expand/.test(await text('#op-1 h3')) && /EagerAggregation/.test(await text('#op-0 h3')));
   check('the operator that took the most time is marked', await count('#op-1 .tag.most') === 1 && await count('#op-0 .tag.most') === 0);
   check('how the pattern ran is on its card', /kernel\.rung\s*walker/.test(await text('#op-1')) && /frontier_decline\s*path-count/.test(await text('#op-1')));
-  check('and said in plain words, marked as the page\'s reading with its source', /per-row walker ran this pattern/.test(await text('#op-1 .readings')) && await count('#op-1 .readings a[href*="relatedb/relate/blob/main/docs/adr/0538"]') === 1 && await count('#op-0 .readings') === 0);
+  check('and said in plain words, marked as the page\'s reading with its source', /per-row walker ran this pattern/.test(await text('#op-1 .readings')) && await count('#op-1 .readings a[href*="relatedb/relate/blob/main/docs/adr/0538"]') === 2 && await count('#op-0 .readings') === 0);
+  check('strategy: FrontierNfa beside kernel.rung walker is explained on the card, as the page\'s reading', /strategy: FrontierNfa and kernel\.rung says walker\. The two do not contradict each other/.test(await text('#op-1 .readings')));
+  check('a notice\'s remedy is called a statement to apply or advice with nothing to apply', /Apply runs it/.test(await text('#notices .remedy.statement')) && /nothing to apply/.test(await text('#notices .remedy.advice')));
+  check('the opening example gets no suggestion from the page: its RETURN is more than a count', await page.$eval('#suggestion', (e) => e.hidden));
   check('two notices, one a statement and one advice', await count('#notices .notice') === 2 && await count('#notices .remedy.statement') === 1 && await count('#notices .remedy.advice') === 1,
     first.remedies.map(([remedy, kind]) => `${kind.isStatement ? 'statement' : 'advice'}: ${remedy.slice(0, 40)}`).join(' | '));
   check('the statement remedy is the index Relate asks for', /^CREATE INDEX relate_Airport__iata/.test(await text('#notices .remedy.statement code')));
@@ -120,6 +123,9 @@ try {
   check('the seven hops of the opening example play to the end', drawn.hops === 7 && drawn.shown === 7 && /Lit: all 7 hops/.test(await text('#hopstate')), await text('#hopstate'));
   check('while they play, the map keeps 30 frames a second', drawn.frames.count > 30 && drawn.frames.median <= 34, `${drawn.frames.count} frames, median ${drawn.frames.median?.toFixed(1)} ms, 95th percentile ${drawn.frames.p95?.toFixed(1)} ms, longest ${drawn.frames.max?.toFixed(1)} ms`);
   check('each hop has its colour in the table', await count('#hop-table .swatch') === 7);
+  const legend = await page.$$eval('#hop-legend [data-hop]', (list) => list.map((e) => [e.textContent, getComputedStyle(e.querySelector('.swatch')).backgroundColor]));
+  check('a legend under the map names the five hop colours, each different', legend.length === 5 && legend[0][0] === 'hop 1' && legend[4][0] === 'hop 5 and later' && new Set(legend.map((l) => l[1])).size === 5 && legend[0][1] === await page.$eval('#hop-table .swatch', (e) => getComputedStyle(e).backgroundColor), legend.map((l) => l.join(' ')).join(' | '));
+  check('by the map, one line says what Relate did: here the walker, and why the frontier declined', /^What Relate did, from its plan: the per-row walker ran the pattern \(the frontier rung declined: path-count\)\.$/.test(await text('#engine-line')), await text('#engine-line'));
   check('after the hops have played the header marks step 3', (await page.$eval('#steps', (e) => e.dataset.active)) === '3');
   await page.click('#hop-table tbody tr[data-hop="3"]');
   check('choosing a hop in the table shows the map up to that hop', (await page.evaluate(() => window.hopByHop.map.stats().shown)) === 3 && /hops 1 to 3 of 7/.test(await text('#hopstate')) && await count('#hop-table tr.is-current[data-hop="3"]') === 1, await text('#hopstate'));
@@ -136,7 +142,7 @@ try {
   check('Ctrl+Enter in the statement box runs it', byKeys.status === 'ok' && byKeys.statement === first.statement);
   await played();
   // Pointing at Zurich: its name, and that the lit paths start there.
-  const zurich = await page.evaluate(async () => { const r = await window.hopByHop.engine.run("MATCH (a:Airport {iata: 'ZRH'}) RETURN id(a) AS id"); const box = document.getElementById('map').getBoundingClientRect(); const [x, y] = window.hopByHop.map.screenOf(r.envelope.rows[0].id); return [box.left + x, box.top + y]; });
+  const zurich = await page.evaluate(async () => { const r = await window.hopByHop.engine.run("MATCH (a:Airport {iata: 'ZRH'}) RETURN id(a) AS id"); window.scrollTo(0, 0); const box = document.getElementById('map').getBoundingClientRect(); const [x, y] = window.hopByHop.map.screenOf(r.envelope.rows[0].id); return [box.left + x, box.top + y]; });
   await page.mouse.move(zurich[0] + 1, zurich[1] + 1);
   check('pointing at an airport names it and says when a path reached it', /Zürich Airport/.test(await text('#map .tip')) && /A start of the lit paths/.test(await text('#map .tip')), (await text('#map .tip')).slice(0, 80));
   await page.mouse.move(5, 5);
@@ -150,7 +156,7 @@ try {
   await page.emulateMediaFeatures([{ name: 'prefers-color-scheme', value: 'light' }]);
   await page.waitForFunction((was) => getComputedStyle(document.querySelector('#hop-table .swatch')).backgroundColor !== was, { timeout: 5000 }, darkSwatch).catch(() => {});
   const lightSwatch = await swatch();
-  check('in the light scheme the hop colours change with the map', lightSwatch === 'rgb(14, 61, 126)' && darkSwatch === 'rgb(204, 227, 253)', `hop 1: ${darkSwatch} dark, ${lightSwatch} light`);
+  check('in the light scheme the hop colours change with the map', lightSwatch === 'rgb(54, 25, 97)' && darkSwatch === 'rgb(253, 232, 153)', `hop 1: ${darkSwatch} dark, ${lightSwatch} light`);
   await page.screenshot({ path: path.join(shots, 'wide-opening-example-light.png'), fullPage: true });
   await page.emulateMediaFeatures([{ name: 'prefers-color-scheme', value: 'dark' }]);
   await page.click('#fit');
@@ -169,6 +175,7 @@ try {
   const five = await runBy(() => page.click('#examples button[data-example="5"]'));
   check('three flights, asked for the airports: 2,792, on the frontier kernel', five.profile.rows[0].airports === 2792 && /kernel\.rung\s*frontier-nfa/.test(await text('#op-1')) && /frontier\.edge_visits\s*32,940/.test(await text('#op-1')), `${five.profile.rows[0].airports} airports in ${five.profile.execute_ms.toFixed(1)} ms`);
   check('more paths than the cap: the first 15,000 are lit, and the page says they are not a sample', five.lens.capped === true && five.lens.paths === 15000 && /first 15,000 that Relate produced/.test(await text('#lit-capped')), `${five.lens.paths} paths in ${five.lens.executeMs?.toFixed(0)} ms`);
+  check('for the frontier the line gives its edge visits and levels, and says the map shows the first 15,000 paths only', /the frontier rung ran the pattern, with 32,940 edge visits in 4 levels\. The map shows the first 15,000 paths, not all of them\.$/.test(await text('#engine-line')) && /counts only the 15,000 paths that are lit/.test(await text('#hop-caption')), await text('#engine-line'));
   const two0 = await runBy(() => page.click('#examples button[data-example="2"]'));
   check('a pattern without a name is named by the page, and all 11,880 paths are lit', two0.lens.inserted === true && two0.lens.pathVariable === 'hop_path' && two0.lens.paths === 11880 && JSON.stringify(two0.hops.rows.map((r) => r[1])) === '[137,11743]' && /RETURN kept 1 row/.test(await text('#lit-summary')),
     `hops ${JSON.stringify(two0.hops.rows)}; lens ${two0.lens.executeMs?.toFixed(0)} ms against ${two0.profile.execute_ms.toFixed(0)} ms for the statement`);
@@ -183,6 +190,7 @@ try {
   const runCount = () => page.evaluate(() => window.hopByHop.state.runs.length);
   check('every run of the visit has a card', await count('#runs .run') === await runCount(), `${await runCount()} runs`);
   const three = await runBy(() => page.click('#examples button[data-example="3"]'));
+  check('for a walk of two flights the line gives the walker\'s hop expansions', /the per-row walker ran the pattern, in 11,880 hop expansions/.test(await text('#engine-line')), await text('#engine-line'));
   const four = await runBy(() => page.click('#examples button[data-example="4"]'));
   await page.click(`#runs .run[data-run="${three.id}"] .pin[data-pin="a"]`);
   await page.click(`#runs .run[data-run="${four.id}"] .pin[data-pin="b"]`);
@@ -193,6 +201,13 @@ try {
   await page.click(`#runs .run[data-run="${five.id}"] .pin[data-pin="b"]`);
   const rung = await row('kernel.rung'), visits = await row('frontier.edge_visits'), hopsRow = await row('hops');
   check('the plan says how each ran: what differs between counting paths and counting airports is marked', rung?.differs && rung.a === 'walker' && rung.b === 'frontier-nfa' && visits?.b === '32,940' && visits.a === '—' && hopsRow?.a === '11,880', JSON.stringify({ rung, visits, hopsRow }));
+  await page.click(`#runs .run[data-run="${three.id}"] .run-show`);
+  const offered = await page.$eval('#suggestion', (e) => (e.hidden ? null : e.textContent));
+  check('a count of paths gets the page\'s suggestion, marked as the page\'s and not Relate\'s', /^The page's suggestion, not Relate's/.test(offered ?? '') && /different question/.test(offered) && (await text('#suggested-statement')) === "MATCH (:Airport {iata: 'ZRH'})-[:ROUTE]->{1,2}(x:Airport)\nRETURN count(DISTINCT x) AS distinct_x", (offered ?? 'no card').slice(0, 90));
+  const asB = await runBy(() => page.click('#run-suggestion'));
+  await page.waitForFunction(() => !window.hopByHop.state.busy && window.hopByHop.state.outcome !== null, { timeout: 30000 });
+  const pins = await page.evaluate(() => ({ a: window.hopByHop.state.pinA, b: window.hopByHop.state.pinB }));
+  check('"Run it as B" runs it, keeps the first run as A, and says the two are different questions', asB.profile.rows[0].distinct_x === 1555 && asB.label === "the page's suggestion" && pins.a === three.id && pins.b === asB.id && /^Two different questions, so this is not a before and after\. Run \d+ \(A\) counted paths: 11,880\. Run \d+ \(B\) counted the distinct nodes at the ends of those paths: 1,555\./.test(await text('#outcome')), await text('#outcome'));
   const before3 = await runCount();
   await page.click(`#runs .run[data-run="${first.id}"] .run-show`);
   check('choosing a run shows it again without running anything', (await page.evaluate(() => window.hopByHop.state.current.id)) === first.id && await runCount() === before3 && (await hopTable()).length === 7 && /Nothing was run/.test(await text('#runstate')));
@@ -237,14 +252,15 @@ try {
 
   // ---- Asking from the map, following the hops, and the rabbit -------------------------------------------
   await page.click('#world');
-  const goroka = await page.evaluate(async () => { const r = await window.hopByHop.engine.run("MATCH (a:Airport {iata: 'GKA'}) RETURN id(a) AS id"); const box = document.getElementById('map').getBoundingClientRect(); const [x, y] = window.hopByHop.map.screenOf(r.envelope.rows[0].id); return [box.left + x, box.top + y]; });
+  const goroka = await page.evaluate(async () => { const r = await window.hopByHop.engine.run("MATCH (a:Airport {iata: 'GKA'}) RETURN id(a) AS id"); window.scrollTo(0, 0); const box = document.getElementById('map').getBoundingClientRect(); const [x, y] = window.hopByHop.map.screenOf(r.envelope.rows[0].id); return [box.left + x, box.top + y]; });
   const worldScale = await page.evaluate(() => window.hopByHop.map.view.scale);
   const hopsBefore = await page.evaluate(() => window.hopByHop.state.rabbitHops);
   await page.click('#follow');
   await page.mouse.move(goroka[0], goroka[1]);
   check('the tooltip says an airport can be pressed', /Press to ask/.test(await text('#map .tip')));
   const picked = await runBy(() => page.mouse.click(goroka[0], goroka[1]));
-  check('pressing an airport asks from it', /\{iata: 'GKA'\}/.test(picked.statement) && picked.rowsTotal === 9 && (await page.$eval('#statement', (e) => e.value)) === picked.statement, picked.statement.split('\n')[0]);
+  check('pressing an airport asks from it, with the airport as a parameter and not in the statement\'s text', /\{iata: \$from\}/.test(picked.statement) && !/GKA/.test(picked.statement) && picked.params?.from === 'GKA' && (await page.$eval('#params', (e) => e.value)) === '{"from":"GKA"}' && picked.rowsTotal === 9 && (await page.$eval('#statement', (e) => e.value)) === picked.statement, `${picked.statement.split('\n')[0]} with ${JSON.stringify(picked.params)}`);
+  check('the lighting ran with the same parameter, and the run\'s card shows it', picked.lens.source === 'statement' && picked.lens.paths === 3166 && /parameters \{"from":"GKA"\}/.test(await text(`#runs .run[data-run="${picked.id}"]`)), `${picked.lens.paths} paths`);
   const followed = await page.waitForFunction((w) => window.hopByHop.map.view.scale > w * 1.5, { timeout: 8000 }, worldScale).then(() => true, () => false);
   check('with Follow the hops on, the view moves in on the first hops', followed, `whole map ${worldScale.toFixed(0)}, now ${(await page.evaluate(() => window.hopByHop.map.view.scale)).toFixed(0)} pixels per unit`);
   await played();
@@ -286,6 +302,25 @@ try {
   await page.click('#share');
   await page.waitForFunction(() => document.getElementById('share-note').textContent !== '', { timeout: 5000 }).catch(() => {});
   check('Copy link says what it did', /copied|Copy this link: http/.test(await text('#share-note')), (await text('#share-note')).slice(0, 60));
+
+  // ---- Parameters ----------------------------------------------------------------------------------------
+  const setParams = (value) => page.$eval('#params', (e, v) => { e.value = v; }, value);
+  await type('MATCH (a:Airport {iata: $x}) RETURN a.name AS name');
+  await setParams('');
+  const missing = await runBy(() => page.click('#run'));
+  check('a statement with $x and no parameters shows Relate\'s own error', missing.status === 'error' && /ParameterMissing: Expected parameter\(s\): x/.test(await text('#result pre.error')), missing.message?.split('\n')[0]);
+  await setParams("{x: 'ZRH'}");
+  const runsBefore = await page.evaluate(() => window.hopByHop.state.runs.length);
+  await page.click('#run');
+  await page.waitForFunction(() => /Nothing was run/.test(document.getElementById('runstate').textContent), { timeout: 5000 }).catch(() => {});
+  check('parameters that are not JSON are said, and nothing is run', /^Nothing was run\. The parameters are not JSON/.test(await text('#runstate')) && (await page.evaluate(() => window.hopByHop.state.runs.length)) === runsBefore && !(await page.evaluate(() => window.hopByHop.state.busy)), await text('#runstate'));
+  await setParams('["ZRH"]');
+  await page.click('#run');
+  check('parameters that are not an object are said too', /must be a JSON object/.test(await text('#runstate')) && (await page.evaluate(() => window.hopByHop.state.runs.length)) === runsBefore);
+  await setParams('{"x": "ZRH"}');
+  const given = await runBy(() => page.click('#run'));
+  check('with the parameter given the statement runs, and the address carries the parameters', given.status === 'ok' && given.profile.rows[0].name === 'Zürich Airport' && given.params.x === 'ZRH' && /#d=flights&q=[A-Za-z0-9_-]+&p=[A-Za-z0-9_-]+$/.test(await page.evaluate(() => location.hash)), await page.evaluate(() => location.hash.slice(0, 30)));
+  await setParams('');
 
   // ---- Explain only ------------------------------------------------------------------------------------
   await type("MATCH p = (:Airport {iata: 'ZRH'})-[:ROUTE]->{1,3}(x:Airport) RETURN count(p) AS paths");
@@ -352,21 +387,88 @@ try {
   const seven = await runBy(() => page.click('#examples button[data-example="2"]'));
   check('all seven bridges: Relate finds no walk, and nothing is lit', seven.profile.rows[0].walks === 0 && seven.lens.paths === 0 && /Nothing is lit: no path matches/.test(await text('#lit-summary')), await text('#lit-summary'));
   const overMap = async () => ((await page.$eval('#mapmsg', (e) => e.hidden)) ? null : await text('#mapmsg'));
-  check('and the map says so in words, with the example\'s explanation', /Nothing lights up: no path matches\..*Euler's answer/.test(await overMap() ?? ''), (await overMap() ?? '').slice(0, 110));
+  check('and the page says so in words by the map, with the example\'s explanation', /Nothing lights up: no path matches\..*Euler's answer/.test(await overMap() ?? ''), (await overMap() ?? '').slice(0, 110));
+  const under = await page.evaluate(() => { const m = document.getElementById('map').getBoundingClientRect(), n = document.getElementById('mapmsg').getBoundingClientRect(); return { mapBottom: m.bottom, noteTop: n.top, noteHeight: n.height }; });
+  check('that message stands under the diagram, not over it', under.noteTop >= under.mapBottom && under.noteHeight > 0, `the map ends at ${under.mapBottom.toFixed(0)} px, the message starts at ${under.noteTop.toFixed(0)} px`);
   const degrees = await runBy(() => page.click('#examples button[data-example="3"]'));
   check('a statement whose named pattern walks no relationship says that over the map, and no more', degrees.rowsTotal === 4 && /No relationship is lit\..*only where they start is ringed \(4 of the land masses\)/.test(await overMap() ?? ''), (await overMap() ?? '').slice(0, 150));
   await runBy(() => page.click('#examples button[data-example="1"]'));
   check('when hops play there is no message over the map', (await overMap()) === null);
   await played();
-  const kneiphof = await page.evaluate(async () => { const r = await window.hopByHop.engine.run("MATCH (a:Land {name: 'Kneiphof'}) RETURN id(a) AS id"); const box = document.getElementById('map').getBoundingClientRect(); const [x, y] = window.hopByHop.map.screenOf(r.envelope.rows[0].id); return [box.left + x, box.top + y]; });
+  const kneiphof = await page.evaluate(async () => { const r = await window.hopByHop.engine.run("MATCH (a:Land {name: 'Kneiphof'}) RETURN id(a) AS id"); window.scrollTo(0, 0); const box = document.getElementById('map').getBoundingClientRect(); const [x, y] = window.hopByHop.map.screenOf(r.envelope.rows[0].id); return [box.left + x, box.top + y]; });
   const fromIsland = await runBy(() => page.mouse.click(kneiphof[0], kneiphof[1]));
-  check('pressing a land mass asks from it', /\{name: 'Kneiphof'\}/.test(fromIsland.statement) && JSON.stringify(fromIsland.profile.rows.map((r) => r.walks)) === '[5,10,24,56,88,48]', JSON.stringify(fromIsland.profile.rows.map((r) => r.walks)));
+  check('pressing a land mass asks from it, with its name as a parameter', /\{name: \$from\}/.test(fromIsland.statement) && fromIsland.params?.from === 'Kneiphof' && JSON.stringify(fromIsland.profile.rows.map((r) => r.walks)) === '[5,10,24,56,88,48]', JSON.stringify(fromIsland.profile.rows.map((r) => r.walks)));
   if (binary) {
-    const r = relate(binary, ['query', '-d', path.join(root, 'demo/konigsberg.rl'), '--read-only', '--json', '--max-rows', '0', fromIsland.statement]);
+    const r = relate(binary, ['query', '-d', path.join(root, 'demo/konigsberg.rl'), '--read-only', '--json', '--max-rows', '0', '--param', 'from=Kneiphof', fromIsland.statement]);
     check('the command line returns the same rows on demo/konigsberg.rl', JSON.stringify(jsonLines(r.stdout)[0]?.data) === JSON.stringify(fromIsland.profile.rows));
   }
   check('the address names the data set', /^#d=konigsberg&/.test(await page.evaluate(() => location.hash)), await page.evaluate(() => location.hash));
   await played();
+  await page.screenshot({ path: path.join(shots, 'konigsberg-names.png'), clip: await page.$eval('#map', (e) => { const b = e.getBoundingClientRect(); return { x: b.left, y: b.top + window.scrollY, width: b.width, height: b.height }; }) });
+
+  // ---- Your own graph: a script the reader brings --------------------------------------------------------
+  const idle = () => page.waitForFunction(() => window.hopByHop.state.ready && !window.hopByHop.state.busy, { timeout: 60000 });
+  const own = () => page.evaluate(() => ({ dataset: window.hopByHop.state.dataset?.name, counts: window.hopByHop.engine.info.counts, runs: window.hopByHop.state.runs.length, drawn: window.hopByHop.map.stats(), labelled: window.hopByHop.map.labelled,
+    note: document.getElementById('script-note').textContent, mapnote: document.getElementById('mapnote').textContent, status: document.getElementById('status').textContent, shown: !document.getElementById('own').hidden, examples: document.querySelectorAll('#examples button').length }));
+  const script = (value) => page.$eval('#script', (e, v) => { e.value = v; }, value);
+  await page.select('#dataset', 'own');
+  await page.waitForFunction(() => window.hopByHop.state.dataset?.name === 'own' && window.hopByHop.state.ready && !window.hopByHop.state.busy, { timeout: 60000 });
+  const empty = await own();
+  check('choosing "Your own graph" opens an empty store and asks for a script', empty.shown && empty.counts.nodes === 0 && empty.counts.relationships === 0 && empty.runs === 0 && /Paste a script/.test(empty.note) && /Your own graph/.test(await page.$eval('#dataset', (e) => e.selectedOptions[0].textContent)), empty.note);
+  await script("CREATE (:A {name: 'a'});\nCREATE (:B {name: 'b'}) RETRUN 1;");
+  await page.click('#load-script');
+  await page.waitForFunction(() => /refused/.test(document.getElementById('script-note').textContent) && !window.hopByHop.state.busy, { timeout: 30000 });
+  const refused = await own();
+  check('a script Relate refuses is not loaded: the page gives the statement\'s number and Relate\'s message', /^Relate refused statement 2 of 2, so nothing was loaded and the graph is as it was\./.test(refused.note) && /RETRUN/.test(await text('#script-note pre.error')) && refused.counts.nodes === 0 && refused.runs === 0, refused.note.slice(0, 120));
+  // Five nodes and four relationships; a semicolon in a string and in a comment end no statement.
+  const mine = ["// five things; and a comment with a semicolon", "CREATE (:Thing {name: 'a; first'}), (:Thing {name: 'b'}), (:Other {title: 'c'}), (:Other {key: 'd'}), (:Other {n: 5});",
+    "MATCH (a:Thing {name: 'a; first'}), (b:Thing {name: 'b'}) CREATE (a)-[:TO]->(b);", "MATCH (b:Thing {name: 'b'}), (c:Other {title: 'c'}) CREATE (b)-[:TO]->(c);",
+    "MATCH (c:Other {title: 'c'}), (d:Other {key: 'd'}) CREATE (c)-[:NEXT]->(d);", "MATCH (a:Thing {name: 'a; first'}), (c:Other {title: 'c'}) CREATE (a)-[:NEXT]->(c)"].join('\n');
+  await script(mine);
+  await page.click('#load-script');
+  await page.waitForFunction(() => window.hopByHop.state.runs.length === 1 && !window.hopByHop.state.busy, { timeout: 60000 });
+  const loaded = await own(), ownFirst = await summary();
+  check('a script of five statements builds the graph in a fresh store: five nodes, four relationships', loaded.counts.nodes === 5 && loaded.counts.relationships === 4 && /^Loaded: 5 statements built 5 nodes and 4 relationships\.$/.test(loaded.note) && /5 nodes and 4 relationships/.test(loaded.status), loaded.note);
+  check('nodes with no position are put on a circle, with their names, and the page says the positions mean nothing', loaded.drawn.kind === 'circle' && loaded.drawn.nodes === 5 && loaded.drawn.relationships === 4 && loaded.drawn.named && loaded.labelled && /on a circle, in the order Relate returned them\. The positions mean nothing/.test(loaded.mapnote), loaded.mapnote.slice(0, 120));
+  check('a first statement is run by itself: every path of one to three hops', ownFirst.status === 'ok' && JSON.stringify(ownFirst.profile.rows.map((r) => [r.hops, r.paths])) === '[[1,4],[2,3],[3,1]]' && ownFirst.lens.paths === 8 && JSON.stringify(ownFirst.hops.rows.map((r) => r[1])) === '[4,2,1]' && /first question was run for you/.test(await text('#runstate')), JSON.stringify(ownFirst.profile.rows));
+  check('the plan, the timings, the hop table and the engine line work on it as on any graph', await count('#plan .op') >= 2 && await count('#timings .times dd') === 5 && (await hopTable()).length === 3 && /^What Relate did, from its plan: /.test(await text('#engine-line')) && loaded.examples === 4, await text('#engine-line'));
+  await played();
+  await page.screenshot({ path: path.join(shots, 'own-graph.png'), clip: await page.$eval('#map', (e) => { const b = e.getBoundingClientRect(); return { x: b.left, y: b.top + window.scrollY, width: b.width, height: b.height }; }) });
+  const start = await page.evaluate(async () => { const r = await window.hopByHop.engine.run("MATCH (a:Thing {name: 'a; first'}) RETURN id(a) AS id"); window.scrollTo(0, 0); const box = document.getElementById('map').getBoundingClientRect(); const [x, y] = window.hopByHop.map.screenOf(r.envelope.rows[0].id); return { id: r.envelope.rows[0].id, at: [box.left + x, box.top + y] }; });
+  const fromNode = await runBy(() => page.mouse.click(start.at[0], start.at[1]));
+  check('pressing a node asks from it, by the id the store gave it, as a parameter', /WHERE id\(a\) = \$from/.test(fromNode.statement) && fromNode.params?.from === start.id && (await page.$eval('#params', (e) => e.value)) === `{"from":${start.id}}` && JSON.stringify(fromNode.profile.rows.map((r) => [r.hops, r.nodes])) === '[[1,2],[2,1]]', `${JSON.stringify(fromNode.params)}: ${JSON.stringify(fromNode.profile.rows)}`);
+  const ownAddress = await page.evaluate(() => location.href);
+  check('the address carries the script, the statement and its parameters', /#d=own&s=[A-Za-z0-9_-]+&q=[A-Za-z0-9_-]+&p=[A-Za-z0-9_-]+$/.test(ownAddress), ownAddress.slice(ownAddress.indexOf('#'), ownAddress.indexOf('#') + 30) + '…');
+  const ownTab = await browser.newPage();
+  ownTab.on('pageerror', (e) => problems.push(`page error (own graph tab): ${e.message}`));
+  await ownTab.goto(ownAddress, { waitUntil: 'load' });
+  await ownTab.waitForFunction(() => window.hopByHop?.state.runs.length === 1 && !window.hopByHop.state.busy, { timeout: 120000 });
+  const again2 = await ownTab.evaluate(() => ({ counts: window.hopByHop.engine.info.counts, rows: window.hopByHop.state.current.profile?.rows, params: window.hopByHop.state.current.params, script: document.getElementById('script').value, picked: document.getElementById('dataset').value }));
+  check('opening that address in a new tab builds the same graph and runs the same question with the same parameters', again2.counts.nodes === 5 && again2.counts.relationships === 4 && JSON.stringify(again2.rows) === JSON.stringify(fromNode.profile.rows) && again2.params?.from === start.id && again2.script === mine && again2.picked === 'own', JSON.stringify(again2.rows));
+  await ownTab.close();
+  await page.bringToFront();
+  const counted = await runBy(() => page.click('#examples button[data-example="2"]'));
+  check('the page\'s suggestion works on a graph of the reader\'s own', counted.profile.rows[0].paths === 8 && (await page.$eval('#suggestion', (e) => !e.hidden)) && (await text('#suggested-statement')) === 'MATCH (a)-[]->{1,3}(b)\nRETURN count(DISTINCT b) AS distinct_b', await text('#suggested-statement').catch(() => 'no suggestion'));
+  await type('CREATE (:Scratch {name: \'extra\'})');
+  await runBy(() => page.click('#run'));
+  await page.click('#refill');
+  await idle();
+  const refilled = await page.evaluate(() => window.hopByHop.engine.run('MATCH (n) RETURN count(n) AS n'));
+  check('"Fill the store again" builds the graph again from the script', refilled.envelope.rows[0].n === 5 && (await page.evaluate(() => window.hopByHop.map.stats().nodes)) === 5, `${refilled.envelope.rows[0].n} nodes`);
+  await script(mine + '\n// ' + 'x'.repeat(4100));
+  await page.click('#load-script');
+  await page.waitForFunction(() => window.hopByHop.state.runs.length === 1 && !window.hopByHop.state.busy && /Loaded/.test(document.getElementById('script-note').textContent), { timeout: 60000 });
+  check('a script of more than 4,000 characters still loads, and Copy link says it is too long to share', (await own()).counts.nodes === 5 && await page.$eval('#share', (e) => e.disabled) && /script is too long to share in a link/.test(await text('#share-note')) && (await page.evaluate(() => location.hash)) === '', await text('#share-note'));
+  await page.click('#sample-script');
+  await page.waitForFunction(() => /CREATE/.test(document.getElementById('script').value) && !/x{100}/.test(document.getElementById('script').value), { timeout: 10000 }).catch(() => {});
+  check('"Use a sample" puts the sample script in the box and says so', /CREATE/.test(await page.$eval('#script', (e) => e.value)) && /sample is in the box/.test(await text('#script-note')), (await text('#script-note')).slice(0, 80));
+  await page.click('#load-script');
+  await page.waitForFunction(() => window.hopByHop.state.runs.length === 1 && !window.hopByHop.state.busy && /Loaded/.test(document.getElementById('script-note').textContent), { timeout: 60000 });
+  const sample = await own(), sampleFirst = await summary();
+  check('the sample loads, is drawn on a circle with names and labels, and its first question lights paths', sample.counts.nodes >= 10 && sample.counts.relationships >= 10 && sample.drawn.kind === 'circle' && sample.drawn.nodes === sample.counts.nodes && sample.drawn.named && sample.labelled && sampleFirst.status === 'ok' && sampleFirst.lens.paths > 0 && sampleFirst.hops.rows.length >= 1, `${sample.note} ${sampleFirst.lens.paths} paths lit`);
+  await played();
+  await page.screenshot({ path: path.join(shots, 'own-sample.png'), clip: await page.$eval('#map', (e) => { const b = e.getBoundingClientRect(); return { x: b.left, y: b.top + window.scrollY, width: b.width, height: b.height }; }) });
+  await page.screenshot({ path: path.join(shots, 'wide-own-sample.png'), fullPage: true });
   await page.select('#dataset', 'flights');
   await page.waitForFunction(() => window.hopByHop.state.dataset?.name === 'flights' && window.hopByHop.state.runs.length === 1 && !window.hopByHop.state.busy, { timeout: 120000 });
   const back = await page.evaluate(() => ({ kind: window.hopByHop.map.kind, drawn: window.hopByHop.map.stats(), rows: window.hopByHop.state.current.profile.rows.length }));
@@ -394,6 +496,16 @@ try {
     widths.push([width, await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)]);
   }
   check('the layout holds from 360 px to 1920 px', widths.every(([, over]) => over <= 1), widths.map(([w, over]) => `${w}: ${over}`).join(', '));
+
+  // ---- A third bundled graph: a decision trace, drawn as a diagram ------------------------------------------
+  await page.setViewport({ width: 1440, height: 900, deviceScaleFactor: 1 });
+  await page.select('#dataset', 'decisions');
+  await page.waitForFunction(() => { const st = window.hopByHop.state; return st.dataset?.name === 'decisions' && st.runs.length === 1 && !st.busy; }, { timeout: 60000 });
+  const trace = await summary();
+  const diagram = await page.evaluate(() => ({ kind: window.hopByHop.map.kind, nodes: window.hopByHop.map.pos.size, named: window.hopByHop.map.named }));
+  check('the decision trace fills 20 nodes, is drawn as a diagram with names, and its first example runs by itself', diagram.kind === 'plane' && diagram.nodes === 20 && diagram.named && trace.status === 'ok' && trace.rowsTotal === 8 && trace.lens.paths === 11 && trace.hops.rows.length === 5, `${diagram.kind}, ${diagram.nodes} nodes; ${trace.rowsTotal} rows, ${trace.lens.paths} paths, ${trace.hops.rows.length} hops`);
+  const replaced = await runBy(() => page.click('#examples button[data-example="2"]'));
+  check('a path over two relationship types in two directions: work that followed a decision since replaced', replaced.status === 'ok' && replaced.rowsTotal === 4 && replaced.lens.paths === 4, `${replaced.rowsTotal} rows, ${replaced.lens.paths} paths`);
 
   check('no console error, page error or failed request', problems.length === 0, problems.slice(0, 5).join(' | '));
 } finally {

@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
 import { cell, ms, number } from '../docs/js/format.js';
-import { noticesAgree, planModel, readings } from '../docs/js/planmodel.js';
+import { noticesAgree, planModel, readings, whatRan } from '../docs/js/planmodel.js';
 import { bare } from '../docs/js/pipeline.js';
 
 const plans = JSON.parse(readFileSync(new URL('./fixtures/plans.json', import.meta.url), 'utf8'));
@@ -52,9 +52,11 @@ test('how a pattern ran is kept: the frontier kernel against the walker', () => 
 
 test('what the fields say in plain words, each with the decision record it is read from', () => {
   const walker = readings(planModel(plans.walker.plan).operators[1]);
-  assert.deepEqual(walker.map((r) => r.adr), ['ADR-0538', 'ADR-0582']);
+  assert.deepEqual(walker.map((r) => r.adr), ['ADR-0538', 'ADR-0538', 'ADR-0582']);
   assert.match(walker[0].text, /^The per-row walker ran this pattern: it follows paths one at a time, here in 11,880 hop expansions\./);
-  assert.match(walker[1].text, /declined because the statement asks for a count of paths/);
+  // The details name FrontierNfa and the rung is the walker: the page says why that is no contradiction.
+  assert.match(walker[1].text, /^The details say strategy: FrontierNfa and kernel\.rung says walker\. The two do not contradict each other: .* kernel\.rung names the one that ran\.$/);
+  assert.match(walker[2].text, /declined because the statement asks for a count of paths/);
   const frontier = readings(planModel(plans.frontier.plan).operators[1]);
   assert.equal(frontier.length, 1);
   assert.match(frontier[0].text, /^The frontier rung ran this pattern: .* 32,940 edge visits in 4 levels\. Its work is bounded by those pairs, not by the number of paths\.$/);
@@ -62,7 +64,25 @@ test('what the fields say in plain words, each with the decision record it is re
   // An operator that ran no pattern gets no sentence; a reason the page does not know is repeated, not explained.
   assert.deepEqual(readings(planModel(plans.walker.plan).operators[0]), []);
   const odd = planModel(plans.walker.plan).operators[1]; odd.frontierDecline = 'something-new'; odd.kernel = 'hub-star';
-  assert.deepEqual(readings(odd).map((r) => r.text), ['The frontier rung declined, and Relate gives the reason as something-new.']);
+  assert.deepEqual(readings(odd).map((r) => r.text).slice(-1), ['The frontier rung declined, and Relate gives the reason as something-new.']);
+  // Where the details and the rung agree, or the details name no strategy of that kind, nothing is said about it.
+  assert.ok(!frontier.some((r) => /do not contradict/.test(r.text)));
+  const plain = planModel(plans.walker.plan).operators[1]; plain.details = '(:Airport)-[:ROUTE]->(b), strategy: MorselPipeline';
+  assert.ok(!readings(plain).some((r) => /do not contradict/.test(r.text)));
+});
+
+test('what Relate did, in one line, from the fields of a profiled plan', () => {
+  assert.equal(whatRan(plans.walker.plan), 'What Relate did, from its plan: the per-row walker ran the pattern, in 11,880 hop expansions (the frontier rung declined: path-count).');
+  assert.equal(whatRan(plans.frontier.plan), 'What Relate did, from its plan: the frontier rung ran the pattern, with 32,940 edge visits in 4 levels.');
+  // A plan that was only explained says nothing about a rung, and neither does a plan with no pattern.
+  assert.equal(whatRan(plans.openingExplained.plan), null);
+  assert.equal(whatRan(plans.createExplained.plan), null);
+  assert.equal(whatRan(null), null);
+  // A rung the page has no words for is named as Relate names it; a counter that is absent is not invented.
+  const odd = structuredClone(plans.walker.plan); odd.root.children[0].actual.kernel = { rung: 'hub-star', hops: null }; odd.root.children[0].actual.frontier_decline = null;
+  assert.equal(whatRan(odd), 'What Relate did, from its plan: the rung hub-star ran the pattern.');
+  const bare = structuredClone(plans.walker.plan); bare.root.children[0].actual.hops = 0;
+  assert.match(whatRan(bare), /the per-row walker ran the pattern \(the frontier rung declined/);
 });
 
 test('fused operators point at the operator they were fused into and did not run on their own', () => {

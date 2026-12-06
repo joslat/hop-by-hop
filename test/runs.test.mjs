@@ -2,7 +2,7 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
-import { differences, engineStopped, facts, firstLine, haltedAt, heaviest, median, remedyOutcome, show, stoppedWords } from '../docs/js/runs.js';
+import { differences, engineStopped, facts, firstLine, haltedAt, heaviest, median, remedyOutcome, show, stoppedWords, suggestionOutcome } from '../docs/js/runs.js';
 
 const plans = JSON.parse(readFileSync(new URL('./fixtures/plans.json', import.meta.url), 'utf8'));
 /** A run record as the pipeline makes it, from a captured envelope. */
@@ -87,6 +87,22 @@ test('how a run that did not end, or that the person stopped, is named', () => {
   assert.equal(stoppedWords(stopped('limit')), 'stopped after 2.3 s');
   assert.equal(haltedAt({ halted: 'repeat' }), 'while the statement was being run again');
   assert.equal(haltedAt({ halted: null }), null);
+});
+
+test('the page\'s suggestion run as B: two different questions, said from the two records', () => {
+  const a = record(plans.walker, { id: 7, rowsTotal: 1 }), b = record(plans.frontier, { id: 8, rowsTotal: 1 });
+  a.profile.rows = [{ paths: 856757 }]; a.profile.execute_ms = 9840; b.profile.rows = [{ distinct_x: 2792 }]; b.profile.execute_ms = 17;
+  assert.equal(suggestionOutcome(a, b).text, 'Two different questions, so this is not a before and after. Run 7 (A) counted paths: 856,757. Run 8 (B) counted the distinct nodes at the ends of those paths: 2,792. A: kernel.rung walker, execute_ms 9.84 s. B: kernel.rung frontier-nfa, execute_ms 17.0 ms.');
+  // A run that was stopped has no number and no rung: neither is made up.
+  const stopped = { id: 9, status: 'stopped', stopped: { status: 'stopped', reason: 'limit', afterMs: 20010, limitMs: 20000 }, profile: null, rowsTotal: 0 };
+  assert.match(suggestionOutcome(a, stopped).text, /Run 9 \(B\) counted the distinct nodes at the ends of those paths\. A: kernel\.rung walker, execute_ms 9\.84 s\. B: stopped after 20\.0 s\.$/);
+});
+
+test('the parameters of a run are one of its facts, and differ when they differ', () => {
+  const a = record(plans.walker, { params: { from: 'ZRH' } }), b = record(plans.walker, { params: { from: 'GKA' } }), c = record(plans.walker, { params: null });
+  assert.deepEqual(differences(a, b).find((row) => row.label === 'parameters'), { label: 'parameters', a: '{"from":"ZRH"}', b: '{"from":"GKA"}', differs: true });
+  assert.equal(differences(a, a).find((row) => row.label === 'parameters').differs, false);
+  assert.equal(differences(c, c).find((row) => row.label === 'parameters'), undefined);
 });
 
 test('how a fact is written', () => {

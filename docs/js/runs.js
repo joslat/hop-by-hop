@@ -56,6 +56,7 @@ export function facts(record) {
     ['frontier.edge_visits', frontier('edge_visits')],
     ['frontier.levels', frontier('levels')],
     ['db_hits', counter('db_hits')],
+    ['parameters', record.params ? JSON.stringify(record.params) : null],
     ['notices', (e ?? record.explain)?.notifications?.length ? [...new Set((e ?? record.explain).notifications.map((n) => n.title))].join(', ') : 'none'],
     // Paths of a result that join are lit as one journey: the count is of the paths, and the journeys are named.
     ['paths lit', !record.lens?.paths ? null : record.lens.joined
@@ -71,6 +72,20 @@ export function differences(a, b) {
   const fa = new Map(facts(a)), fb = new Map(facts(b));
   return [...fa.keys()].map((label) => ({ label, a: fa.get(label), b: fb.get(label), differs: JSON.stringify(fa.get(label)) !== JSON.stringify(fb.get(label)) }))
     .filter((row) => row.a !== null || row.b !== null);
+}
+
+/**
+ * What is said over two runs when the second is the page's suggestion for the first: that they ask different
+ * questions, what each counted, and how Relate ran each, from the two records.
+ */
+export function suggestionOutcome(a, b) {
+  // The one number a run returned: one row with one column that is a number; null otherwise.
+  const only = (r) => { const row = r.status === 'ok' && r.rowsTotal === 1 ? r.profile?.rows?.[0] : null; const values = row ? Object.values(row) : []; return values.length === 1 && typeof values[0] === 'number' ? values[0] : null; };
+  const rung = (r) => (r.profile?.plan ? planModel(r.profile.plan).operators.find((o) => o.kernel)?.kernel ?? null : null);
+  const how = (r) => (r.profile ? `${rung(r) ? `kernel.rung ${rung(r)}, ` : ''}execute_ms ${ms(r.profile.execute_ms)}` : r.status === 'stopped' ? stoppedWords(r) : r.status);
+  const na = only(a), nb = only(b);
+  return { text: `Two different questions, so this is not a before and after. Run ${a.id} (A) counted paths${na === null ? '' : `: ${number(na)}`}. `
+    + `Run ${b.id} (B) counted the distinct nodes at the ends of those paths${nb === null ? '' : `: ${number(nb)}`}. A: ${how(a)}. B: ${how(b)}.` };
 }
 
 /** A fact's value as text: times in milliseconds, counts with separators, nothing as a dash. */

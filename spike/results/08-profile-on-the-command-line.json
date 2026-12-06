@@ -1,0 +1,20 @@
+{
+  "about": "One run of Relate's command line with PROFILE, read-only, on demo/flights.rl. The plan line is Relate's own text.",
+  "date": "2026-12-06",
+  "relate": "Relate v1.5.0\nLicense: Apache 2.0 (binary)",
+  "command": "node tools/query.mjs --profile \"MATCH (:Airport {iata: 'ZRH'})-[:ROUTE]->{1,3}(x:Airport) RETURN count(*) AS n\"",
+  "statement": "MATCH (:Airport {iata: 'ZRH'})-[:ROUTE]->{1,3}(x:Airport) RETURN count(*) AS n",
+  "rows": [
+    {
+      "n": 856757
+    }
+  ],
+  "operator": "Expand",
+  "details": "(:Airport)-[:ROUTE*1..3]->(x:Airport), strategy: FrontierNfa  [kernel walker]  [frontier-declined path-count]",
+  "pattern": "(:Airport)-[:ROUTE*1..3]->(x:Airport)",
+  "marks": [
+    "[kernel walker]",
+    "[frontier-declined path-count]"
+  ],
+  "executeMs": 1483
+}

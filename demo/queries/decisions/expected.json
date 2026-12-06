@@ -1,0 +1,120 @@
+{
+ "store": "demo/decisions.rl",
+ "relate": "1.5.0",
+ "answers": [
+  {
+   "n": 1,
+   "file": "01-what-d9-rests-on.cypher",
+   "rowCount": 8,
+   "rows": [
+    {
+     "decision": "D7 cache 10 s",
+     "steps": 1
+    },
+    {
+     "decision": "D8 alert at 3",
+     "steps": 1
+    },
+    {
+     "decision": "D5 retry thrice",
+     "steps": 2
+    },
+    {
+     "decision": "D6 prices uncached",
+     "steps": 2
+    },
+    {
+     "decision": "D2 cache reads",
+     "steps": 3
+    },
+    {
+     "decision": "D3 retry twice",
+     "steps": 3
+    },
+    {
+     "decision": "D4 cache 60 s",
+     "steps": 3
+    },
+    {
+     "decision": "D1 one store",
+     "steps": 4
+    }
+   ]
+  },
+  {
+   "n": 2,
+   "file": "02-work-under-a-replaced-decision.cypher",
+   "rowCount": 4,
+   "rows": [
+    {
+     "task": "T1 prices",
+     "followed": "D4 cache 60 s",
+     "replacedBy": "D7 cache 10 s"
+    },
+    {
+     "task": "T2 search",
+     "followed": "D3 retry twice",
+     "replacedBy": "D5 retry thrice"
+    },
+    {
+     "task": "T2 search",
+     "followed": "D4 cache 60 s",
+     "replacedBy": "D7 cache 10 s"
+    },
+    {
+     "task": "T6 import",
+     "followed": "D3 retry twice",
+     "replacedBy": "D5 retry thrice"
+    }
+   ]
+  },
+  {
+   "n": 3,
+   "file": "03-who-approved-what-d9-rests-on.cypher",
+   "rowCount": 2,
+   "rows": [
+    {
+     "role": "owner",
+     "decisions": 6
+    },
+    {
+     "role": "reviewer",
+     "decisions": 3
+    }
+   ]
+  },
+  {
+   "n": 4,
+   "file": "04-from-a-task-to-the-first-decision.cypher",
+   "rowCount": 1,
+   "note": "the rows hold graph values: only their number is kept"
+  },
+  {
+   "n": 5,
+   "file": "05-chains-of-precedent.cypher",
+   "rowCount": 5,
+   "rows": [
+    {
+     "steps": 1,
+     "chains": 10
+    },
+    {
+     "steps": 2,
+     "chains": 9
+    },
+    {
+     "steps": 3,
+     "chains": 7
+    },
+    {
+     "steps": 4,
+     "chains": 4
+    },
+    {
+     "steps": 5,
+     "chains": 1
+    }
+   ]
+  }
+ ]
+}

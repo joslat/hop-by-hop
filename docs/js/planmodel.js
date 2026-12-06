@@ -107,11 +107,34 @@ export function readings(op) {
   if (op.kernel === 'walker') out.push({ ...RUNGS, text: `The per-row walker ran this pattern: it follows paths one at a time${counters.hops ? `, here in ${number(counters.hops)} hop expansions` : ''}. It is the rung Relate uses when every other one declines.` });
   else if (op.kernel === 'frontier-nfa') out.push({ ...FRONTIER, text: `The frontier rung ran this pattern: it advances level by level over distinct (node, state) pairs${frontier.edge_visits ? `, here with ${number(frontier.edge_visits)} edge visits${frontier.levels ? ` in ${number(frontier.levels)} levels` : ''}` : ''}. Its work is bounded by those pairs, not by the number of paths.` });
   else if (op.kernel === 'chain') out.push({ ...RUNGS, text: `The chain rung ran this pattern as a fixed number of hops${op.kernelHops ? ` (${number(op.kernelHops)})` : ''}.` });
+  // The details name one strategy and kernel.rung another: said only for that case, and only what ADR-0538 says.
+  if (op.kernel && op.kernel !== 'frontier-nfa' && /strategy: FrontierNfa/.test(op.details)) out.push({ ...RUNGS, text: `The details say strategy: FrontierNfa and kernel.rung says ${op.kernel}. The two do not contradict each other: Relate chooses the rung while the statement runs, inside this one operator, so the plan's details read the same whichever rung runs. kernel.rung names the one that ran.` });
   if (op.frontierDecline) {
     const why = { 'path-count': 'because the statement asks for a count of paths; Relate enumerates the paths for that', 'full-enumeration': 'because the statement asks for the paths themselves; Relate enumerates them for that', cost: 'on cost', 'nfa-shape': 'on the shape of the pattern' }[op.frontierDecline];
     out.push({ ...DECLINES, text: why ? `The frontier rung declined ${why}.` : `The frontier rung declined, and Relate gives the reason as ${op.frontierDecline}.` });
   }
   return out;
+}
+
+/**
+ * How Relate ran each pattern of a profiled plan, as one line in the page's own words: the rung that served it
+ * and that rung's counters, from the fields the plan has (kernel.rung, hops, frontier.edge_visits,
+ * frontier.levels, kernel.hops, frontier_decline). Null for a plan that was not run, or that names no rung.
+ */
+export function whatRan(plan) {
+  if (!plan?.root) return null;
+  const model = planModel(plan);
+  const ran = model.operators.filter((op) => op.kernel);
+  if (!model.profiled || !ran.length) return null;
+  const said = ran.map((op) => {
+    const counters = Object.fromEntries(op.counters), frontier = Object.fromEntries(op.frontier);
+    const how = op.kernel === 'walker' ? `the per-row walker ran the pattern${counters.hops ? `, in ${number(counters.hops)} hop expansions` : ''}`
+      : op.kernel === 'frontier-nfa' ? `the frontier rung ran the pattern${frontier.edge_visits ? `, with ${number(frontier.edge_visits)} edge visits${frontier.levels ? ` in ${number(frontier.levels)} levels` : ''}` : ''}`
+        : op.kernel === 'chain' ? `the chain rung ran the pattern${op.kernelHops ? `, as ${number(op.kernelHops)} fixed hops` : ''}`
+          : `the rung ${op.kernel} ran the pattern`;
+    return `${ran.length > 1 ? `operator #${op.id}: ` : ''}${how}${op.frontierDecline ? ` (the frontier rung declined: ${op.frontierDecline})` : ''}`;
+  });
+  return `What Relate did, from its plan: ${said.join('; ')}.`;
 }
 
 /** True when every notice of an envelope sits on the operator its `operator_id` names. */

@@ -48,11 +48,23 @@
     <section class="col ask" aria-labelledby="ask-title">
       <label for="dataset">Data set</label>
       <select id="dataset" disabled></select>
+      <!-- Your own graph: a script of statements that builds it in a fresh store in this tab. Shown for that choice. -->
+      <div id="own" class="own" hidden>
+        <label for="script">Your script: Cypher statements that build a graph, separated by semicolons</label>
+        <textarea id="script" rows="7" spellcheck="false" autocapitalize="off" autocomplete="off"></textarea>
+        <div class="controls">
+          <button id="load-script" type="button" class="primary" disabled>Load it</button>
+          <button id="sample-script" type="button" disabled>Use a sample</button>
+        </div>
+        <div id="script-note" class="small" role="status" aria-live="polite"></div>
+      </div>
       <h2 id="ask-title"><span class="stepno">1</span> Ask</h2>
       <ol id="examples" class="examples" aria-label="Examples"></ol>
       <label for="statement">Statement</label>
       <textarea id="statement" rows="7" spellcheck="false" autocapitalize="off" autocomplete="off"></textarea>
       <p id="example-note" class="muted small"></p>
+      <label for="params">Parameters <span class="muted">(optional): a JSON object for the $names in the statement</span></label>
+      <textarea id="params" rows="1" spellcheck="false" autocapitalize="off" autocomplete="off" placeholder="{}"></textarea>
       <div class="controls">
         <button id="run" type="button" class="primary" disabled title="Ctrl+Enter">Run</button>
         <button id="explain" type="button" disabled>Explain only</button>
@@ -72,8 +84,10 @@
       <h2 id="graph-title"><span class="stepno">2</span> Graph</h2>
       <div class="mapwrap">
         <div id="map" role="img" aria-label="The graph as the store holds it, with the paths of the last run lit hop by hop. The table under it says the same in numbers."></div>
+        <!-- When a run lights nothing, or no hop, the reason is said here, directly under the map, never over it. -->
         <div id="mapmsg" class="mapmsg" role="status" aria-live="polite" hidden><strong></strong><span></span></div>
       </div>
+      <p id="hop-legend" class="hop-legend small" aria-label="The colour of each hop"></p>
       <div class="mapbar">
         <button id="play" type="button" disabled>Play</button>
         <button id="prev" type="button" disabled aria-label="Previous hop">◀ Hop</button>
@@ -89,13 +103,14 @@
         <label class="inline switch" for="rabbit"><input id="rabbit" type="checkbox"> Rabbit hops along</label>
       </div>
       <p id="hopstate" class="small" role="status" aria-live="polite"></p>
+      <p id="engine-line" class="small" role="status"></p>
       <p id="mapnote" class="small" role="status"></p>
       <details class="legend muted small">
         <summary>Every dot is a node and every line a relationship, read from the store. Press a node to ask from
           it. <span class="more">How to read the colours</span></summary>
-        <p>On a map, the grid is every 30 degrees. A lit line's colour is its hop, from the strongest for hop 1;
-          hops 5 and later share one colour. Its brightness is the number of lit paths that cross it at that hop, on
-          a logarithmic scale. A ring marks where the lit paths start. A hop of more than 6,000 relationships fades
+        <p>On a map, the grid is every 30 degrees. A lit line's colour is its hop: the five colours are shown under
+          the map, hop 1 the strongest, and hops 5 and later share the last. Its brightness is the number of lit
+          paths that cross it at that hop, on a logarithmic scale. A ring marks where the lit paths start. A hop of more than 6,000 relationships fades
           in whole instead of travelling. Drag to move; hold Ctrl and scroll to zoom.</p>
       </details>
       <h2><span class="stepno">3</span> Hops</h2>
@@ -107,6 +122,8 @@
     <section class="col report" aria-labelledby="report-title">
       <h2 id="report-title"><span class="stepno">3</span> Timings</h2>
       <div id="timings" class="panel"></div>
+      <!-- The page's own suggestion for the statement, when it has one. It is not one of Relate's notices. -->
+      <div id="suggestion" class="panel suggestion" hidden></div>
       <h2>Plan</h2>
       <div id="plan" class="panel"></div>
       <h2>Notices</h2>

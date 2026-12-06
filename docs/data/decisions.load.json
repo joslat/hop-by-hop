@@ -1,0 +1,51 @@
+{
+  "dataset": "decisions",
+  "about": "The fixed statements that fill a store with docs/data/decisions.json. The page runs them in the browser; data/build-store.mjs runs the same text through the relate command line to write demo/decisions.rl. Every value reaches the store as the parameter $rows.",
+  "steps": [
+    {
+      "name": "agents",
+      "rows": "agents",
+      "statement": "UNWIND $rows AS r CREATE (:Agent {name: r.name, x: r.x, y: r.y})"
+    },
+    {
+      "name": "roles",
+      "rows": "roles",
+      "statement": "UNWIND $rows AS r CREATE (:Role {name: r.name, x: r.x, y: r.y})"
+    },
+    {
+      "name": "decisions",
+      "rows": "decisions",
+      "statement": "UNWIND $rows AS r CREATE (:Decision {key: r.key, name: r.name, day: r.day, x: r.x, y: r.y})"
+    },
+    {
+      "name": "tasks",
+      "rows": "tasks",
+      "statement": "UNWIND $rows AS r CREATE (:Task {key: r.key, name: r.name, x: r.x, y: r.y})"
+    },
+    {
+      "name": "cites",
+      "rows": "cites",
+      "statement": "UNWIND $rows AS r MATCH (a:Decision {key: r.a}) MATCH (b:Decision {key: r.b}) CREATE (a)-[:CITES]->(b)"
+    },
+    {
+      "name": "supersedes",
+      "rows": "supersedes",
+      "statement": "UNWIND $rows AS r MATCH (a:Decision {key: r.a}) MATCH (b:Decision {key: r.b}) CREATE (a)-[:SUPERSEDES]->(b)"
+    },
+    {
+      "name": "proposed",
+      "rows": "proposed",
+      "statement": "UNWIND $rows AS r MATCH (a:Agent {name: r.agent}) MATCH (b:Decision {key: r.decision}) CREATE (a)-[:PROPOSED]->(b)"
+    },
+    {
+      "name": "approved",
+      "rows": "approved",
+      "statement": "UNWIND $rows AS r MATCH (a:Role {name: r.role}) MATCH (b:Decision {key: r.decision}) CREATE (a)-[:APPROVED]->(b)"
+    },
+    {
+      "name": "followed",
+      "rows": "followed",
+      "statement": "UNWIND $rows AS r MATCH (a:Task {key: r.task}) MATCH (b:Decision {key: r.decision}) CREATE (a)-[:FOLLOWED]->(b)"
+    }
+  ]
+}

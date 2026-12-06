@@ -87,6 +87,28 @@ const handlers = {
     return { envelope, rowsTotal, jsonLength: text.length, wallMs, rendered, resultPaths };
   },
 
+  /**
+   * Runs a script's statements in order on a scratch store of its own, to learn whether Relate accepts each of
+   * them before the page fills a new store with them. The store in use is not touched. Stops at the first
+   * statement Relate refuses and says which it was, with Relate's message.
+   */
+  check({ statements }) {
+    const started = performance.now();
+    const scratch = new RelateDb();
+    // As in run: if execute throws, the engine itself stopped, and the page replaces this worker.
+    const ask = (statement) => { try { return JSON.parse(scratch.execute(statement, null)); } catch (error) { throw Object.assign(new Error(String(error?.message ?? error)), { engineStopped: !(error instanceof SyntaxError) }); } };
+    try {
+      for (let i = 0; i < statements.length; i++) {
+        const envelope = ask(statements[i]);
+        if (envelope.error) return { ok: false, at: i + 1, of: statements.length, error: typeof envelope.error === 'string' ? envelope.error : JSON.stringify(envelope.error), ms: performance.now() - started };
+      }
+      return { ok: true, statements: statements.length, ms: performance.now() - started,
+        counts: { nodes: ask('MATCH (n) RETURN count(n) AS n').rows[0].n, relationships: ask('MATCH ()-[r]->() RETURN count(r) AS n').rows[0].n } };
+    } finally {
+      try { scratch.free(); } catch { /* a store whose engine stopped cannot be freed; the worker is replaced */ }
+    }
+  },
+
   /** Runs a script of statements; Relate stops after the first error. Also returns Relate's own rendering. */
   script({ text }) {
     const started = performance.now();

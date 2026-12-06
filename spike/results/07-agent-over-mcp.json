@@ -1,0 +1,42 @@
+{
+  "about": "A coding agent asked demo/flights.rl a question over Relate's MCP server. One run; an agent may word its statements differently on another run.",
+  "date": "2026-12-06",
+  "agent": "Claude Code 2.1.337, run without a person (claude -p)",
+  "model": "claude-fable-5-2",
+  "server": "relate serve -d demo/flights.rl --read-only --mcp stdio, started by .mcp.json through tools/serve-mcp.mjs",
+  "allowedTools": [
+    "read_cypher",
+    "get_schema"
+  ],
+  "question": "You are connected to an MCP server named \"flights\": it is the Relate graph database serving a graph of airports and the direct routes between them, read-only. Use only that server. First read the schema. Then answer with Cypher: starting from the airport whose iata code is ZRH, how many different airports can be reached with one or two flights, and how many paths of one or two flights are there? Reply with the two numbers and the Cypher statements you ran, and nothing else.",
+  "calls": [
+    {
+      "tool": "get_schema",
+      "input": {},
+      "answer": "{\"Airport\":{\"type\":\"node\",\"count\":7698,\"properties\":{\"altitude\":{\"type\":\"Integer\"},\"city\":{\"type\":\"String\"},\"country\":{\"type\":\"String\"},\"iata\":{\"type\":\"String\"},\"icao\":{\"type\":\"String\"},\"id\":{\"type\":\"Integer\"},\"lat\":{\"type\":\"Float\"},\"lon\":{\"type\":\"Float\"},\"name\":{\"type\":\"String\"}},\"relationships\":{\"ROUTE\":{\"direction\":\"out\",\"labels\":[\"Airport\"],\"properties\":{\"km\":{\"type\":\"Integer\"},\"listings\":{\"type\":\"Integer\"}}}}}}"
+    },
+    {
+      "tool": "read_cypher",
+      "input": {
+        "statement": "MATCH p = (a:Airport {iata: 'ZRH'})-[:ROUTE*1..2]->(b:Airport) RETURN count(DISTINCT b) AS airports, count(p) AS paths"
+      },
+      "answer": "{\"columns\":[\"airports\",\"paths\"],\"columnTypes\":[\"INTEGER\",\"INTEGER\"],\"rows\":[{\"airports\":1555,\"paths\":11880}],\"stats\":{\"nodes_created\":0,\"nodes_deleted\":0,\"relationships_created\":0,\"relationships_deleted\":0,\"properties_set\":0,\"labels_added\":0,\"labels_removed\":0,\"indexes_added\":0,\"indexes_removed\":0,\"constraints_added\":0,\"constraints_removed\":0},\"notifications\":[{\"code\":\"Relate.Notification.Statement.MissingIndex\",\"gql_status\":\"03C91\",\"severity\":\"INFORMATION\",\"category\":\"PERFORMANCE\",\"title\":\"Missing index\",\"description\":\"the equality predicate on iata filters :Airport without a range index on (:Airport {iata})\",\"remedy\":\"CREATE INDEX relate_Airport__iata FOR (n:Airport) ON (n.iata)\",\"operator_id\":1}],\"elapsed_ms\":109.9512,\"parse_ms\":0.08839999999999999,\"plan_ms\":0.0522,\"execute_ms\":109.78980000000001,\"lex_parse_ms\":0.0176,\"rewrite_ms\":0.0034000000000000002,\"lower_ms\":0.0359,\"result_genera … (1965 characters)"
+    },
+    {
+      "tool": "read_cypher",
+      "input": {
+        "statement": "MATCH p = (a:Airport {iata: 'ZRH'})-[:ROUTE*1..2]->(b:Airport) WHERE b <> a RETURN count(DISTINCT b) AS airports, count(p) AS paths"
+      },
+      "answer": "{\"columns\":[\"airports\",\"paths\"],\"columnTypes\":[\"INTEGER\",\"INTEGER\"],\"rows\":[{\"airports\":1554,\"paths\":11744}],\"stats\":{\"nodes_created\":0,\"nodes_deleted\":0,\"relationships_created\":0,\"relationships_deleted\":0,\"properties_set\":0,\"labels_added\":0,\"labels_removed\":0,\"indexes_added\":0,\"indexes_removed\":0,\"constraints_added\":0,\"constraints_removed\":0},\"notifications\":[{\"code\":\"Relate.Notification.Statement.MissingIndex\",\"gql_status\":\"03C91\",\"severity\":\"INFORMATION\",\"category\":\"PERFORMANCE\",\"title\":\"Missing index\",\"description\":\"the equality predicate on iata filters :Airport without a range index on (:Airport {iata})\",\"remedy\":\"CREATE INDEX relate_Airport__iata FOR (n:Airport) ON (n.iata)\",\"operator_id\":1}],\"elapsed_ms\":103.3565,\"parse_ms\":0.14889999999999998,\"plan_ms\":0.054799999999999995,\"execute_ms\":103.1339,\"lex_parse_ms\":0.019,\"rewrite_ms\":0.004,\"lower_ms\":0.09380000000000001,\"result_genera … (2005 characters)"
+    },
+    {
+      "tool": "read_cypher",
+      "input": {
+        "statement": "MATCH (a:Airport {iata: 'ZRH'}) RETURN count(a) AS zrh_nodes"
+      },
+      "answer": "{\"columns\":[\"zrh_nodes\"],\"columnTypes\":[\"INTEGER\"],\"rows\":[{\"zrh_nodes\":1}],\"stats\":{\"nodes_created\":0,\"nodes_deleted\":0,\"relationships_created\":0,\"relationships_deleted\":0,\"properties_set\":0,\"labels_added\":0,\"labels_removed\":0,\"indexes_added\":0,\"indexes_removed\":0,\"constraints_added\":0,\"constraints_removed\":0},\"notifications\":[{\"code\":\"Relate.Notification.Statement.MissingIndex\",\"gql_status\":\"03C91\",\"severity\":\"INFORMATION\",\"category\":\"PERFORMANCE\",\"title\":\"Missing index\",\"description\":\"the equality predicate on iata filters :Airport without a range index on (:Airport {iata})\",\"remedy\":\"CREATE INDEX relate_Airport__iata FOR (n:Airport) ON (n.iata)\",\"operator_id\":1}],\"elapsed_ms\":0.41459999999999997,\"parse_ms\":0.06830000000000001,\"plan_ms\":0.0386,\"execute_ms\":0.29369999999999996,\"lex_parse_ms\":0.0145,\"rewrite_ms\":0.0028,\"lower_ms\":0.0265,\"result_generation_ms\":0.0007999999999999999,\"plan … (1865 characters)"
+    }
+  ],
+  "lastMessage": "**1554** airports, **11744** paths (not counting flights that come back to ZRH).\n\nIf the 136 two-flight round trips ZRH → X → ZRH are counted, the numbers are 1555 airports (ZRH itself included) and 11880 paths.\n\nStatements run, after reading the schema with `get_schema`:\n\n```cypher\nMATCH p = (a:Airport {iata: 'ZRH'})-[:ROUTE*1..2]->(b:Airport)\nWHERE b <> a\nRETURN count(DISTINCT b) AS airports, count(p) AS paths\n```\n→ 1554, 11744\n\n```cypher\nMATCH p = (a:Airport {iata: 'ZRH'})-[:ROUTE*1..2]->(b:Airport)\nRETURN count(DISTINCT b) AS airports, count(p) AS paths\n```\n→ 1555, 11880\n\n```cypher\nMATCH (a:Airport {iata: 'ZRH'}) RETURN count(a) AS zrh_nodes\n```\n→ 1",
+  "storeUnchanged": true
+}

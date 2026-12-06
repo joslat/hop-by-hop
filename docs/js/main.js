@@ -1,14 +1,20 @@
 // Wires the page: starts Relate on a worker, fills the store, draws the graph as read back from the store, runs
 // a statement (EXPLAIN, PROFILE, then the lens) and hands the run record to the map and the panels. Every run is
-// kept, so that two can be put side by side; a notice's remedy is applied with a before and an after.
-import { decode, encode } from './address.js';
+// kept, so that two can be put side by side; a notice's remedy is applied with a before and an after. The reader
+// can also bring a graph of their own, as a script of statements that builds it in a fresh store in this tab.
+import { decode, encode, MAX_PARAMS, MAX_SCRIPT } from './address.js';
 import { Engine } from './engine.js';
 import { number } from './format.js';
 import { hopModel } from './hops.js';
-import { GraphMap, hopColor } from './map.js';
+import { nodeName, PER_RING } from './layout.js';
+import { GraphMap, HOP_STEPS, hopColor, MOST_PLACED } from './map.js';
+import { paramsText, parseParams } from './params.js';
 import { indexesOf, runStatement } from './pipeline.js';
-import { engineStopped, haltedAt, remedyOutcome } from './runs.js';
-import { el, renderCompare, renderHops, renderNotices, renderPlan, renderResult, renderRuns, renderTimings } from './views.js';
+import { whatRan } from './planmodel.js';
+import { engineStopped, haltedAt, remedyOutcome, suggestionOutcome } from './runs.js';
+import { splitScript } from './script.js';
+import { suggestDistinctEnds } from './suggest.js';
+import { el, renderCompare, renderHops, renderNotices, renderPlan, renderResult, renderRuns, renderSuggestion, renderTimings } from './views.js';
 
 const $ = (id) => document.getElementById(id);
 const REPEATS = 5;
@@ -20,6 +26,7 @@ const state = {
   opening: false,     // a data set is being opened: its files are loading or its store is filling
   dataset: null,      // the entry of data/datasets.json in use
   tables: null,       // the data file's tables, as sent to the store
+  script: '',         // for "Your own graph": the script the store was built from; kept while another data set is open
   examples: [],
   current: null,      // the run record on screen
   graph: null,        // a promise of the graph as read back from the store: { nodes, ends, rels }
@@ -27,7 +34,7 @@ const state = {
   selected: null,     // the operator number marked in the plan
   lighting: { hop: 0, hops: 0, playing: false, done: true, fading: false },
   pinA: null, pinB: null,   // the ids of the two runs put side by side
-  outcome: null,      // what applying a remedy did: { a, b, remedy, text, ... } for the runs it compared
+  outcome: null,      // what is said over two runs side by side: { a, b, text, ... }, after a remedy or a suggestion
   baseIndexes: null,  // the indexes the data set ships with
   indexes: null,      // the indexes in the store now
   added: new Map(),   // index name → the applied statement that created it
@@ -38,7 +45,7 @@ const state = {
 function describe(node, firstReached) {
   if (!node) return [];
   const p = node.properties;
-  const lines = [String(p.name ?? p.title ?? `${node.labels.join(':')} ${node.id}`)];
+  const lines = [nodeName(node) ?? `${node.labels.join(':')} ${node.id}`];
   const place = [p.iata ?? p.icao, [p.city, p.country].filter(Boolean).join(', ')].filter(Boolean).join(' · ');
   lines.push(place || node.labels.map((l) => ':' + l).join(''));
   if (firstReached === 0) lines.push('A start of the lit paths');
@@ -48,16 +55,31 @@ function describe(node, firstReached) {
 }
 
 /**
- * Pressing a node on the map asks the data set's question from it. The statement is the data set's own text
- * with the node's code (checked against a pattern) or its whole-number id put in; it is shown in the box and run.
+ * Pressing a node on the map asks the data set's question from it. The statement is the data set's own text;
+ * the node it starts from is given as a parameter, never written into the statement: its code (checked against
+ * a pattern), or else its whole-number id property. Both go into their boxes, and the statement is run.
+ *
+ * For a graph the reader brought (`byId`), the page cannot know a property to find a node by, so the statement
+ * says WHERE id(a) = $from and the parameter is the id the store gave the node. That is a number the store
+ * returned in its snapshot, it is used only to read, and it is shown in the parameters box.
+ *
+ * A data set's entry gives `statement` with the parameter in it and `param`, its name; `fallbackStatement` is
+ * the statement for the fallback property. An older entry whose statement has the word KEY in a property map is
+ * still read: KEY becomes "<property>: $from".
  */
 function askFrom(node) {
   const ask = state.dataset?.askFrom;
   if (!ask || !node || !state.ready || state.busy) return;
+  const name = ask.param ?? 'from';
+  const keyed = (property) => (ask.statement.includes('KEY') ? ask.statement.replace('KEY', () => `${property}: $${name}`) : null);
   const code = node.properties[ask.property], id = node.properties[ask.fallbackProperty];
-  const key = typeof code === 'string' && new RegExp(ask.pattern).test(code) ? `${ask.property}: '${code}'` : Number.isInteger(id) ? `${ask.fallbackProperty}: ${id}` : null;
-  if (key === null) return;
-  setStatement(ask.statement.replace('KEY', key));
+  let statement = null, value = null;
+  if (ask.byId) { if (Number.isInteger(node.id)) { statement = ask.statement; value = node.id; } }
+  else if (typeof code === 'string' && new RegExp(ask.pattern).test(code)) { statement = keyed(ask.property) ?? ask.statement; value = code; }
+  else if (Number.isInteger(id)) { statement = ask.fallbackStatement ?? keyed(ask.fallbackProperty); value = id; }
+  if (statement === null) return;
+  setStatement(statement);
+  setParams({ [name]: value });
   run();
 }
 
@@ -94,7 +116,7 @@ function setControls() {
   $('run').disabled = !idle; $('explain').disabled = !idle; $('repeat').disabled = !idle;
   $('stop').disabled = !state.busy;
   $('dataset').disabled = !idle;
-  for (const button of document.querySelectorAll('#examples button, #notices .apply, #indexes button')) button.disabled = !idle;
+  for (const button of document.querySelectorAll('#examples button, #notices .apply, #indexes button, #suggestion button, #own button')) button.disabled = !idle;
 }
 
 engine.addEventListener('state', ({ detail }) => {
@@ -125,8 +147,16 @@ function readGraph() {
   state.graph = engine.snapshot().then((snapshot) => {
     const graph = { nodes: new Map(snapshot.nodes.map((n) => [n.id, n])), ends: new Map(snapshot.rels.map((r) => [r.id, [r.start, r.end]])), rels: snapshot.rels, ms: snapshot.ms };
     graph.notDrawn = map.setGraph(graph);
+    const drawn = map.stats();
+    // No node says where it is: the page placed them itself, and says that the places mean nothing.
+    if (drawn.kind === 'circle') {
+      $('mapnote').textContent = `No node of this graph says where it is (no lat and lon, no x and y), so the page put the nodes on ${drawn.nodes > PER_RING ? 'circles' : 'a circle'}, in the order Relate returned them. The positions mean nothing: only the nodes and the lines between them are data.`
+        + (graph.notDrawn ? ` The store holds ${number(graph.nodes.size)} nodes: the first ${number(MOST_PLACED)} are drawn, with the relationships between them.` : '')
+        + (drawn.named ? '' : ' Point at a node to read its name.');
+      return graph;
+    }
     // A relationship that touches a node without a position has nowhere to be drawn either.
-    const one = graph.notDrawn === 1, undrawn = graph.rels.length - map.stats().relationships;
+    const one = graph.notDrawn === 1, undrawn = graph.rels.length - drawn.relationships;
     $('mapnote').textContent = graph.notDrawn ? `${number(graph.notDrawn)} of the store's ${number(graph.nodes.size)} nodes ${one ? 'has' : 'have'} no position (lat and lon, or x and y) and ${one ? 'is' : 'are'} not drawn`
       + `${undrawn ? `, nor ${undrawn === 1 ? 'is the 1 relationship that touches' : `are the ${number(undrawn)} relationships that touch`} ${one ? 'it' : 'them'}` : ''}.` : '';
     return graph;
@@ -172,11 +202,29 @@ function draw() {
   const record = state.current;
   renderTimings($('timings'), record);
   renderPlan($('plan'), record, { selected: state.selected, onSelect: (id) => { state.selected = id; draw(); } });
+  renderSuggestion($('suggestion'), record, { onRun: runSuggestion });
   renderNotices($('notices'), record, { onSelect: selectOperator, onApply: applyRemedy });
+  $('engine-line').textContent = engineLine(record);
   drawHops();
   renderResult($('result'), record);
   drawRuns();
   setControls();
+}
+
+/**
+ * What Relate did with the pattern, in one line by the map, from its profiled plan (planmodel.js); and, when
+ * there were more paths than the page lights, that the map shows the first of them and not all.
+ */
+function engineLine(record) {
+  const did = whatRan(record?.profile?.plan), lens = record?.lens;
+  const capped = lens?.capped ? `The map shows the first ${number(lens.paths.length)} paths, not all of them.` : '';
+  return [did, capped].filter(Boolean).join(' ');
+}
+
+/** The colour of each hop, under the map: the same five steps the map and the hop table use. */
+function drawLegend() {
+  $('hop-legend').replaceChildren('A lit line\'s colour is its hop:',
+    ...Array.from({ length: HOP_STEPS }, (_, i) => el('span', { 'data-hop': i + 1 }, el('i', { class: 'swatch', style: `background: ${hopColor(i + 1)}`, 'aria-hidden': 'true' }), i + 1 < HOP_STEPS ? `hop ${i + 1}` : `hop ${i + 1} and later`)));
 }
 
 /** The controls under the map and the line that says where the lighting is. */
@@ -196,7 +244,7 @@ function drawLighting() {
 }
 
 /**
- * What to say over the map when a run gives no hop to play: [headline, explanation], or null when hops play.
+ * What to say under the map when a run gives no hop to play: [headline, explanation], or null when hops play.
  * A run that lights nothing looks like a run that did nothing, so the reason is said where the reader looks.
  */
 function mapMessage(record) {
@@ -220,7 +268,7 @@ function mapMessage(record) {
   return null;
 }
 
-/** Puts a finished run's paths on the map, or says over the map why there are none. */
+/** Puts a finished run's paths on the map, or says under the map why there are none. */
 function light(record) {
   if (record?.hops) map.setPaths(record.hops);
   else if (record?.lens?.source === 'elements') map.setElements({ nodes: record.lens.nodes, rels: record.lens.rels });
@@ -236,7 +284,8 @@ function showRun(id) {
   if (!record || state.busy) return;
   state.current = record; state.selected = null;
   setStatement(record.statement);
-  setAddress(record.statement);
+  setParams(record.params);
+  setAddress(record);
   draw();
   light(record);
   say(`Showing run ${record.id} again. Nothing was run.`);
@@ -261,13 +310,22 @@ function setStatement(statement) {
   $('example-note').textContent = exampleOf(statement)?.shows ?? '';
 }
 
-/** Makes the address carry the question on screen, so that copying it shares the question. */
-function setAddress(statement) {
-  const example = exampleOf(statement);
-  const fragment = encode({ dataset: state.dataset.name, ...(example ? { example: example.n } : { statement }) });
+/** Puts parameters in their box: an object, or nothing. */
+function setParams(params) { $('params').value = paramsText(params); $('params').removeAttribute('aria-invalid'); }
+
+/**
+ * Makes the address carry the question of a run, so that copying it shares the question: the data set, the
+ * statement or its example, its parameters, and for a graph of the reader's own the script that built it.
+ * What is too long to carry is not carried in part: the page says which it was, and there is no link.
+ */
+function setAddress(record) {
+  const example = exampleOf(record.statement), own = state.dataset.name === OWN, params = paramsText(record.params);
+  const fragment = encode({ dataset: state.dataset.name, script: own ? state.script : null, params, ...(example ? { example: example.n } : { statement: record.statement }) });
   history.replaceState(null, '', fragment ?? location.pathname + location.search);
   $('share').disabled = fragment === null;
-  $('share-note').textContent = fragment === null ? 'This statement is too long for a link.' : '';
+  $('share-note').textContent = fragment !== null ? ''
+    : own && state.script.length > MAX_SCRIPT ? `The script is too long to share in a link: it has ${number(state.script.length)} characters, and a link carries ${number(MAX_SCRIPT)}.`
+      : params.length > MAX_PARAMS ? 'The parameters are too long for a link.' : 'This statement is too long for a link.';
 }
 
 // ---- Running ------------------------------------------------------------------------------------------------
@@ -280,7 +338,11 @@ async function run({ explainOnly = false, repeat = 1, label = null, held = false
   if (phrase?.statement) { setStatement(phrase.statement); $('example-note').textContent = phrase.says; }
   const text = $('statement').value;
   if (!text.trim()) return null;
-  const limitMs = Math.min(120, Math.max(1, Number($('limit').value) || 20)) * 1000;
+  // The parameters are read before anything runs: what is not a JSON object is said, and nothing is run.
+  const given = parseParams($('params').value);
+  $('params').toggleAttribute('aria-invalid', !given.ok);
+  if (!given.ok) { say(`Nothing was run. ${given.why}`); return null; }
+  const limitMs = limit();
   state.busy = true; state.selected = null; setControls();
   map.clearLit();
   $('mapmsg').hidden = true;
@@ -291,7 +353,7 @@ async function run({ explainOnly = false, repeat = 1, label = null, held = false
   say('Asking Relate to explain the statement…');
   let record;
   try {
-    record = await runStatement(engine, text, { limitMs, explainOnly, repeat, label, onStage: (name, partial) => {
+    record = await runStatement(engine, text, { limitMs, explainOnly, repeat, label, params: given.params, onStage: (name, partial) => {
       stage = name === 'repeating' ? `, run ${partial.repeats.length + 1} of ${repeat}` : name === 'lighting' ? ', asking for the paths to light' : '';
       state.current = partial; draw();
     } });
@@ -299,13 +361,15 @@ async function run({ explainOnly = false, repeat = 1, label = null, held = false
     if (wrote(record)) { $('changed').hidden = false; readGraph(); }
     if (record.lens?.paths) record.hops = hopModel(record.lens.paths, (await state.graph).ends);
     else if (record.lens) await state.graph;
+    // The page's own suggestion for this statement, if its plan and its text give one (suggest.js).
+    record.suggestion = record.status === 'ok' ? suggestDistinctEnds(record.statement, record.profile.plan) : null;
   } finally {
     clearInterval(ticker);
     if (!held) state.busy = false;
   }
   state.current = record;
   state.runs.push(record);
-  setAddress(record.statement);
+  setAddress(record);
   draw();
   light(record);
   const rows = `${number(record.rowsTotal)} ${record.rowsTotal === 1 ? 'row' : 'rows'}`;
@@ -318,6 +382,9 @@ async function run({ explainOnly = false, repeat = 1, label = null, held = false
     : `Run ${record.id} did not finish.`);
   return record;
 }
+
+/** The time limit of a run, from its box: 1 to 120 seconds. */
+const limit = () => Math.min(120, Math.max(1, Number($('limit').value) || 20)) * 1000;
 
 /** True when a run's statement changed the store, by the stats Relate reported for it. */
 const wrote = (record) => Object.values(record?.profile?.stats ?? {}).some((v) => v);
@@ -334,6 +401,7 @@ const stoppedByPerson = (record) => Boolean(record?.halted) || (record?.status =
 async function applyRemedy(remedy) {
   if (!state.ready || state.busy || !state.current) return;
   setStatement(state.current.statement);
+  setParams(state.current.params);
   state.busy = true; setControls();
   try {
     // The run on screen says whether the statement writes. If it was only explained, the run before the remedy says.
@@ -363,6 +431,29 @@ async function applyRemedy(remedy) {
     await refreshIndexes();
     drawRuns();
     say(`The remedy was applied. Runs ${before.id} and ${after.id} are side by side under Runs.`);
+    $('compare').scrollIntoView({ block: 'nearest', behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
+  } finally {
+    state.busy = false; setControls();
+  }
+}
+
+/**
+ * Runs the page's suggestion for the run on screen: that run stays as A, the suggested statement is run with the
+ * same parameters as B, and the two are put side by side with a sentence that says they ask different questions.
+ */
+async function runSuggestion() {
+  const a = state.current, suggestion = a?.suggestion;
+  if (!suggestion || !state.ready || state.busy) return;
+  state.busy = true; setControls();
+  try {
+    setStatement(suggestion.statement);
+    setParams(a.params);
+    const b = await run({ label: 'the page\'s suggestion', held: true });
+    if (!b) return;
+    state.pinA = a.id; state.pinB = b.id;
+    state.outcome = { a: a.id, b: b.id, ...suggestionOutcome(a, b) };
+    drawRuns();
+    say(`Run ${a.id} is A and the page's suggestion, run ${b.id}, is B. They are side by side under Runs.`);
     $('compare').scrollIntoView({ block: 'nearest', behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
   } finally {
     state.busy = false; setControls();
@@ -401,8 +492,11 @@ $('share').addEventListener('click', async () => {
   catch { $('share-note').textContent = `Copy this link: ${location.href}`; }
 });
 
-// The hop colours differ between the light and the dark scheme: the table's swatches follow the map.
-matchMedia('(prefers-color-scheme: dark)').addEventListener('change', () => drawHops());
+// The hop colours differ between the light and the dark scheme: the table's swatches and the legend follow the map.
+matchMedia('(prefers-color-scheme: dark)').addEventListener('change', () => { drawHops(); drawLegend(); });
+$('params').addEventListener('input', () => $('params').removeAttribute('aria-invalid'));
+$('load-script').addEventListener('click', () => loadScript());
+$('sample-script').addEventListener('click', () => useSample());
 
 $('play').addEventListener('click', () => (state.lighting.playing ? map.pause() : map.play()));
 $('prev').addEventListener('click', () => map.step(-1));
@@ -431,8 +525,51 @@ for (const [id, fallback, apply] of [['follow', false, (on) => map.setFollow(on)
 
 function drawExamples() {
   $('examples').replaceChildren(...state.examples.map((x) => el('li', {},
-    el('button', { type: 'button', 'data-example': x.n, disabled: true, onclick: () => { setStatement(x.statement); run(); } },
+    // An example is whole as it is written: it is run without the parameters of the run before it.
+    el('button', { type: 'button', 'data-example': x.n, disabled: true, onclick: () => { setStatement(x.statement); setParams(null); run(); } },
       el('span', { class: 'n', text: x.n }), el('span', { text: x.title })))));
+}
+
+// ---- A graph of the reader's own --------------------------------------------------------------------------------
+
+const OWN = 'own';                           // the name of that choice in the list of data sets
+const EMPTY = { steps: [], tables: {} };     // a store with nothing in it
+
+/** Says something about the script, under its box; `error` is Relate's message, shown as Relate wrote it. */
+function scriptNote(text, error = null) {
+  $('script-note').replaceChildren(...[text && el('p', { text }), error && el('pre', { class: 'error', text: error })].filter(Boolean));
+}
+
+/** What to say when a script was not accepted: [sentence, Relate's message or null]. `checked`: what engine.check gave. */
+function refusal(checked, kept) {
+  const after = kept ? 'so nothing was loaded and the graph is as it was' : 'so nothing was loaded';
+  if (checked.status === 'ok') return [`Relate refused statement ${checked.at} of ${checked.of}, ${after}. Relate says:`, checked.error];
+  if (checked.status === 'stopped') return [checked.reason === 'stop' ? `You stopped the script, ${after}. The store was filled again.`
+    : checked.reason === 'trap' ? `Relate's engine stopped on the script, ${after}. The engine was started again and the store was filled again. Relate says:`
+      : `The script did not end within ${checked.limitMs / 1000} s and was stopped, ${after}. The store was filled again.`, checked.reason === 'trap' ? checked.message : null];
+  return [`The script could not be run, ${after}${checked.message ? ':' : '.'}`, checked.message ?? null];
+}
+
+/** "Load it": builds a graph from the script in the box. A script Relate refuses changes nothing. */
+function loadScript() {
+  if (!state.ready || state.busy) return;
+  const script = $('script').value;
+  if (!splitScript(script).length) { scriptNote('There is no statement in the box. Paste a script, or press "Use a sample".'); return; }
+  open(OWN, { script }).catch((error) => { $('status').textContent = `The graph could not be loaded: ${error.message}`; });
+}
+
+/** "Use a sample": puts the sample script in the box. It is loaded when "Load it" is pressed. */
+async function useSample() {
+  const path = state.dataset?.sample;
+  if (!path || state.busy) return;
+  try {
+    const response = await fetch(path);
+    if (!response.ok) throw new Error(`HTTP ${response.status}`);
+    $('script').value = await response.text();
+    scriptNote('The sample is in the box: a small decision trace. Press "Load it" to build it.');
+  } catch (error) {
+    scriptNote(`The sample (${path}) could not be read: ${error.message}.`);
+  }
 }
 
 let opened = 0;         // how many times open() was called: a call that is no longer the last gives way
@@ -441,6 +578,10 @@ let opened = 0;         // how many times open() was called: a call that is no l
  * Opens a data set and fills the store. If the address carries a question, it is put in the box and run.
  * The page is busy from the first line to the last, so that nothing is run on a store that is about to be
  * replaced, and nothing of the page changes until the new data set's files have arrived.
+ *
+ * "Your own graph" has no files: its store is filled by the statements of a script (`asked.script`, or the one
+ * loaded before in this visit, or none). The script is first tried on a scratch store, so that a script Relate
+ * refuses replaces nothing.
  */
 async function open(name, asked = {}) {
   const call = ++opened, latest = () => call === opened;
@@ -448,8 +589,32 @@ async function open(name, asked = {}) {
   state.busy = true; state.opening = true; setControls();
   try {
     const list = await json('data/datasets.json');
-    const entry = list.datasets.find((d) => d.name === name) ?? list.datasets[0];
-    const [data, load, examples] = await Promise.all([json(entry.data), json(entry.load), json(entry.examples)]);
+    const own = list.own && name === list.own.name ? list.own : null;
+    const entry = own ?? list.datasets.find((d) => d.name === name) ?? list.datasets[0];
+    let tables = {}, steps = [], examples = [], script = '';
+    if (own) {
+      scriptNote('');
+      script = asked.script ?? state.script;
+      let statements = splitScript(script);
+      if (statements.length) {
+        // Opened with a script in the address: there is no store yet to try it in, so an empty one is started.
+        if (!engine.dataset) await engine.start(EMPTY);
+        const checked = await engine.check(statements, { limitMs: limit() });
+        if (!latest()) return;
+        if (checked.status !== 'ok' || !checked.ok) {
+          const kept = state.dataset?.name === OWN;
+          scriptNote(...refusal(checked, kept));
+          if (kept) return;
+          // Arriving from another data set there is no graph of the reader's to keep: an empty one is opened.
+          statements = []; script = '';
+        }
+      }
+      steps = statements.map((statement, i) => ({ name: `statement ${i + 1}`, statement }));
+      examples = statements.length ? own.examples ?? [] : [];
+    } else {
+      const [data, load, file] = await Promise.all([json(entry.data), json(entry.load), json(entry.examples)]);
+      tables = data; steps = load.steps; examples = file.examples;
+    }
     if (!latest()) return;
     // Another data set is another store: the runs, the comparison and the indexes of the last one do not carry over.
     Object.assign(state, { runs: [], current: null, pinA: null, pinB: null, outcome: null, baseIndexes: null, indexes: null, selected: null });
@@ -458,18 +623,28 @@ async function open(name, asked = {}) {
     $('mapmsg').hidden = true;
     $('indexes').textContent = '';
     state.dataset = entry;
-    state.examples = examples.examples;
-    state.tables = data;
+    state.examples = examples;
+    state.tables = tables;
+    if (own) { state.script = script; $('script').value = asked.script ?? script; }
+    $('own').hidden = !own;
     draw();
-    $('dataset').replaceChildren(...list.datasets.map((d) => el('option', { value: d.name, text: d.title })));
+    $('dataset').replaceChildren(...[...list.datasets, list.own].filter(Boolean).map((d) => el('option', { value: d.name, text: d.title })));
     $('dataset').value = entry.name;
-    $('credit').replaceChildren(entry.credit, ' ', el('a', { href: entry.creditUrl, rel: 'noopener', text: 'Source' }));
+    $('credit').replaceChildren(entry.credit, ...(entry.creditUrl ? [' ', el('a', { href: entry.creditUrl, rel: 'noopener', text: 'Source' })] : []));
     drawExamples();
     const fromAddress = asked.example !== null && asked.example !== undefined ? state.examples.find((x) => x.n === asked.example)?.statement ?? null : asked.statement ?? null;
-    setStatement(fromAddress ?? state.examples[0].statement);
-    await engine.start({ steps: load.steps, tables: data });
+    setStatement(fromAddress ?? state.examples[0]?.statement ?? '');
+    $('params').value = fromAddress ? asked.params ?? '' : '';
+    await engine.start({ steps, tables });
     if (!latest()) return;
     state.opening = false;
+    if (own && !steps.length) {
+      // An empty store: there is nothing to ask yet, and the page says what to do.
+      if (!$('script-note').textContent) scriptNote('Paste a script of Cypher statements that build a graph, or press "Use a sample", then "Load it".');
+      say('');
+      return;
+    }
+    if (own) scriptNote(`Loaded: ${number(steps.length)} ${steps.length === 1 ? 'statement' : 'statements'} built ${number(engine.info.counts.nodes)} nodes and ${number(engine.info.counts.relationships)} relationships.`);
     // Nobody should have to guess where to start: the question in the address is run, or else the first example.
     const record = await run({ held: true });
     if (record?.status === 'ok' && !record.halted && !fromAddress) say(`The first question was run for you: ${number(record.rowsTotal)} ${record.rowsTotal === 1 ? 'row' : 'rows'}. Pick another under Ask, or change the Cypher and press Run.`);
@@ -486,5 +661,6 @@ async function open(name, asked = {}) {
 
 draw();
 drawLighting();
+drawLegend();
 const asked = decode(location.hash);
 try { await open(asked.dataset ?? 'flights', asked); } catch (error) { $('status').textContent = `The data could not be loaded: ${error.message}`; }

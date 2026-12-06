@@ -1,0 +1,370 @@
+{
+ "meta": {
+  "dataset": "decisions",
+  "format": 1,
+  "title": "A decision trace (context for an agent)",
+  "about": "Invented for this project, by hand: a team of three agents keeps a small web service. Every decision records which earlier decisions it cites, which it supersedes, which agent proposed it and which role approved it; every task records which decisions it followed. No person is in it: the actors are agents and roles. The positions x and y are a diagram (time runs left to right), not a measurement.",
+  "source": {
+   "note": "Not taken from anywhere. It is the same graph as docs/data/own.sample.cypher, which the page offers as a sample script."
+  },
+  "counts": {
+   "nodes": 20,
+   "relationships": 38
+  }
+ },
+ "agents": {
+  "columns": [
+   "name",
+   "x",
+   "y"
+  ],
+  "rows": [
+   [
+    "planner",
+    0.4,
+    2.5
+   ],
+   [
+    "coder",
+    2.6,
+    2.5
+   ],
+   [
+    "tester",
+    4.8,
+    2.5
+   ]
+  ]
+ },
+ "roles": {
+  "columns": [
+   "name",
+   "x",
+   "y"
+  ],
+  "rows": [
+   [
+    "owner",
+    7,
+    2.5
+   ],
+   [
+    "reviewer",
+    9,
+    2.5
+   ]
+  ]
+ },
+ "decisions": {
+  "columns": [
+   "key",
+   "name",
+   "day",
+   "x",
+   "y"
+  ],
+  "rows": [
+   [
+    "D1",
+    "D1 one store",
+    1,
+    0.3,
+    0
+   ],
+   [
+    "D2",
+    "D2 cache reads",
+    2,
+    1.8,
+    0.9
+   ],
+   [
+    "D3",
+    "D3 retry twice",
+    2,
+    1.8,
+    -0.9
+   ],
+   [
+    "D4",
+    "D4 cache 60 s",
+    3,
+    3.5,
+    0.4
+   ],
+   [
+    "D5",
+    "D5 retry thrice",
+    5,
+    4.9,
+    -0.9
+   ],
+   [
+    "D6",
+    "D6 prices uncached",
+    6,
+    4.7,
+    1.4
+   ],
+   [
+    "D7",
+    "D7 cache 10 s",
+    8,
+    6.6,
+    0.6
+   ],
+   [
+    "D8",
+    "D8 alert at 3",
+    9,
+    7.3,
+    -0.8
+   ],
+   [
+    "D9",
+    "D9 page at night",
+    11,
+    9.1,
+    0
+   ]
+  ]
+ },
+ "tasks": {
+  "columns": [
+   "key",
+   "name",
+   "x",
+   "y"
+  ],
+  "rows": [
+   [
+    "T5",
+    "T5 reports",
+    0.6,
+    -2.5
+   ],
+   [
+    "T6",
+    "T6 import",
+    2.2,
+    -2.5
+   ],
+   [
+    "T2",
+    "T2 search",
+    3.8,
+    -2.5
+   ],
+   [
+    "T1",
+    "T1 prices",
+    5.4,
+    -2.5
+   ],
+   [
+    "T3",
+    "T3 checkout",
+    7,
+    -2.5
+   ],
+   [
+    "T4",
+    "T4 alerts",
+    8.8,
+    -2.5
+   ]
+  ]
+ },
+ "cites": {
+  "columns": [
+   "a",
+   "b"
+  ],
+  "rows": [
+   [
+    "D2",
+    "D1"
+   ],
+   [
+    "D3",
+    "D1"
+   ],
+   [
+    "D4",
+    "D2"
+   ],
+   [
+    "D5",
+    "D3"
+   ],
+   [
+    "D6",
+    "D2"
+   ],
+   [
+    "D6",
+    "D4"
+   ],
+   [
+    "D7",
+    "D6"
+   ],
+   [
+    "D8",
+    "D5"
+   ],
+   [
+    "D9",
+    "D8"
+   ],
+   [
+    "D9",
+    "D7"
+   ]
+  ]
+ },
+ "supersedes": {
+  "columns": [
+   "a",
+   "b"
+  ],
+  "rows": [
+   [
+    "D5",
+    "D3"
+   ],
+   [
+    "D7",
+    "D4"
+   ]
+  ]
+ },
+ "proposed": {
+  "columns": [
+   "agent",
+   "decision"
+  ],
+  "rows": [
+   [
+    "planner",
+    "D1"
+   ],
+   [
+    "coder",
+    "D2"
+   ],
+   [
+    "planner",
+    "D3"
+   ],
+   [
+    "coder",
+    "D4"
+   ],
+   [
+    "coder",
+    "D5"
+   ],
+   [
+    "tester",
+    "D6"
+   ],
+   [
+    "planner",
+    "D7"
+   ],
+   [
+    "coder",
+    "D8"
+   ],
+   [
+    "planner",
+    "D9"
+   ]
+  ]
+ },
+ "approved": {
+  "columns": [
+   "role",
+   "decision"
+  ],
+  "rows": [
+   [
+    "owner",
+    "D1"
+   ],
+   [
+    "owner",
+    "D2"
+   ],
+   [
+    "reviewer",
+    "D3"
+   ],
+   [
+    "reviewer",
+    "D4"
+   ],
+   [
+    "owner",
+    "D5"
+   ],
+   [
+    "owner",
+    "D6"
+   ],
+   [
+    "owner",
+    "D7"
+   ],
+   [
+    "reviewer",
+    "D8"
+   ],
+   [
+    "owner",
+    "D9"
+   ]
+  ]
+ },
+ "followed": {
+  "columns": [
+   "task",
+   "decision"
+  ],
+  "rows": [
+   [
+    "T1",
+    "D4"
+   ],
+   [
+    "T2",
+    "D4"
+   ],
+   [
+    "T2",
+    "D3"
+   ],
+   [
+    "T3",
+    "D5"
+   ],
+   [
+    "T3",
+    "D6"
+   ],
+   [
+    "T4",
+    "D9"
+   ],
+   [
+    "T5",
+    "D2"
+   ],
+   [
+    "T6",
+    "D3"
+   ]
+  ]
+ }
+}

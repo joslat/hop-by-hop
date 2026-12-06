@@ -43,9 +43,10 @@ async function classifyRemedies(engine, notifications, kinds) {
 }
 
 /**
+ * @param params   the statement's parameters, an object or null: given to the EXPLAIN, the PROFILE and the lens
  * @param onStage  called with ('explained', record) when the plan is known and before the statement runs
  * @returns a run record:
- *   { id, at, statement, status, explain, profile, rowsTotal, jsonLength, wallMs, rendered, remedies, stopped, message,
+ *   { id, at, statement, params, status, explain, profile, rowsTotal, jsonLength, wallMs, rendered, remedies, stopped, message,
  *     lens, repeats, notRepeated, halted, indexes }
  *   status: 'error' (Relate refused the statement; message is its text), 'explained' (Explain only),
  *           'ok', 'stopped' (limit, Stop or a trap, before the statement had run to its end), 'too-large', 'failed'
@@ -55,9 +56,9 @@ async function classifyRemedies(engine, notifications, kinds) {
  *            Nothing more was run for this record.
  *   notRepeated: a repeat was asked for and the statement writes, so it was run once
  */
-export async function runStatement(engine, text, { limitMs = 20000, explainOnly = false, cap = CAP, repeat = 1, label = null, onStage } = {}) {
+export async function runStatement(engine, text, { limitMs = 20000, explainOnly = false, cap = CAP, repeat = 1, label = null, params = null, onStage } = {}) {
   const statement = bare(text);
-  const record = { id: nextRun++, at: new Date().toISOString(), statement, label, status: 'running', explain: null, profile: null, rowsTotal: 0, jsonLength: 0, wallMs: null, rendered: null, remedies: new Map(), stopped: null, message: null, lens: null, repeats: null, notRepeated: false, halted: null, indexes: null };
+  const record = { id: nextRun++, at: new Date().toISOString(), statement, params, label, status: 'running', explain: null, profile: null, rowsTotal: 0, jsonLength: 0, wallMs: null, rendered: null, remedies: new Map(), stopped: null, message: null, lens: null, repeats: null, notRepeated: false, halted: null, indexes: null };
   const began = performance.now();
   // The person pressed Stop after the statement had run to its end: nothing more is run, and nothing is lit.
   const halt = (stage) => {
@@ -66,7 +67,7 @@ export async function runStatement(engine, text, { limitMs = 20000, explainOnly 
     return record;
   };
 
-  const explained = await engine.run('EXPLAIN ' + statement, { limitMs: 10000, keepRows: 0 });
+  const explained = await engine.run('EXPLAIN ' + statement, { params, limitMs: 10000, keepRows: 0 });
   if (explained.status !== 'ok') { record.status = explained.status; record.stopped = explained.status === 'stopped' ? { ...explained, stage: 'explain' } : explained; record.message = explained.message ?? null; return record; }
   if (explained.envelope.error) { record.status = 'error'; record.message = String(explained.envelope.error); return record; }
   record.explain = explained.envelope;
@@ -76,7 +77,7 @@ export async function runStatement(engine, text, { limitMs = 20000, explainOnly 
   onStage?.('explained', record);
   if (explainOnly) { record.status = 'explained'; return record; }
 
-  const profiled = await engine.run('PROFILE ' + statement, { limitMs, render: true, pathsCap: cap });
+  const profiled = await engine.run('PROFILE ' + statement, { params, limitMs, render: true, pathsCap: cap });
   if (profiled.status === 'stopped') {
     // The statement did not end. A capped lens usually does, and shows what the statement was walking.
     record.status = 'stopped'; record.stopped = profiled;
@@ -103,7 +104,7 @@ export async function runStatement(engine, text, { limitMs = 20000, explainOnly 
     record.repeats = [profiled.envelope.execute_ms];
     for (let i = 1; i < repeat; i++) {
       onStage?.('repeating', record);
-      const again = await engine.run('PROFILE ' + statement, { limitMs, keepRows: 0 });
+      const again = await engine.run('PROFILE ' + statement, { params, limitMs, keepRows: 0 });
       if (byPerson(again)) return halt('repeat');
       if (again.status !== 'ok' || again.envelope.error) break;
       record.repeats.push(again.envelope.execute_ms);
@@ -160,14 +161,16 @@ export async function light(engine, record, profiled, cap = CAP) {
   if (!derived.ok) return without(derived.why);
   const lens = { statement: derived.statement, pathVariable: derived.pathVariable, inserted: derived.inserted, first: derived.first, patternWalks: derived.patternWalks, statementWalks: derived.statementWalks };
 
-  const explained = await engine.run('EXPLAIN ' + derived.statement, { limitMs: 5000, keepRows: 0 });
+  // The lens keeps the statement's MATCH and WHERE, so it needs the statement's parameters.
+  const params = record.params ?? null;
+  const explained = await engine.run('EXPLAIN ' + derived.statement, { params, limitMs: 5000, keepRows: 0 });
   if (explained.status === 'stopped') return without(ended('the EXPLAIN of the statement the page derived for the lighting', explained), { ...lens, stopped: explained });
   if (explained.status !== 'ok') return without('Relate could not explain the statement the page derived for the lighting.', lens);
   if (explained.envelope.error) return without(`Relate does not accept the statement the page derived for the lighting: ${String(explained.envelope.error).split('\n')[0]}`, lens);
   const model = planModel(explained.envelope.plan);
   if (!model.readOnly) return without(`The statement's plan has ${model.unknownOperators.length === 1 ? 'the operator' : 'the operators'} ${model.unknownOperators.join(', ')}, which the page does not know to be read-only. It does not run such a statement a second time.`, lens);
 
-  const ran = await engine.run(derived.statement, { limitMs: LENS_LIMIT_MS, keepRows: cap + 1 });
+  const ran = await engine.run(derived.statement, { params, limitMs: LENS_LIMIT_MS, keepRows: cap + 1 });
   if (ran.status === 'stopped') return without(ended('the statement for the lighting', ran), { ...lens, stopped: ran });
   if (ran.status !== 'ok') return without('The statement for the lighting could not be run.', lens);
   if (ran.envelope.error) return without(`The statement for the lighting failed: ${String(ran.envelope.error).split('\n')[0]}`, lens);

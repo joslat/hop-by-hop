@@ -145,6 +145,16 @@
      "roundTrips": 5234
     }
    ]
+  },
+  {
+   "n": 10,
+   "file": "10-three-flights-counting-the-paths.cypher",
+   "rowCount": 1,
+   "rows": [
+    {
+     "paths": 856757
+    }
+   ]
   }
  ]
 }

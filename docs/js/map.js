@@ -4,22 +4,21 @@
 // hops that have completed. Motion: the hop in flight. A relationship is drawn lit only if the hop model holds
 // it, and nothing is drawn that is not a node or a relationship of the store, except a graticule every 30
 // degrees and the outline of the projection.
+import { circleLayout, labelSide, nodeName, PER_RING } from './layout.js';
+import { HOP_STEPS, hopColorIn, SURFACE } from './palette.js';
 import { project, projectedArc, X_MAX, Y_MAX } from './projection.js';
 
-// One hue, five steps for each colour scheme, chosen with the dataviz validator as an ordinal ramp against the
-// map's surface: hop 1 stands furthest from the surface, later hops recede. Hops 5 and later share the last step.
-const RAMP = {
-  light: ['#0e3d7e', '#1757ac', '#2370cd', '#338ced', '#6aabf1'],
-  dark: ['#cce3fd', '#9dc8f7', '#6aabf1', '#338ced', '#2370cd'],
-};
 const CHROME = {
-  light: { surface: '#ffffff', grid: '#e7e7e7', ink: '#191919', faint: '#666666' },
-  dark: { surface: '#14171c', grid: '#2a2f37', ink: '#efefef', faint: '#9c9c9c' },
+  light: { surface: SURFACE.light, grid: '#e7e7e7', ink: '#191919', faint: '#666666' },
+  dark: { surface: SURFACE.dark, grid: '#2a2f37', ink: '#efefef', faint: '#9c9c9c' },
 };
-export const HOP_STEPS = RAMP.light.length;
+export { HOP_STEPS };
 const scheme = () => (matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light');
-/** The colour of a hop (1 is the first) in the current colour scheme. */
-export const hopColor = (hop) => RAMP[scheme()][Math.min(Math.max(hop, 1), HOP_STEPS) - 1];
+/** The colour of a hop (1 is the first) in the current colour scheme (palette.js). */
+export const hopColor = (hop) => hopColorIn(scheme(), hop);
+
+/** The most nodes the page places by itself, on circles, when the store gives no position. The rest are not drawn. */
+export const MOST_PLACED = 2000;
 
 const FADE_ABOVE = 6000;      // a hop with more steps than this fades in whole instead of travelling
 const reducedMotion = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -39,7 +38,7 @@ export class GraphMap {
     [this.base, this.lit, this.motion] = this.layers.map((c) => c.getContext('2d'));
     this.tip = document.createElement('div'); this.tip.className = 'tip'; this.tip.hidden = true; this.tip.setAttribute('role', 'tooltip'); root.append(this.tip);
     this.pos = new Map(); this.arcs = new Map(); this.nodes = new Map(); this.connected = new Set();
-    this.kind = 'geographic'; this.small = false; this.bounds = { x0: -X_MAX, x1: X_MAX, y0: -Y_MAX, y1: Y_MAX };
+    this.kind = 'geographic'; this.small = false; this.named = false; this.labelled = false; this.tall = false; this.bounds = { x0: -X_MAX, x1: X_MAX, y0: -Y_MAX, y1: Y_MAX };
     this.view = { scale: 1, tx: 0, ty: 0 }; this.moved = false;
     this.model = null; this.elements = null; this.shown = 0; this.maxPaths = 1;
     this.anim = { hop: 0, t: 0, playing: false, raf: 0, last: 0, speed: 1 };
@@ -54,7 +53,8 @@ export class GraphMap {
 
   #resize() {
     const width = Math.max(200, this.root.clientWidth);
-    const height = Math.round(Math.min(640, Math.max(200, width / (X_MAX / Y_MAX))));
+    // A map has the proportions of its projection. A diagram is given more height: its names stand around it.
+    const height = Math.round(Math.min(640, Math.max(200, this.tall ? width * 0.72 : width / (X_MAX / Y_MAX))));
     if (width === this.width && height === this.height) return;
     this.width = width; this.height = height;
     const dpr = Math.min(2, window.devicePixelRatio || 1);
@@ -66,8 +66,12 @@ export class GraphMap {
 
   /** The view that holds the whole graph: the whole projection for a map, the nodes' own extent for a diagram. */
   #fitWorld() {
-    const b = this.bounds, w = Math.max(b.x1 - b.x0, 1e-6), h = Math.max(b.y1 - b.y0, 1e-6);
-    const scale = Math.min(this.width / w, this.height / h) * (this.kind === 'geographic' ? 0.97 : 0.66);
+    const b = this.bounds;
+    // A diagram of one node has no extent of its own: it is given the extent of a circle of radius 1.
+    const point = b.x1 - b.x0 < 1e-9 && b.y1 - b.y0 < 1e-9;
+    const w = point ? 2 : Math.max(b.x1 - b.x0, 1e-6), h = point ? 2 : Math.max(b.y1 - b.y0, 1e-6);
+    // Around a circle with names the names need room; a diagram keeps a margin; a map fills the frame.
+    const scale = Math.min(this.width / w, this.height / h) * (this.kind === 'geographic' ? 0.97 : this.kind === 'circle' ? (this.named ? 0.42 : 0.9) : 0.66);
     this.view = { scale, tx: this.width / 2 - ((b.x0 + b.x1) / 2) * scale, ty: this.height / 2 + ((b.y0 + b.y1) / 2) * scale };
   }
 
@@ -146,11 +150,20 @@ export class GraphMap {
     const all = [...graph.nodes.values()];
     const has = (n, a, b) => typeof n.properties[a] === 'number' && typeof n.properties[b] === 'number';
     const placed = all.filter((n) => has(n, 'lat', 'lon')).length, drawn = all.filter((n) => has(n, 'x', 'y')).length;
-    const kind = placed === 0 && drawn === 0 ? 'none' : placed >= drawn ? 'geographic' : 'plane';
+    // When no node says where it is, the page places the nodes itself, on circles, in the order Relate returned
+    // them. Those positions mean nothing, and the page says so beside the map (main.js).
+    const kind = all.length === 0 ? 'none' : placed === 0 && drawn === 0 ? 'circle' : placed >= drawn ? 'geographic' : 'plane';
     for (const node of all) {
       const p = node.properties;
       if (kind === 'geographic' && has(node, 'lat', 'lon')) this.pos.set(node.id, project(p.lon, p.lat));
       else if (kind === 'plane' && has(node, 'x', 'y')) this.pos.set(node.id, [p.x, p.y]);
+    }
+    if (kind === 'circle') circleLayout(Math.min(all.length, MOST_PLACED)).forEach((place, i) => this.pos.set(all[i].id, place));
+    const diagram = kind === 'plane' || kind === 'circle';
+    let bounds = { x0: -X_MAX, x1: X_MAX, y0: -Y_MAX, y1: Y_MAX };
+    if (diagram) {
+      bounds = { x0: Infinity, x1: -Infinity, y0: Infinity, y1: -Infinity };
+      for (const [x, y] of this.pos.values()) { bounds.x0 = Math.min(bounds.x0, x); bounds.x1 = Math.max(bounds.x1, x); bounds.y0 = Math.min(bounds.y0, y); bounds.y1 = Math.max(bounds.y1, y); }
     }
     // A node with a relationship in the store is drawn as such, also when that relationship has no place to be drawn.
     for (const rel of graph.rels) { this.connected.add(rel.start); this.connected.add(rel.end); }
@@ -161,13 +174,23 @@ export class GraphMap {
         const a = graph.nodes.get(rel.start).properties, b = graph.nodes.get(rel.end).properties;
         this.arcs.set(rel.id, { pieces: projectedArc(a.lon, a.lat, b.lon, b.lat), start: rel.start, end: rel.end });
       }
-    } else if (kind === 'plane') {
+    } else if (diagram) {
       // Relationships between the same two nodes are drawn as curves side by side, so that each can be seen.
+      const middle = [(bounds.x0 + bounds.x1) / 2, (bounds.y0 + bounds.y1) / 2];
+      const extent = Math.max(bounds.x1 - bounds.x0, bounds.y1 - bounds.y0) || 2;
       const between = new Map();
       for (const rel of graph.rels.filter(bothPlaced)) { const key = rel.start < rel.end ? `${rel.start}|${rel.end}` : `${rel.end}|${rel.start}`; (between.get(key) ?? between.set(key, []).get(key)).push(rel); }
       for (const rels of between.values()) rels.forEach((rel, k) => {
         const [low, high] = rel.start < rel.end ? [rel.start, rel.end] : [rel.end, rel.start];
         const [ax, ay] = this.pos.get(low), [bx, by] = this.pos.get(high);
+        if (low === high) {
+          // A relationship from a node to itself: a small loop on the side that faces away from the middle.
+          const away = Math.hypot(ax - middle[0], ay - middle[1]), ux = away < 1e-9 ? 0 : (ax - middle[0]) / away, uy = away < 1e-9 ? 1 : (ay - middle[1]) / away;
+          const r = extent * 0.035 * (1 + k * 0.6), loop = new Float32Array(34);
+          for (let i = 0; i <= 16; i++) { const t = 2 * Math.PI * i / 16, c = Math.cos(t), s = Math.sin(t); loop[i * 2] = ax + ux * r - (ux * c - uy * s) * r; loop[i * 2 + 1] = ay + uy * r - (ux * s + uy * c) * r; }
+          this.arcs.set(rel.id, { pieces: [loop], start: rel.start, end: rel.end });
+          return;
+        }
         const bend = (k - (rels.length - 1) / 2) * 0.28;
         const cx = (ax + bx) / 2 - (by - ay) * bend, cy = (ay + by) / 2 + (bx - ax) * bend;
         const points = new Float32Array(34);
@@ -178,14 +201,14 @@ export class GraphMap {
         this.arcs.set(rel.id, { pieces: [points], start: rel.start, end: rel.end });
       });
     }
-    let bounds = { x0: -X_MAX, x1: X_MAX, y0: -Y_MAX, y1: Y_MAX };
-    if (kind === 'plane') {
-      bounds = { x0: Infinity, x1: -Infinity, y0: Infinity, y1: -Infinity };
-      for (const [x, y] of this.pos.values()) { bounds.x0 = Math.min(bounds.x0, x); bounds.x1 = Math.max(bounds.x1, x); bounds.y0 = Math.min(bounds.y0, y); bounds.y1 = Math.max(bounds.y1, y); }
-    }
     // A graph of a few nodes is drawn large, with names; a graph of thousands as dots and faint lines.
     this.small = this.pos.size <= 150 && this.arcs.size <= 300;
-    if (kind !== this.kind || JSON.stringify(bounds) !== JSON.stringify(this.bounds)) { this.kind = kind; this.bounds = bounds; this.moved = false; }
+    // Names are written where there is room for them: on a circle, only while one circle holds every node.
+    const named = this.small && (kind !== 'circle' || this.pos.size <= PER_RING);
+    // The first label is written beside the name when the nodes do not all have the same one.
+    this.labelled = new Set(all.map((n) => n.labels?.[0] ?? '')).size > 1;
+    if (kind !== this.kind || named !== this.named || JSON.stringify(bounds) !== JSON.stringify(this.bounds)) { this.kind = kind; this.named = named; this.bounds = bounds; this.moved = false; }
+    if (kind !== 'none' && this.tall !== diagram) { this.tall = diagram; this.#resize(); }
     if (!this.moved) this.#fitWorld();
     this.grid = null;
     this.redraw();
@@ -269,19 +292,57 @@ export class GraphMap {
     ctx.globalAlpha = alpha; ctx.fillStyle = color; ctx.beginPath(); ctx.arc(this.#sx(p[0]), this.#sy(p[1]), radius * (this.small ? 4 : 1), 0, Math.PI * 2); ctx.fill(); ctx.globalAlpha = 1;
   }
 
+  /** The text cut to a width, with an ellipsis when it was cut. The whole name is in the node's tooltip. */
+  #fitted(ctx, text, width) {
+    if (ctx.measureText(text).width <= width) return text;
+    let cut = text;
+    while (cut.length > 1 && ctx.measureText(cut + '…').width > width) cut = cut.slice(0, -1);
+    return cut + '…';
+  }
+
   /**
-   * In a small graph each node carries its name, which is a property of the node. The names are written over the
-   * lit lines, each on a strip of the surface colour, so that a line does not cross the letters.
+   * In a small graph each node carries its name: the first of its properties name, title, id, key (layout.js),
+   * with its first label when the nodes have different ones. On a diagram a name stands outside its node, on the
+   * side that faces away from the middle, so that it does not sit on the node's lines; around a circle it is
+   * written along the radius. Each is on a strip of the surface colour, so that a line does not cross the letters.
    */
   #drawLabels(ctx) {
-    if (!this.small) return;
-    const c = CHROME[scheme()];
-    ctx.font = '600 13px system-ui, sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'top'; ctx.lineJoin = 'round';
+    if (!this.named) return;
+    const c = CHROME[scheme()], b = this.bounds;
+    const diagram = this.kind === 'plane' || this.kind === 'circle';
+    const middle = [this.#sx((b.x0 + b.x1) / 2), this.#sy((b.y0 + b.y1) / 2)];
+    const write = (text, x, y) => {
+      ctx.strokeStyle = c.surface; ctx.lineWidth = 5; ctx.globalAlpha = 0.9; ctx.strokeText(text, x, y);
+      ctx.fillStyle = c.ink; ctx.globalAlpha = 1; ctx.fillText(text, x, y);
+    };
+    ctx.lineJoin = 'round';
     for (const [id, [x, y]] of this.pos) {
-      const name = this.nodes.get(id)?.properties.name;
-      if (typeof name !== 'string') continue;
-      ctx.strokeStyle = c.surface; ctx.lineWidth = 5; ctx.globalAlpha = 0.9; ctx.strokeText(name, this.#sx(x), this.#sy(y) + 16);
-      ctx.fillStyle = c.ink; ctx.globalAlpha = 1; ctx.fillText(name, this.#sx(x), this.#sy(y) + 16);
+      const node = this.nodes.get(id), name = nodeName(node), label = node?.labels?.[0];
+      const text = name === null ? (label ? `:${label}` : null) : this.labelled && label ? `${name} :${label}` : name;
+      if (text === null) continue;
+      const sx = this.#sx(x), sy = this.#sy(y);
+      if (this.kind === 'circle') {
+        // Along the radius, reading outwards on the right half and inwards on the left, never upside down.
+        const angle = Math.atan2(sy - middle[1], sx - middle[0]), left = Math.cos(angle) < -1e-9;
+        // The room a name has: from its node to the edge of the frame, along the radius.
+        const ux = Math.cos(angle), uy = Math.sin(angle);
+        const edge = Math.min(ux > 1e-9 ? (this.width - sx) / ux : ux < -1e-9 ? sx / -ux : Infinity, uy > 1e-9 ? (this.height - sy) / uy : uy < -1e-9 ? sy / -uy : Infinity);
+        const room = Math.max(24, edge - 24);
+        ctx.font = '600 12px system-ui, sans-serif'; ctx.textBaseline = 'middle'; ctx.textAlign = left ? 'right' : 'left';
+        ctx.save(); ctx.translate(sx, sy); ctx.rotate(left ? angle + Math.PI : angle);
+        write(this.#fitted(ctx, text, room), left ? -16 : 16, 0);
+        ctx.restore();
+        continue;
+      }
+      let side = diagram ? labelSide(sx - middle[0], sy - middle[1]) : { x: 0, y: 1, align: 'center', baseline: 'top' };
+      ctx.font = '600 13px system-ui, sans-serif';
+      // A name the frame would cut goes above or below its node instead, and is then kept inside the frame.
+      const wide = ctx.measureText(text).width, edge = 6;
+      const from = (s) => sx + s.x * 16 - (s.align === 'right' ? wide : s.align === 'center' ? wide / 2 : 0);
+      if (from(side) < edge || from(side) + wide > this.width - edge) side = sy > middle[1] ? { x: 0, y: 1, align: 'center', baseline: 'top' } : { x: 0, y: -1, align: 'center', baseline: 'bottom' };
+      const shift = Math.max(0, edge - from(side)) - Math.max(0, from(side) + wide - (this.width - edge));
+      ctx.textAlign = side.align; ctx.textBaseline = side.baseline;
+      write(text, sx + side.x * 16 + shift, sy + side.y * 16);
     }
   }
 
@@ -431,8 +492,9 @@ export class GraphMap {
     const col = (t, name) => t?.columns.indexOf(name) ?? -1;
     const a = tables.airports, r = tables.routes;
     // Only a data set of places is drawn while it fills; any other appears when the store is ready.
-    if (!a || col(a, 'lat') < 0 || col(a, 'lon') < 0 || !r) { this.fill = null; this.kind = 'none'; this.redraw(); return; }
-    if (this.kind !== 'geographic') { this.kind = 'geographic'; this.small = false; this.bounds = { x0: -X_MAX, x1: X_MAX, y0: -Y_MAX, y1: Y_MAX }; this.moved = false; this.#fitWorld(); }
+    if (!a || col(a, 'lat') < 0 || col(a, 'lon') < 0 || !r) { this.fill = null; this.kind = 'none'; this.named = false; this.redraw(); return; }
+    if (this.tall) { this.tall = false; this.#resize(); }
+    if (this.kind !== 'geographic') { this.kind = 'geographic'; this.small = false; this.named = false; this.bounds = { x0: -X_MAX, x1: X_MAX, y0: -Y_MAX, y1: Y_MAX }; this.moved = false; this.#fitWorld(); }
     const [id, lat, lon] = [col(a, 'id'), col(a, 'lat'), col(a, 'lon')];
     this.fill = { airports: a.rows.map((row) => project(row[lon], row[lat])), byId: new Map(a.rows.map((row) => [row[id], [row[lon], row[lat]]])), routes: r.rows, src: col(r, 'src'), dst: col(r, 'dst'), nodesTo: 0, routesTo: 0 };
     this.redraw();
@@ -537,7 +599,7 @@ export class GraphMap {
   stats() {
     const sorted = [...this.frames].sort((a, b) => a - b);
     const at = (q) => (sorted.length ? sorted[Math.min(sorted.length - 1, Math.floor(q * sorted.length))] : null);
-    return { nodes: this.pos.size, relationships: this.arcs.size, baseMs: this.baseMs, shown: this.shown, hops: this.model?.hops.length ?? 0, playing: this.anim.playing,
+    return { nodes: this.pos.size, relationships: this.arcs.size, kind: this.kind, named: Boolean(this.named), baseMs: this.baseMs, shown: this.shown, hops: this.model?.hops.length ?? 0, playing: this.anim.playing,
       frames: { count: sorted.length, median: at(0.5), p95: at(0.95), max: sorted.at(-1) ?? null } };
   }
 }

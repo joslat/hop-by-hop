@@ -1,18 +1,19 @@
-// Compares every number in the README, and every answer in demo/queries/expected.json, with what the queries
-// return on the committed store. Exits 1 if anything differs.
+// Compares every marked number in README.md and REPRODUCE.md, and every answer in demo/queries/expected.json,
+// with what the queries return on the committed stores (and, for a timing, with the recorded run). Exits 1 if anything differs.
 //
 //   node tools/check-numbers.mjs [--relate <path>] [--readme README.md]
 //
 // A number in the README stands between <!-- fact:name --> and <!-- /fact -->; tools/facts.json gives the query
 // for each name. The store is always opened read-only.
-import { readFileSync, statSync } from 'node:fs';
+import { existsSync, readFileSync, statSync } from 'node:fs';
 import path from 'node:path';
 import { findRelate, jsonLines, relate, root } from './relate.mjs';
 
 const args = Object.fromEntries(process.argv.slice(2).reduce((acc, a, i, all) => (a.startsWith('--') ? [...acc, [a.slice(2), all[i + 1]]] : acc), []));
 const binary = findRelate(args.relate);
 const { facts, store } = JSON.parse(readFileSync(path.join(root, 'tools/facts.json'), 'utf8'));
-const readme = readFileSync(path.resolve(root, args.readme || 'README.md'), 'utf8');
+// The README, and REPRODUCE.md beside it (the longer account the README links to): both carry marked numbers.
+const readme = (args.readme ? [args.readme] : ['README.md', 'REPRODUCE.md']).filter((file) => existsSync(path.resolve(root, file))).map((file) => readFileSync(path.resolve(root, file), 'utf8')).join('\n');
 const number = new Intl.NumberFormat('en-GB');
 
 let passed = 0, failed = 0;
@@ -65,7 +66,7 @@ for (const [, name, written] of marks) {
   const fact = byName.get(name);
   if (!fact) { check(`README ${name}`, false, 'no query in tools/facts.json'); continue; }
   const value = valueOf(fact);
-  check(`README ${name}`, written.trim() === number.format(value), `written ${written.trim()}, the store says ${number.format(value)}`);
+  check(`README ${name}`, written.trim() === number.format(value), `written ${written.trim()}, ${fact.recorded ? `the recorded run (${fact.recorded}) says` : fact.constantIn ? 'the code says' : fact.megabytesOf ? 'the file is' : 'the store says'} ${number.format(value)}`);
 }
 const used = new Set(marks.map((m) => m[1]));
 for (const fact of facts) if (!used.has(fact.name)) check(`tools/facts.json ${fact.name}`, false, 'listed, and not used in the README');

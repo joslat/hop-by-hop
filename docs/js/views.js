@@ -1,6 +1,7 @@
 // The panels beside the map: timings, plan, notices and result. Each function fills one container from a run
 // record and draws only what Relate reported; field names are Relate's, unchanged.
 import { cell, ms, number } from './format.js';
+import { paramsBrief } from './params.js';
 import { planModel, readings } from './planmodel.js';
 import { differences, engineStopped, firstLine, haltedAt, heaviest, median, show, stoppedWords } from './runs.js';
 
@@ -114,6 +115,25 @@ export function renderPlan(box, record, { selected = null, onSelect, idPrefix = 
   return model;
 }
 
+// ---- The page's suggestion ----------------------------------------------------------------------------------
+
+/**
+ * The page's own suggestion for a run (suggest.js), marked as the page's and not Relate's: what it reads from
+ * the plan, what it offers, that it is another question, the statement in full, and a button that runs it as B.
+ */
+export function renderSuggestion(box, record, { onRun } = {}) {
+  box.replaceChildren();
+  const s = record?.suggestion ?? null;
+  box.hidden = s === null;
+  if (s === null) return;
+  box.append(
+    el('h3', { text: 'The page\'s suggestion, not Relate\'s' }),
+    el('p', { text: `Counting paths made Relate walk every path: its plan says the frontier rung declined for that reason (frontier_decline: path-count, on ${s.counted}). If you want the nodes those paths reach, and not the paths, count the distinct end nodes (${s.endVariable}). It is a different question, and its answer will differ.` }),
+    el('pre', { id: 'suggested-statement', text: s.statement }),
+    onRun && el('button', { type: 'button', id: 'run-suggestion', text: 'Run it as B', onclick: () => onRun() }),
+    el('p', { class: 'small muted', text: 'Run it as B keeps this run as A, runs the statement above with the same parameters, and puts the two side by side under Runs.' }));
+}
+
 // ---- Notices ------------------------------------------------------------------------------------------------
 
 /** Relate's notices for the run. A remedy is offered as a statement only when Relate itself could explain it. */
@@ -131,12 +151,12 @@ export function renderNotices(box, record, { onSelect, onApply } = {}) {
       el('p', { class: 'muted small', text: [n.severity, n.category, n.gql_status, n.code, `operator #${n.operator_id}`].filter((x) => x !== null && x !== undefined).join(' · ') }),
       n.remedy && (kind?.isStatement
         ? el('div', { class: 'remedy statement' },
-          el('p', { class: 'small', text: 'Remedy: a statement Relate can run.' }),
+          el('p', { class: 'small', text: 'Relate\'s remedy is a statement. Apply runs it, and the statement on screen before and after it.' }),
           el('code', { text: n.remedy }),
           onApply && el('button', { type: 'button', class: 'apply', text: 'Apply', onclick: () => onApply(n.remedy) }))
-        : kind?.checked ? el('div', { class: 'remedy advice' }, el('p', { class: 'small', text: 'Remedy: advice in words.' }), el('p', { text: n.remedy }))
+        : kind?.checked ? el('div', { class: 'remedy advice' }, el('p', { class: 'small', text: 'Relate\'s remedy is advice in words: there is nothing to apply.' }), el('p', { text: n.remedy }))
           // The question to Relate did not end (Stop, a limit): the page does not know which of the two it is.
-          : el('div', { class: 'remedy advice' }, el('p', { class: 'small', text: 'Remedy, not checked: the page could not ask Relate whether it is a statement.' }), el('p', { text: n.remedy }))));
+          : el('div', { class: 'remedy advice' }, el('p', { class: 'small', text: 'Relate\'s remedy, not checked: the page could not ask Relate whether it is a statement or advice.' }), el('p', { text: n.remedy }))));
   })));
 }
 
@@ -155,7 +175,7 @@ export function renderRuns(box, runs, { current = null, a = null, b = null, onSh
       el('button', { type: 'button', class: 'run-show', title: r.statement, onclick: () => onShow?.(r.id) },
         el('span', { class: 'run-id', text: `Run ${r.id}` }),
         el('span', { class: 'run-line', text: firstLine(r.statement) }),
-        el('span', { class: 'run-facts', text: [time, r.status === 'ok' ? `${number(r.rowsTotal)} ${r.rowsTotal === 1 ? 'row' : 'rows'}` : null, heavy?.kernel ? `kernel ${heavy.kernel}` : null, r.label].filter(Boolean).join(' · ') })),
+        el('span', { class: 'run-facts', text: [time, r.status === 'ok' ? `${number(r.rowsTotal)} ${r.rowsTotal === 1 ? 'row' : 'rows'}` : null, heavy?.kernel ? `kernel ${heavy.kernel}` : null, r.params ? `parameters ${paramsBrief(r.params)}` : null, r.label].filter(Boolean).join(' · ') })),
       el('span', { class: 'pins' }, pin('a', r, r.id === a), pin('b', r, r.id === b)));
   })));
 }
@@ -225,7 +245,9 @@ export function renderHops(box, record, { nodeWord = 'nodes', current = null, on
     if (model?.broken) parts.push(el('p', { class: 'small', text: `${number(model.broken)} ${model.broken === 1 ? 'path was' : 'paths were'} left out: the store's relationships do not join them up.` }));
     if (model?.hops.length) {
       parts.push(el('div', { class: 'tablewrap' }, el('table', { id: 'hop-table' },
-        el('caption', { class: 'small muted', text: 'One row per hop. This table says in numbers what the map shows.' }),
+        el('caption', { class: 'small muted', id: 'hop-caption', text: lens.capped
+          ? `One row per hop. This table counts only the ${n} paths that are lit, not every path that matches: it says in numbers what the map shows.`
+          : 'One row per hop. This table says in numbers what the map shows.' }),
         el('thead', {}, el('tr', {}, ['hop', 'relationships lit', `${nodeWord} reached`, 'reached for the first time', lens.joined ? 'journeys ending here' : 'paths ending here'].map((h) => el('th', { scope: 'col', class: 'num', text: h })))),
         el('tbody', {}, model.hops.map((h) => choosable(el('tr', { class: current === h.hop ? 'is-current' : '', 'data-hop': h.hop, 'aria-label': `Hop ${h.hop}: show the map up to this hop` },
           [h.hop, h.relationships, h.reached, h.newlyReached, h.pathsEnding].map((v, i) => (i === 0
