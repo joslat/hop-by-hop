@@ -418,6 +418,5 @@ No file was copied from another project. Three approaches are carried over from 
 Constellate: a pinned Relate binary checked by hash, a store built by fixed statements with parameters, and a
 headless-browser check of the page.
 
-<!-- TODO, only once the film's music is made with ACE-Step and is in the film: add "The film's music was made with
-ACE-Step, a music-generation model run locally on the owner's computer; the voice is the owner's own recording." -->
+The film's music was made for it on the owner's own computer with ACE-Step 1.5 (MIT licence), an AI music model.
 
