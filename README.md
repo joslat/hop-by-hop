@@ -1,5 +1,5 @@
 <p align="center">
-  <img src="docs/img/banner.png" alt="The Hop by Hop mark, three hops between four dots with a rabbit leaping over them, over a faded world map of flights lit hop by hop from Zurich. Hop by Hop: see what your path query actually did.">
+  <img src="docs/img/banner.png" alt="The Hop by Hop mark, three hops between four dots with a rabbit leaping over them, over a faded world map of flights lit hop by hop from Zurich. Hop by Hop: see what your path query actually did. azuresamurai.blog/hop-by-hop, github.com/joslat/hop-by-hop.">
 </p>
 
 # Hop by Hop
